@@ -157,6 +157,20 @@ const pushes = [];
   eq((await q('SELECT courier_user_id FROM orders WHERE id=$1', [eo2.id])).rows[0].courier_user_id, null, 'the order is free for another courier');
   eq((await act(CR2, eo2.id, 'courier_accept')).status, 409, 'the courier whose price was refused cannot take it again');
   eq((await act(CR, eo2.id, 'courier_accept')).status, 200, 'another courier can');
+  // the owner takes over an errand that nobody priced
+  r = await call('POST /api/orders/custom', C1, { ...base, text: 'عايز ٤ كشري من مطعم شمس' }); const eo3 = r.json.order || r.json.orders[0];
+  eq((await act(A, eo3.id, 'ready')).status, 409, 'an errand has no shop: it cannot be marked ready');
+  await q("UPDATE orders SET status='ready' WHERE id=$1", [eo3.id]); // an order stuck as ready with no price (as it happened)
+  r = await call('POST /api/orders/:id/errand-quote', A, { subtotal: 100, fee: 10 }, { id: eo3.id }); eq(r.status, 200, 'the owner prices a stuck errand'); eq(r.json.order.total, 110, 'owner price total');
+  eq((await act(A, eo3.id, 'approve_quote')).status, 200, 'the owner approves for the customer');
+  await run([[A, 'pickup', 'picked_up'], [A, 'go', 'on_the_way'], [A, 'arrive', 'arrived'], [A, 'deliver', 'delivered']], eo3.id, 'errand');
+  r = await call('POST /api/orders/custom', C1, { ...base, text: 'طلب للإرجاع' }); const eo4 = r.json.order || r.json.orders[0];
+  await act(CR, eo4.id, 'courier_accept');
+  eq((await act(C1, eo4.id, 'errand_reset')).status, 403, 'a customer cannot reset an errand');
+  r = await act(A, eo4.id, 'errand_reset'); eq(r.status, 200, 'the owner returns the errand to the couriers'); eq(r.json.order.status, 'accepted', 'back to accepted');
+  eq((await q('SELECT courier_user_id FROM orders WHERE id=$1', [eo4.id])).rows[0].courier_user_id, null, 'no courier on it after the reset');
+  eq((await act(CR, eo4.id, 'courier_accept')).status, 200, 'the same courier may take it again (he was not refused)');
+  eq((await act(A, eo4.id, 'cancel')).status, 200, 'the owner can end an unpriced errand');
 
   console.log('7) what each person sees (sync)');
   r = await call('GET /api/sync', C1, {}, {}, {});

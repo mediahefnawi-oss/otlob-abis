@@ -71,6 +71,7 @@ const idx = (() => { const i = FLOW.indexOf(o.status); return i >= 0 ? i : o.sta
   };
 
   const isStaff = me.role === 'admin' || me.role === 'supervisor';
+  const adminErrand = me.role === 'admin' && isCustom; // the owner may price and drive an errand himself
   const staffOpen = me.role === 'admin' || (me.role === 'supervisor' && needsStaff(o)); // a supervisor acts only when the shop left the order stuck
   const isShopOwner = me.role === 'provider' && !!o.providerOwnerId && o.providerOwnerId === me.id;
   // chat is open from the moment the order is sent: customer, shop, courier and staff share one thread
@@ -248,14 +249,15 @@ const idx = (() => { const i = FLOW.indexOf(o.status); return i >= 0 ? i : o.sta
                   <Btn title="رفض" icon="close" variant="danger" style={{ flex: 1 }} onPress={() => confirmDialog({ title: 'رفض الطلب؟', message: 'سيتم إبلاغ العميل برفض الطلب', danger: true, confirmText: 'رفض', onConfirm: () => act('reject', 'تعذر على المتجر تنفيذ الطلب') })} />
                 </View>
               )}
-              {o.status === 'accepted' && <Btn title="الطلب جاهز للاستلام" icon="bag-check" onPress={() => act('ready')} />}
+              {o.status === 'accepted' && !isCustom && <Btn title="الطلب جاهز للاستلام" icon="bag-check" onPress={() => act('ready')} />}
             </>
           )}
           {iAmCourier && !o.courierId && ['accepted', 'ready'].includes(o.status) && <Btn title="قبول التوصيل" icon="bicycle" onPress={() => act('courier_accept')} />}
-          {iAmCourier && mine && isCustom && ['accepted', 'quoted'].includes(o.status) && o.errandQuote !== 'approved' && <ErrandQuoteButton o={o} />}
+          {((iAmCourier && mine) || adminErrand) && isCustom && ['accepted', 'ready', 'quoted'].includes(o.status) && o.errandQuote !== 'approved' && <ErrandQuoteButton o={o} />}
+          {adminErrand && o.status === 'quoted' && <Btn title="وافق على الفاتورة بدل العميل" icon="checkmark-circle" variant="green" onPress={() => confirmDialog({ title: 'الموافقة بدل العميل؟', message: `الإجمالي ${money(o.total)}. هيكمل الطلب على إنه العميل وافق.`, confirmText: 'موافق', onConfirm: () => act('approve_quote') })} />}
           {iAmCourier && mine && <CourierFeeButton o={o} />}
           {iAmCourier && mine && <FeeWaitNote o={o} />}
-          {iAmCourier && mine && (
+          {((iAmCourier && mine) || adminErrand) && (
             <>
               {['accepted', 'ready'].includes(o.status) && (!isCustom || o.errandQuote === 'approved') && (!o.feeByCourier || o.feeState === 'approved') && <Btn title={isCustom ? 'تم شراء الطلب' : 'استلمت الطلب'} icon="bag-handle" onPress={() => act('pickup')} />}
               {o.status === 'picked_up' && <Btn title="أنا في الطريق" icon="bicycle" onPress={() => act('go')} />}

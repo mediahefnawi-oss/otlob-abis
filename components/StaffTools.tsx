@@ -31,7 +31,15 @@ export function OrderStaffTools({ o }: { o: Order }) {
   const showBreakdown = canBreakdown && ['picked_up', 'on_the_way', 'arrived'].includes(o.status);
   // a refused order can also be ended for good, or just marked handled so it leaves the needs-attention list
   const canEnd = open && o.status === 'rejected';
-  if (!canAssign && !canTransfer && !showBreakdown && !canEnd) return null;
+  // «اطلب إيه نجيبهولك» that is waiting for a price: the owner may take it back from its courier, or end it
+  const errandOpen = open && o.providerType === 'custom' && ['accepted', 'ready', 'quoted'].includes(o.status) && o.errandQuote !== 'approved';
+  const stuckMin = Math.floor((Date.now() - o.updatedAt) / 60000);
+  const showStuck = errandOpen && o.errandQuote !== 'quoted' && stuckMin >= 10;
+  if (!canAssign && !canTransfer && !showBreakdown && !canEnd && !errandOpen) return null;
+  const doReset = () => confirmDialog({
+    title: 'إرجاع الطلب للمناديب؟', message: 'هيتشال من المندوب الحالي (لو في) ويرجع من غير سعر لأي مندوب يقبله ويسعّره.', confirmText: 'إرجاع',
+    onConfirm: async () => { setBusy('reset'); const r = await staffOrderAction(o.id, 'errand_reset'); setBusy(''); toast(r.ok ? 'رجع الطلب للمناديب' : r.error, r.ok ? 'ok' : 'err'); },
+  });
 
   const openCouriers = async (asBreakdown = false) => {
     setBreakdown(asBreakdown);
@@ -92,6 +100,9 @@ export function OrderStaffTools({ o }: { o: Order }) {
   );
   return (
     <View style={{ gap: 10 }}>
+      {showStuck && <T size={12.5} color={C.goldDeep} w="bold">⏳ الطلب معلّق من غير سعر بقاله {stuckMin >= 60 ? `${Math.floor(stuckMin / 60)} ساعة` : `${stuckMin} دقيقة`}</T>}
+      {errandOpen && <Btn variant="soft" icon="refresh" title="رجّع الطلب للمناديب (من غير سعر)" loading={busy === 'reset'} onPress={doReset} />}
+      {errandOpen && <Btn variant="danger" icon="close-circle" title="إلغاء الطلب" onPress={() => { setWhy('لم يتم تسعير الطلب'); setSheet('cancel'); }} />}
       {canAssign && <Btn variant="dark" icon="bicycle" title={o.courierId ? 'تغيير المندوب' : 'تعيين مندوب لهذا الطلب'} onPress={() => openCouriers(false)} />}
       {showBreakdown && <Btn variant="danger" icon="warning" title="عطل عند المندوب: حوّل الطلب لمندوب آخر" onPress={() => openCouriers(true)} />}
       {canTransfer && <Btn variant="outline" icon="swap-horizontal" title={o.status === 'rejected' ? 'رفضه المتجر: تحويل الطلب لمتجر آخر' : byShop ? 'ألغاه المتجر: تحويل الطلب لمتجر آخر' : 'تحويل الطلب لمتجر آخر'} onPress={() => setSheet('transfer')} />}
@@ -110,7 +121,7 @@ export function OrderStaffTools({ o }: { o: Order }) {
         <View style={{ gap: 10 }}>
           <T size={12.5} color={C.sub}>سبب الإلغاء (يصل للعميل في الإشعار)</T>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7 }}>
-            {['المحل رافض الطلب', 'المنتج غير متاح', 'العميل غير متاح', 'خارج منطقة التوصيل'].map((r) => (
+            {['المحل رافض الطلب', 'لم يتم تسعير الطلب', 'المنتج غير متاح', 'العميل غير متاح', 'خارج منطقة التوصيل'].map((r) => (
               <Pressable key={r} onPress={() => setWhy(r)} style={{ paddingVertical: 8, paddingHorizontal: 13, borderRadius: 14, backgroundColor: why === r ? C.dark : '#F3F4EE' }}>
                 <T w="bold" size={12.5} color={why === r ? C.gold : C.dark3}>{r}</T>
               </Pressable>

@@ -1061,7 +1061,7 @@ export async function bellOrderAction(orderId: string, action: 'courier_accept' 
     return { ok: true };
   } catch (e) { return { ok: false, error: errMsg(e) }; }
 }
-export async function staffOrderAction(orderId: string, action: 'cancel' | 'dismiss', reason?: string, gift?: { kind: 'amount' | 'percent'; value: number; days: number }): Promise<Result> {
+export async function staffOrderAction(orderId: string, action: 'cancel' | 'dismiss' | 'errand_reset', reason?: string, gift?: { kind: 'amount' | 'percent'; value: number; days: number }): Promise<Result> {
   try {
     const r = await apiOrderAction(orderId, action, reason, gift ? { gift } : undefined);
     mutate((db) => { db.orders = upsertById(db.orders, [r.order]); });

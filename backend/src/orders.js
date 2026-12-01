@@ -372,6 +372,7 @@ module.exports = function registerOrderRoutes(app, { pool, auth, authAny, roles,
           if (d.providerType === 'custom') jobs.push(notify([row.courier_user_id], 'وافق العميل على فاتورتك ✅', `${Number(row.total)} ج.م`, tag));
           else jobs.push(notify(shop, 'وافق العميل على السعر ✅', `${d.customerName || ''} — ${Number(row.total)} ج.م`, tag), notifyCouriers([row]));
           break;
+        case 'errand_reset': jobs.push(notifyCouriers([row])); break;
         case 'courier_accept': jobs.push(notify(cust, `المندوب ${d.courierName || ''} قبل طلبك 🛵`, 'وسيتولى التوصيل', tag), notify(shop, 'مندوب سيستلم الطلب', d.courierName || '', tag)); break;
         case 'pickup': jobs.push(notify(cust, 'استلم المندوب طلبك 📦', d.providerName || '', tag)); break;
         case 'go': jobs.push(notify(cust, 'المندوب في الطريق إليك 🚀', '', tag)); break;
@@ -1073,7 +1074,7 @@ module.exports = function registerOrderRoutes(app, { pool, auth, authAny, roles,
       const row = f.rows[0];
       if (!isErrand(row)) throw fail(400, 'هذا ليس طلب «اطلب إيه نجيبهولك»');
       if (req.auth.role !== 'admin' && Number(row.courier_user_id) !== Number(req.auth.sub)) throw fail(403, 'للمندوب الذي قبل الطلب فقط');
-      if (!['accepted', 'quoted'].includes(row.status) || row.data.errandQuote === 'approved') throw fail(409, 'حالة الطلب لا تسمح بالتسعير الآن');
+      if (!['accepted', 'ready', 'quoted'].includes(row.status) || row.data.errandQuote === 'approved') throw fail(409, 'حالة الطلب لا تسمح بالتسعير الآن');
       if (row.data.market && subtotal < Number(row.data.marketBase || 0)) throw fail(400, `سعر المنتجات لازم يكون ${row.data.marketBase} ج على الأقل (المنتجات المسعّرة)`);
       const total = money(subtotal + fee);
       let invoiceId = row.data.invoiceId ? Number(row.data.invoiceId) : null;
@@ -1236,6 +1237,7 @@ module.exports = function registerOrderRoutes(app, { pool, auth, authAny, roles,
           break;
         case 'ready':
           need(isShop); state('accepted');
+          if (isErrand(row)) throw fail(409, 'طلب «اطلب إيه نجيبهولك» ما له متجر يجهّزه: المندوب يسعّره ويشتريه');
           next = await moveOrder(db, row, 'ready');
           await sysMsg(db, id, 'الطلب جاهز للاستلام من المندوب ✅');
           break;
@@ -1252,6 +1254,17 @@ module.exports = function registerOrderRoutes(app, { pool, auth, authAny, roles,
           next = await moveOrder(db, row, 'cancelled', { ...(gift ? { giftCode: gift.code } : {}), cancelledBy: role, staffDismissed: ['admin', 'supervisor'].includes(role) ? true : undefined, rejectReason: ['admin', 'supervisor'].includes(role) && reason ? reason : role === 'admin' ? 'ألغاه المدير' : role === 'supervisor' ? 'ألغاه المشرف' : role === 'provider' ? 'ألغاه المتجر' : 'ألغاه العميل' });
           if (gift) await sysMsg(db, id, `🎁 كود خصم هدية لك: ${gift.code} (يُستخدم مرة واحدة في سلة الطلب)`);
           break;
+        case 'errand_reset': { // the owner / area supervisor takes an unpriced errand back from its courier: it returns to all couriers with no price
+          need(role === 'admin' || (role === 'supervisor' && await staffCan(db, req.auth, row)), 'للمدير والمشرف فقط');
+          need(isErrand(row), 'هذا ليس طلب «اطلب إيه نجيبهولك»');
+          state('accepted', 'ready', 'quoted');
+          await db.query('UPDATE orders SET total=0 WHERE id=$1', [id]);
+          if (row.data.invoiceId) await resetErrandInvoice(db, row);
+          next = await moveOrder(db, { ...row, total: 0 }, 'accepted', { errandQuote: 'open', subtotal: 0, deliveryFee: 0, courierAck: undefined, autoAssigned: undefined }, null);
+          await sysMsg(db, id, 'تم إرجاع طلبك للمناديب ليسعّره مندوب آخر 🔁');
+          await audit(db, me, 'order.errand_reset', 'order', String(id), { courierId: row.courier_user_id ? String(row.courier_user_id) : null, status: row.status }, {});
+          break;
+        }
         case 'dismiss': // "handled": the order leaves the owner's needs-attention list, nothing else changes
           need(role === 'admin' || supOk, 'للمدير والمشرف فقط');
           next = await moveOrder(db, row, row.status, { staffDismissed: true });
