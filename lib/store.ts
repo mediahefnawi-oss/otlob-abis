@@ -119,7 +119,7 @@ export function enterGuest() {
 }
 export function exitGuest() { if (state.userId === GUEST_ID) setState({ userId: null }); }
 /** what the guest wanted to do when the sign-in sheet opened (an item to add to the cart), done right after he signs in */
-export type GuestPending = { productId: string; delta: number } | null;
+export type GuestPending = { productId: string; delta: number; size?: string; opts?: string[] } | null;
 let guestListener: ((pending: GuestPending) => void) | null = null;
 export function onGuestPrompt(fn: ((pending: GuestPending) => void) | null) { guestListener = fn; }
 export function requireLogin(pending: GuestPending = null) { if (guestListener) guestListener(pending); }
@@ -745,7 +745,7 @@ const saveCart = (cart: CartLine[]) => {
 /** One cart line is a product plus the size and choices the customer picked: two different picks are two lines. */
 const lineKey = (productId: string, size?: string, opts?: string[]) => `${productId}|${size || ''}|${[...(opts || [])].sort().join('+')}`;
 export function cartAdd(productId: string, delta: number, pick?: { size?: string; opts?: string[] }) {
-  if (state.userId === GUEST_ID && delta > 0) { requireLogin({ productId, delta }); return; }
+  if (state.userId === GUEST_ID && delta > 0) { requireLogin({ productId, delta, size: pick?.size, opts: pick?.opts }); return; }
   const size = pick?.size || '';
   const opts = [...(pick?.opts || [])].sort();
   const key = lineKey(productId, size, opts);
