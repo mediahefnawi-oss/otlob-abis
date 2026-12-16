@@ -7,7 +7,7 @@ x-logging: &logging
 
 services:
   db:
-    image: postgres:16
+    image: postgres:18
     restart: unless-stopped
     environment:
       POSTGRES_DB: otlob
@@ -21,7 +21,7 @@ services:
       -c max_connections=100
       -c log_min_duration_statement=2000
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      - pgdata:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U otlob -d otlob"]
       interval: 5s
