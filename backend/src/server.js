@@ -186,6 +186,7 @@ const roles = (...allowed) => (req, res, next) => { if (!req.auth || !allowed.in
 const offersLib = require('./offers');
 const ratingsLib = require('./ratings');
 const extrasLib = require('./extras');
+const marketLib = require('./market');
 const regionClose = require('./regionclose');
 const SCHEMA_VERSION = 20261241;
 let schemaState = 'pending';
@@ -675,6 +676,21 @@ app.delete('/api/admin/regions/:id', auth, roles('admin'), asyncRoute(async (req
 
 // ---------- Announcements board: the owner adds / pauses / deletes; everyone sees the active ones ----------
 const MAX_AD_IMAGE = 700000; // characters of base64 text
+/** A shop product's sizes and extra choices, checked with the same rules "منتجات ماركت" uses (a bad list is rejected, never stored half-way). */
+function productChoices(data) {
+  const out = { sizes: [], options: [] };
+  if (data && data.sizes !== undefined && data.sizes !== null) {
+    const z = marketLib.cleanSizes(data.sizes);
+    if (!z) return null;
+    out.sizes = z;
+  }
+  if (data && data.options !== undefined && data.options !== null) {
+    const z = marketLib.cleanOptions(data.options);
+    if (!z) return null;
+    out.options = z;
+  }
+  return out;
+}
 function parseImage(dataUrl) {
   const m = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(String(dataUrl || ''));
   if (!m || String(dataUrl).length > MAX_AD_IMAGE) return null;
@@ -1029,12 +1045,16 @@ app.post('/api/products', auth, roles('provider','admin'), asyncRoute(async (req
   const { providerId, name, price, data = {} } = req.body || {};
   const validProviderId = positiveId(providerId);
   if (!validProviderId || typeof name !== 'string' || !name.trim() || !Number.isFinite(Number(price)) || Number(price) < 0 || !isRecord(data)) return res.status(400).json({ error: 'بيانات المنتج غير صالحة' });
+  const extra = productChoices(data);
+  if (!extra) return res.status(400).json({ error: 'الأحجام أو الاختيارات غير صالحة' });
+  const basePrice = extra.sizes.length ? Math.min(...extra.sizes.filter(z => z.price != null).map(z => z.price), Infinity) : Number(price);
   const p = await pool.query('SELECT id,owner_user_id,type,order_mode FROM providers WHERE id=$1', [validProviderId]);
   if (!p.rowCount) return res.status(404).json({ error: 'مقدم الخدمة غير موجود' });
   if (req.auth.role !== 'admin' && String(p.rows[0].owner_user_id) !== req.auth.sub) return res.status(403).json({ error: 'لا يمكنك إدارة منتجات مقدم خدمة آخر' });
   await services.ensure(pool);
   if (!services.canProducts(p.rows[0].type) && !(p.rows[0].order_mode === 'cart' && await extrasLib.featureOn(pool, 'menu'))) return res.status(400).json({ error: 'هذه الخدمة تعمل بدون منتجات (طلب مكتوب أو حجز)' });
-  const r = await pool.query('INSERT INTO products(provider_id,name,price,data) VALUES($1,$2,$3,$4) RETURNING *', [Number(providerId), String(name).trim(), Number(price), JSON.stringify(data)]);
+  const finalPrice = Number.isFinite(basePrice) ? basePrice : Number(price);
+  const r = await pool.query('INSERT INTO products(provider_id,name,price,data) VALUES($1,$2,$3,$4) RETURNING *', [Number(providerId), String(name).trim(), finalPrice, JSON.stringify({ ...data, ...(extra.sizes.length ? { sizes: extra.sizes } : {}), ...(extra.options.length ? { options: extra.options } : {}) })]);
   res.status(201).json({ product: { id: String(r.rows[0].id), providerId: String(r.rows[0].provider_id), name: r.rows[0].name, price: Number(r.rows[0].price), available: r.rows[0].available, ...r.rows[0].data } });
 }));
 
@@ -1047,7 +1067,14 @@ app.patch('/api/products/:id', auth, roles('provider','admin'), asyncRoute(async
   const available = req.body.available === undefined ? old.available : Boolean(req.body.available);
   if (!name || !Number.isFinite(price) || price < 0) return res.status(400).json({ error: 'بيانات المنتج غير صالحة' });
   const data = { ...old.data, ...(req.body.data || {}) };
-  const r = await pool.query('UPDATE products SET name=$1,price=$2,available=$3,data=$4,updated_at=NOW() WHERE id=$5 RETURNING *', [name, price, available, JSON.stringify(data), old.id]);
+  const extra = productChoices(data);
+  if (!extra) return res.status(400).json({ error: 'الأحجام أو الاختيارات غير صالحة' });
+  const merged = { ...data, ...(extra.sizes.length ? { sizes: extra.sizes } : { sizes: undefined }), ...(extra.options.length ? { options: extra.options } : { options: undefined }) };
+  if (!extra.sizes.length) delete merged.sizes;
+  if (!extra.options.length) delete merged.options;
+  const priced = extra.sizes.length ? Math.min(...extra.sizes.filter(z => z.price != null).map(z => z.price), Infinity) : price;
+  const finalPrice = Number.isFinite(priced) ? priced : price;
+  const r = await pool.query('UPDATE products SET name=$1,price=$2,available=$3,data=$4,updated_at=NOW() WHERE id=$5 RETURNING *', [name, finalPrice, available, JSON.stringify(merged), old.id]);
   res.json({ product: { id: String(r.rows[0].id), providerId: String(r.rows[0].provider_id), name: r.rows[0].name, price: Number(r.rows[0].price), available: r.rows[0].available, ...r.rows[0].data } });
 }));
 app.delete('/api/products/:id', auth, roles('provider','admin'), asyncRoute(async (req, res) => {
@@ -1151,7 +1178,7 @@ require('./homelayout').register(app, { pool, auth, roles, asyncRoute, clearCach
 managersLib.register(app, { pool, auth, roles, asyncRoute, positiveId, hashPassword: p => bcrypt.hash(p, 12), clearAuth: () => authMemo.clear(), freePhone, cleanUser });
 require('./broadcast').register(app, { pool, auth, roles, asyncRoute, positiveId, pushToUsers });
 require('./group').register(app, { pool, auth, roles, asyncRoute, positiveId, extrasLib });
-require('./market').register(app, { pool, auth, roles, asyncRoute, positiveId, extrasLib });
+marketLib.register(app, { pool, auth, roles, asyncRoute, positiveId, extrasLib });
 extrasLib.register(app, { pool, auth, roles, asyncRoute, positiveId, services, pushToUsers, clearCaches: () => { settingsMemo.clear(); catalogMemo.clear(); } });
 require('./tracking')(app, { pool, auth, roles, asyncRoute, positiveId });
 ratingsLib.registerRatingRoutes(app, { pool, auth, roles, asyncRoute, positiveId });

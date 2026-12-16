@@ -332,6 +332,8 @@ const toProduct = (x: any): Product => ({
   price: Number(x.price) || 0, emoji: x.emoji || (x.kind === 'doctor' ? '👨‍⚕️' : '📦'), category: x.category || 'عام',
   desc: x.desc || '', available: !!x.available, slots: Array.isArray(x.slots) ? x.slots : undefined, imageV: Number(x.imageV) || 0,
   oldPrice: x.oldPrice ? Number(x.oldPrice) : undefined, offer: x.offer && x.offer.percent ? x.offer : undefined,
+  sizes: Array.isArray(x.sizes) && x.sizes.length ? x.sizes.map((z: any) => ({ label: String(z.label), price: z.price == null ? null : Number(z.price) })) : undefined,
+  options: Array.isArray(x.options) && x.options.length ? x.options.map((z: any) => ({ label: String(z.label), price: Number(z.price) || 0 })) : undefined,
 });
 
 /** Removes the built-in demo data (sample shops, users, orders). Only central (numeric-id) records survive. */
@@ -740,17 +742,24 @@ const saveCart = (cart: CartLine[]) => {
   setState({ cart });
   storage.setItem(CART_KEY, JSON.stringify(cart)).catch(() => {});
 };
-export function cartAdd(productId: string, delta: number) {
+/** One cart line is a product plus the size and choices the customer picked: two different picks are two lines. */
+const lineKey = (productId: string, size?: string, opts?: string[]) => `${productId}|${size || ''}|${[...(opts || [])].sort().join('+')}`;
+export function cartAdd(productId: string, delta: number, pick?: { size?: string; opts?: string[] }) {
   if (state.userId === GUEST_ID && delta > 0) { requireLogin({ productId, delta }); return; }
-  const cur = state.cart.find((l) => l.productId === productId);
+  const size = pick?.size || '';
+  const opts = [...(pick?.opts || [])].sort();
+  const key = lineKey(productId, size, opts);
+  const cur = state.cart.find((l) => lineKey(l.productId, l.size, l.opts) === key);
   let next: CartLine[];
-  if (!cur) next = delta > 0 ? [...state.cart, { productId, qty: delta }] : state.cart;
+  if (!cur) next = delta > 0 ? [...state.cart, { productId, qty: delta, ...(size ? { size } : {}), ...(opts.length ? { opts } : {}) }] : state.cart;
   else {
     const q = cur.qty + delta;
-    next = q <= 0 ? state.cart.filter((l) => l.productId !== productId) : state.cart.map((l) => (l.productId === productId ? { ...l, qty: q } : l));
+    next = q <= 0 ? state.cart.filter((l) => lineKey(l.productId, l.size, l.opts) !== key) : state.cart.map((l) => (lineKey(l.productId, l.size, l.opts) === key ? { ...l, qty: q } : l));
   }
   saveCart(next);
 }
+/** How many of this exact pick are in the cart (size and choices included). */
+export const cartQty = (productId: string, size?: string, opts?: string[]) => state.cart.filter((l) => lineKey(l.productId, l.size, l.opts) === lineKey(productId, size, opts)).reduce((t, l) => t + l.qty, 0);
 export const cartClear = () => saveCart([]);
 
 /* ---------- helpers ---------- */
@@ -779,8 +788,14 @@ export function cartDetails(db: DB, cart: CartLine[]) {
     const prov = db.providers.find((x) => x.id === p.providerId);
     if (!prov) return;
     if (!groups[prov.id]) groups[prov.id] = { provider: { ...prov, deliveryFee: feeFor(prov) }, items: [], subtotal: 0 };
-    groups[prov.id].items.push({ productId: p.id, name: p.name, price: p.price, qty: l.qty, emoji: p.emoji });
-    groups[prov.id].subtotal += p.price * l.qty;
+    const sizeRow = (p.sizes || []).find((z) => z.label === l.size);
+    const base = sizeRow && sizeRow.price != null ? Number(sizeRow.price) : p.price;
+    const extra = (l.opts || []).reduce((t, o) => t + (Number((p.options || []).find((z) => z.label === o)?.price) || 0), 0);
+    const price = base + extra;
+    const label = l.size ? ` — ${l.size}` : '';
+    const optTxt = (l.opts || []).length ? ` + ${(l.opts || []).join(' + ')}` : '';
+    groups[prov.id].items.push({ productId: p.id, name: `${p.name}${label}${optTxt}`, price, qty: l.qty, emoji: p.emoji, ...(l.size ? { size: l.size } : {}), ...((l.opts || []).length ? { opts: l.opts } : {}) });
+    groups[prov.id].subtotal += price * l.qty;
   });
   const list = Object.values(groups);
   const delivery = list.reduce((s, g) => s + g.provider.deliveryFee, 0);
@@ -825,7 +840,7 @@ export async function placeOrder(me: User, info: { name: string; phone: string; 
   try {
     const r = await apiCheckout({
       name: info.name.trim(), phone: normPhone(info.phone), address: info.address.trim(), notes: info.notes.trim(),
-      lines: state.cart.map((l) => ({ productId: l.productId, qty: l.qty })), ...(info.coupon ? { coupon: info.coupon } : {}), ...(info.scheduledFor ? { scheduledFor: info.scheduledFor } : {}), ...(info.pool ? { pool: true } : {}), ...destBody(),
+      lines: state.cart.map((l) => ({ productId: l.productId, qty: l.qty, ...(l.size ? { size: l.size } : {}), ...((l.opts || []).length ? { opts: l.opts } : {}) })), ...(info.coupon ? { coupon: info.coupon } : {}), ...(info.scheduledFor ? { scheduledFor: info.scheduledFor } : {}), ...(info.pool ? { pool: true } : {}), ...destBody(),
     });
     mutate((db) => {
       db.orders = upsertById(db.orders, r.orders as Order[]);
@@ -1322,7 +1337,7 @@ export function apptAction(id: string, action: 'confirm' | 'reject' | 'complete'
 }
 
 /* ---------- provider catalog ---------- */
-const productData = (p: Partial<Product>) => ({ kind: p.kind, emoji: p.emoji, category: p.category, desc: p.desc, slots: p.slots });
+const productData = (p: Partial<Product>) => ({ kind: p.kind, emoji: p.emoji, category: p.category, desc: p.desc, slots: p.slots, ...(p.sizes ? { sizes: p.sizes } : {}), ...(p.options ? { options: p.options } : {}) });
 
 /** Optimistic: the screen updates at once, the server write runs behind it; a failure reverts to the server's truth. */
 let writeChain: Promise<void> = Promise.resolve();

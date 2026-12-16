@@ -172,6 +172,28 @@ const MiniStat = ({ icon, label, value }: { icon: string; label: string; value: 
 /* ---------------- Catalog ---------------- */
 const EMOJIS = ['🍔', '🍕', '🍗', '🥗', '🍟', '🥤', '🍰', '🥖', '🍅', '🥛', '🧴', '💊', '🩹', '🌡️', '🛒'];
 
+/** The shop's sizes (each with its own price) and the extra choices a customer can tick, edited inline. */
+type ChoiceRow = { label: string; price: string };
+function ChoicesEditor({ title, hint, rows, onChange, priceOptional }: { title: string; hint: string; rows: ChoiceRow[]; onChange: (r: ChoiceRow[]) => void; priceOptional?: boolean }) {
+  const set = (i: number, patch: Partial<ChoiceRow>) => onChange(rows.map((r, k) => (k === i ? { ...r, ...patch } : r)));
+  return (
+    <View style={{ gap: 8 }}>
+      <T w="semi" size={13} color={C.dark3}>{title}</T>
+      <T size={11.5} color={C.sub}>{hint}</T>
+      {rows.map((r, i) => (
+        <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <View style={{ flex: 1 }}><Field value={r.label} onChangeText={(v) => set(i, { label: v })} placeholder={priceOptional ? 'اسم الإضافة (نوتيلا)' : 'اسم الحجم (180 جرام)'} /></View>
+          <View style={{ width: 92 }}><Field value={r.price} onChangeText={(v) => set(i, { price: v })} keyboardType="numeric" placeholder={priceOptional ? 'سعر إضافي' : 'السعر'} /></View>
+          <Pressable onPress={() => onChange(rows.filter((_, k) => k !== i))} style={{ padding: 8 }}>
+            <Icon name="close-circle" size={20} color={C.red} />
+          </Pressable>
+        </View>
+      ))}
+      <Btn small variant="soft" icon="add" title={priceOptional ? 'إضافة اختيار' : 'إضافة حجم'} onPress={() => onChange([...rows, { label: '', price: '' }])} />
+    </View>
+  );
+}
+
 export function ProviderCatalogScreen() {
   const rc = useRC();
   const { db, prov } = useMyProvider();
@@ -184,24 +206,37 @@ export function ProviderCatalogScreen() {
   const [category, setCategory] = useState('');
   const [emoji, setEmoji] = useState('🍔');
   const [desc, setDesc] = useState('');
+  const [sizes, setSizes] = useState<ChoiceRow[]>([]);
+  const [choices, setChoices] = useState<ChoiceRow[]>([]);
   const [slots, setSlots] = useState<string[]>([]);
   const [img, setImg] = useState<string | null | undefined>(undefined);
 
   const openNew = () => {
-    setEditing(null); setName(''); setPrice(''); setCategory(isClinic ? prov.specialty || 'باطنة' : ''); setEmoji(TYPES[prov.type].emoji); setDesc(''); setImg(undefined); setSlots(['10:00', '10:30', '11:00', '17:00', '17:30', '18:00']);
+    setEditing(null); setName(''); setPrice(''); setCategory(isClinic ? prov.specialty || 'باطنة' : ''); setEmoji(TYPES[prov.type].emoji); setDesc(''); setImg(undefined); setSizes([]); setChoices([]); setSlots(['10:00', '10:30', '11:00', '17:00', '17:30', '18:00']);
     setSheet(true);
   };
   const openEdit = (p: Product) => {
     setEditing(p); setName(p.name); setPrice(String(p.price)); setCategory(p.category); setEmoji(p.emoji); setDesc(p.desc); setImg(undefined); setSlots(p.slots || []);
+    setSizes((p.sizes || []).map((z) => ({ label: z.label, price: z.price == null ? '' : String(z.price) })));
+    setChoices((p.options || []).map((z) => ({ label: z.label, price: z.price ? String(z.price) : '' })));
     setSheet(true);
   };
   const save = () => {
     const pr = Number(price);
     if (name.trim().length < 2) return toast('اكتب الاسم', 'err');
-    if (!pr || pr < 0) return toast('اكتب سعراً صحيحاً', 'err');
+    const cleanSizes = sizes.filter((z) => z.label.trim()).map((z) => ({ label: z.label.trim(), price: z.price.trim() === '' ? null : Number(z.price) }));
+    const cleanChoices = choices.filter((z) => z.label.trim()).map((z) => ({ label: z.label.trim(), price: z.price.trim() === '' ? 0 : Number(z.price) }));
+    if (cleanSizes.some((z) => z.price != null && (!Number.isFinite(z.price) || z.price < 0))) return toast('سعر الحجم غير صحيح', 'err');
+    if (cleanChoices.some((z) => !Number.isFinite(z.price) || z.price < 0)) return toast('سعر الاختيار غير صحيح', 'err');
+    if (new Set(cleanSizes.map((z) => z.label)).size !== cleanSizes.length) return toast('في حجم متكرر', 'err');
+    if (new Set(cleanChoices.map((z) => z.label)).size !== cleanChoices.length) return toast('في اختيار متكرر', 'err');
+    const basePrice = cleanSizes.length ? Math.min(...cleanSizes.filter((z) => z.price != null).map((z) => z.price as number), Infinity) : pr;
+    if (!Number.isFinite(basePrice) || basePrice < 0) return toast('اكتب سعراً صحيحاً', 'err');
+    if (!cleanSizes.length && (!pr || pr < 0)) return toast('اكتب سعراً صحيحاً', 'err');
     if (isClinic && slots.length === 0) return toast('اختر مواعيد الكشف', 'err');
     saveProduct({
-      id: editing?.id, providerId: prov.id, kind: isClinic ? 'doctor' : 'item', name: name.trim(), price: pr,
+      id: editing?.id, providerId: prov.id, kind: isClinic ? 'doctor' : 'item', name: name.trim(), price: Number.isFinite(basePrice) ? basePrice : pr,
+      ...(cleanSizes.length ? { sizes: cleanSizes } : {}), ...(cleanChoices.length ? { options: cleanChoices } : {}),
       emoji: isClinic ? '👨‍⚕️' : emoji, category: category.trim() || (isClinic ? 'عام' : 'عام'), desc: desc.trim(),
       available: editing ? editing.available : true, slots: isClinic ? [...slots].sort() : undefined,
     }, isClinic ? undefined : img);
@@ -268,6 +303,12 @@ export function ProviderCatalogScreen() {
           </>
         )}
         <Field label="وصف" value={desc} onChangeText={setDesc} icon="document-text" />
+        {!isClinic && (
+          <>
+            <ChoicesEditor title="الأحجام (اختياري)" hint="لو للصنف أكتر من حجم: اكتب اسم كل حجم وسعره، والعميل هيختار واحد. سعر الصنف في القايمة بيبقى أرخص حجم." rows={sizes} onChange={setSizes} />
+            <ChoicesEditor title="إضافات واختيارات (اختياري)" hint="اختيارات العميل يعلّمها بفلوس زيادة، أو بـ0 لو مجانية." rows={choices} onChange={setChoices} priceOptional />
+          </>
+        )}
         {isClinic && (
           <View style={{ gap: 6 }}>
             <T w="semi" size={13} color={C.dark3}>مواعيد الكشف المتاحة</T>

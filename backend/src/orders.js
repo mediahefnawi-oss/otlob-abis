@@ -511,7 +511,7 @@ module.exports = function registerOrderRoutes(app, { pool, auth, authAny, roles,
       `SELECT pr.*, p.name AS pname, p.type AS ptype, p.owner_user_id, p.delivery_fee AS pfee, p.status AS pstatus, p.is_open, p.deleted_at
        FROM products pr JOIN providers p ON p.id=pr.provider_id WHERE pr.id = ANY($1::bigint[])`, [lines.map(l => l.id)]);
     const offersNow = await offersLib.activeOffers(pool);
-    for (const r of prods.rows) r.price = offersLib.salePrice(r.price, offersLib.bestOffer(offersNow, r.provider_id));
+    for (const r of prods.rows) { r.basePrice = Number(r.price); r.price = offersLib.salePrice(r.price, offersLib.bestOffer(offersNow, r.provider_id)); }
     const byId = new Map(prods.rows.map(r => [Number(r.id), r]));
     const groups = new Map();
     for (const l of lines) {
@@ -523,8 +523,30 @@ module.exports = function registerOrderRoutes(app, { pool, auth, authAny, roles,
       if (!p.available) throw fail(409, `${p.name} غير متاح حالياً`);
       if (!groups.has(p.provider_id)) groups.set(p.provider_id, { p, items: [], subtotal: 0, hasOffer: !!offersLib.bestOffer(offersNow, p.provider_id) });
       const g = groups.get(p.provider_id);
-      g.items.push({ productId: String(p.id), name: p.name, price: Number(p.price), qty: l.qty, emoji: (p.data && p.data.emoji) || '📦' });
-      g.subtotal += Number(p.price) * l.qty;
+      // the size and the extra choices the customer picked: priced here, never taken from the app
+      const data = p.data || {};
+      const sizes = Array.isArray(data.sizes) ? data.sizes : [];
+      const choices = Array.isArray(data.options) ? data.options : [];
+      let unit = Number(p.price);
+      if (l.size) {
+        const z = sizes.find((x) => String(x.label) === l.size);
+        if (!z) throw fail(409, `${p.name}: الحجم المختار غير متاح`);
+        if (z.price != null) unit = Number(p.price) + (Number(z.price) - Number(p.basePrice));
+      } else if (sizes.length) {
+        throw fail(400, `${p.name}: اختر الحجم أولاً`);
+      }
+      const picked = [];
+      for (const o of l.opts) {
+        const z = choices.find((x) => String(x.label) === o);
+        if (!z) throw fail(409, `${p.name}: الاختيار ${o} غير متاح`);
+        unit += Number(z.price) || 0;
+        picked.push(String(z.label));
+      }
+      unit = Math.max(0, Math.round(unit * 100) / 100);
+      const label = l.size ? ` — ${l.size}` : '';
+      const optTxt = picked.length ? ` + ${picked.join(' + ')}` : '';
+      g.items.push({ productId: String(p.id), name: `${p.name}${label}${optTxt}`, price: unit, qty: l.qty, emoji: (p.data && p.data.emoji) || '📦', ...(l.size ? { size: l.size } : {}), ...(picked.length ? { opts: picked } : {}) });
+      g.subtotal += unit * l.qty;
     }
     return groups;
   }

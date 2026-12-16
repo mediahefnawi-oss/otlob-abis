@@ -110,6 +110,8 @@ export interface Product {
   available: boolean;
   slots?: string[];
   imageV?: number; // 0 / missing = no picture
+  sizes?: { label: string; price: number | null }[]; // the shop's sizes: the customer picks one and its price replaces the base price
+  options?: { label: string; price: number }[]; // extras the customer may tick, each with its extra price
   oldPrice?: number; // normal price while an offer lowers `price` (customers only)
   offer?: { id: string; title: string; percent: number; color: string; endsAt: number | null };
 }
@@ -133,6 +135,8 @@ export interface OrderItem {
   price: number;
   qty: number;
   emoji: string;
+  size?: string; // the size picked (it is also inside `name`, so every screen shows it)
+  opts?: string[]; // the extra choices picked
 }
 
 export interface Order {
@@ -327,6 +331,8 @@ export interface DB {
 export interface CartLine {
   productId: string;
   qty: number;
+  size?: string; // the size the customer picked (a product with sizes)
+  opts?: string[]; // the extra choices he ticked
 }
 
 /** A block of the new home arranged by the owner: a list of shops picked by hand, or a banner (picture + optional link). */
