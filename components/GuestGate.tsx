@@ -35,7 +35,7 @@ export function GuestLoginSheet() {
     setOpen(false); setPass('');
     const pd = pending.current; pending.current = null;
     toast(`أهلاً ${r.user.name} 👋`);
-    if (pd && r.user.role === 'customer') setTimeout(() => cartAdd(pd.productId, pd.delta), 400);
+    if (pd && r.user.role === 'customer') setTimeout(() => cartAdd(pd.productId, pd.delta, { size: pd.size, opts: pd.opts }), 400);
   };
   const toRegister = () => { setOpen(false); if (navigationRef.isReady()) (navigationRef as any).navigate('Register', { role: 'customer' }); };
   return (

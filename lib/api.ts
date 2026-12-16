@@ -8,7 +8,9 @@ import * as SecureStore from 'expo-secure-store';
  * Set EXPO_PUBLIC_API_URL to the deployed API origin, e.g. https://api.example.com.
  * Do not put secrets in EXPO_PUBLIC_* variables; they are bundled into the client.
  */
-const API_BASE = (process.env.EXPO_PUBLIC_API_URL || '').replace(/\/$/, '');
+// The web build gets its server address at build time. A Vercel preview has no EXPO_PUBLIC_API_URL of its own, so it falls back to the production API (never on a self-hosted server, which always sets the variable).
+const PREVIEW_FALLBACK = typeof window !== 'undefined' && /\.vercel\.app$/.test(window.location.hostname) ? 'https://api.otlobabis.com' : '';
+const API_BASE = (process.env.EXPO_PUBLIC_API_URL || PREVIEW_FALLBACK).replace(/\/$/, '');
 // Optional standby server (same code, same database): used automatically while the main one does not answer.
 const API_BACKUP = (process.env.EXPO_PUBLIC_API_URL_BACKUP || '').replace(/\/$/, '');
 let mainDownUntil = 0;
@@ -302,7 +304,7 @@ export type SyncPayload = { unchanged?: boolean; tag?: string; warnings?: string
 export async function apiSync(tag?: string | null) {
   return apiRequest<SyncPayload>(tag ? `/api/sync?tag=${encodeURIComponent(tag)}` : '/api/sync');
 }
-export async function apiCheckout(input: { name: string; phone: string; address: string; notes: string; lines: { productId: string; qty: number }[]; coupon?: string; scheduledFor?: number; pool?: boolean; destMode?: string; destLat?: number; destLng?: number }) {
+export async function apiCheckout(input: { name: string; phone: string; address: string; notes: string; lines: { productId: string; qty: number; size?: string; opts?: string[] }[]; coupon?: string; scheduledFor?: number; pool?: boolean; destMode?: string; destLat?: number; destLng?: number }) {
   return apiRequest<{ invoice: any; orders: any[]; address: string }>('/api/orders/checkout', { method: 'POST', body: JSON.stringify(input) });
 }
 export async function apiCustomOrder(input: { text: string; voice?: { audio: string; seconds: number } | null; phone: string; address: string; destMode?: string; destLat?: number; destLng?: number }) {
