@@ -442,7 +442,7 @@ function HomeOld({ navigation, edit }: any) {
           data={results}
           keyExtractor={(p) => p.id}
           contentContainerStyle={{ padding: 16, gap: 12 }}
-          ListEmptyComponent={menuOnly ? null : <Empty icon="search" title="لا توجد نتائج" text="جرّب كلمات بحث أخرى" />}
+          ListEmptyComponent={<Empty icon="search" title="لا توجد نتائج" text="جرّب كلمات بحث أخرى" />}
           renderItem={({ item, index }) => (
             <Appear i={index}><ProviderCard p={item} onPress={() => navigation.navigate('Provider', { id: item.id })} /></Appear>
           )}
