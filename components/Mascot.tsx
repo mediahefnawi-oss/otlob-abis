@@ -6,6 +6,7 @@ import { C, shadow } from '../lib/theme';
 import { navigationRef } from '../lib/nav';
 import { useMe, useStore, isGuestId } from '../lib/store';
 import { T } from './ui';
+import { useActiveTab } from '../lib/wide';
 import { TYPES, tplOf, hasProducts } from '../lib/format';
 
 /**
@@ -82,19 +83,22 @@ function screenHint(name: string | undefined, params: any, db: any, tips: Record
   if (own) return own;
   if (name === 'Provider' && p) {
     const tpl = tplOf(p.type);
+    const info: any = (TYPES as any)[p.type] || {};
+    const one = info.single || info.label || 'طلبك';
     const mode = p.orderMode || (hasProducts(p.type) ? 'cart' : 'request');
     if (tpl === 'booking') return 'اختار الميعاد اللي يناسبك';
     if (tpl === 'lab') return 'ارفع الروشتة أو اكتب التحليل اللي محتاجه';
     if (mode === 'cart') {
       const items = (db.products || []).some((x: any) => String(x.providerId) === String(p.id));
-      return items ? 'دوس على الصنف اللي يعجبك' : null; // nothing to press on this page
+      return items ? 'دوس على الصنف اللي يعجبك' : 'مفيش أصناف معروضة هنا دلوقتي';
     }
     if (p.type === 'pharmacy') return 'ارفع صورة الروشتة والمندوب يستلمها';
-    return 'اكتب طلبك وأنا أبعته للمتجر';
+    return `اطلب ${one} من هنا`; // any service the owner adds later works without touching the code
   }
   if (name === 'Category' && svc) {
-    const single = (TYPES as any)[svc]?.single;
-    return single ? `اختار ${single} قريب منك` : null;
+    const info: any = (TYPES as any)[svc] || {};
+    const one = info.single || info.label;
+    return one ? `اختار ${one} قريب منك` : 'اختار الخدمة اللي تناسبك';
   }
   if (name === 'Market') return 'اطلب من الماركت';
   if (name === 'Cart') return 'راجع طلبك وكمّل';
@@ -110,6 +114,9 @@ export function MascotGuide() {
   const me = useMe();
   const { db } = useStore();
   const insets = useSafeAreaInsets();
+  const tab = useActiveTab(); // 'home' | 'orders' | 'support' | 'profile'
+  const tabRef = useRef<string | null>(tab);
+  tabRef.current = tab;
   const win = useWindowDimensions();
   const cfg = (db.settings.mascot || {}) as any;
   const box = Math.min(120, Math.max(60, Number(cfg.size) || DEFAULTS.size));
@@ -201,7 +208,7 @@ export function MascotGuide() {
     let i = 0;
     say(lines[0], P.phone);
     suggestTimer.current = setInterval(() => {
-      if (routeRef.current !== 'Main') return; // the restaurant suggestions belong to the home screen only
+      if (routeRef.current !== 'Main' || tabRef.current !== 'home') return; // the restaurant suggestions belong to the home screen only
       i = (i + 1) % lines.length;
       say(lines[i], [P.phone, P.wave, P.ok][i % 3]);
     }, SUGGEST_MS);
@@ -235,6 +242,7 @@ export function MascotGuide() {
       routeRef.current = name;
       svcRef.current = params.type;
       idRef.current = params.id;
+      if (name === 'Main' && tab !== 'home') { setMsg(null); return; } // orders / support / profile: the character stays quiet
       const hint = screenHint(name, params, db, tips);
       if (!hint) { setMsg(null); return; } // nothing certain about this screen: it stays quiet
       say(hint, [P.wave, P.phone, P.think][Math.floor(Math.random() * 3)]);
@@ -246,7 +254,12 @@ export function MascotGuide() {
     };
     read();
     return navigationRef.addListener('state', read);
-  }, [customer, tips, db.providers]);
+  }, [customer, tips, db.providers, tab]);
+
+  // ---- leaving the home tab: the bubble goes away at once and the character keeps quiet ----
+  useEffect(() => {
+    if (tab !== 'home') setMsg(null);
+  }, [tab]);
 
   // ---- the customer scrolls: the bubble gets out of the way and comes back when he stops ----
   useEffect(() => {
