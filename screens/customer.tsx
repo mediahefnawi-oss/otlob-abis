@@ -448,7 +448,7 @@ function HomeOld({ navigation, edit }: any) {
           )}
         />
       ) : (
-        <ScrollView refreshControl={rc} contentContainerStyle={{ padding: 20, paddingTop: 12, paddingBottom: 130 }} showsVerticalScrollIndicator={false}>
+        <ScrollView refreshControl={rc} contentContainerStyle={{ padding: 20, paddingTop: 12, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
           {order.map((id) => { const node = sec[id]; return node ? <React.Fragment key={id}>{frame(id, node)}</React.Fragment> : null; })}
           {edit && addSlot(order[order.length - 1] || 'ads', 'أضف إعلان أسفل الصفحة')}
           {edit && <View style={{ height: 90 }} />}
