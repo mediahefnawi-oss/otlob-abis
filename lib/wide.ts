@@ -43,3 +43,6 @@ export function useActiveTab(): string | null {
   useEffect(() => { const f = () => bump((x) => x + 1); tabSubs.add(f); return () => { tabSubs.delete(f); }; }, []);
   return activeTabKey;
 }
+
+/** read the tab at the moment of speaking (no subscription needed) */
+export const getActiveTab = (): string | null => activeTabKey;

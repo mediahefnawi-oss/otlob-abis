@@ -6,7 +6,7 @@ import { C, shadow } from '../lib/theme';
 import { navigationRef } from '../lib/nav';
 import { useMe, useStore, isGuestId } from '../lib/store';
 import { T } from './ui';
-import { useActiveTab } from '../lib/wide';
+import { useActiveTab, getActiveTab } from '../lib/wide';
 import { TYPES, tplOf, hasProducts } from '../lib/format';
 
 /**
@@ -195,7 +195,9 @@ export function MascotGuide() {
   }, [customer, box, posX, posY, cfg.speed]);
 
   // ---- the greeting first, then the restaurant suggestions ----
+  const onHome = () => (getActiveTab() || 'home') === 'home'; // tabs are not routes: read the tab when it matters
   const say = (text: string, poseOverride?: any) => {
+    if (!onHome()) { setMsg(null); return; } // orders / support / profile: the character says nothing
     curMsg.current = text;
     setMsg(text);
     if (poseOverride) setPose(poseOverride);
@@ -208,7 +210,7 @@ export function MascotGuide() {
     let i = 0;
     say(lines[0], P.phone);
     suggestTimer.current = setInterval(() => {
-      if (routeRef.current !== 'Main' || tabRef.current !== 'home') return; // the restaurant suggestions belong to the home screen only
+      if (routeRef.current !== 'Main' || !onHome()) return; // the restaurant suggestions belong to the home screen only
       i = (i + 1) % lines.length;
       say(lines[i], [P.phone, P.wave, P.ok][i % 3]);
     }, SUGGEST_MS);
