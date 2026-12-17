@@ -116,8 +116,16 @@ export const MGR_GROUPS: { title: string; items: { k: string; l: string }[] }[] 
     { k: 'delivery_prices', l: '🚚 أسعار التوصيل ونظام حسابه' },
     { k: 'invoices', l: '🧾 إنشاء الفواتير وإرسالها (التصميم والأختام للمالك فقط)' },
   ] },
+  { title: 'إعدادات الموقع', items: [
+    { k: 'settings_app', l: 'إعدادات التطبيق: تشغيل وإيقاف التطبيق، رسالة الصيانة، شاشة الافتتاح' },
+    { k: 'settings_home', l: 'الصفحة الرئيسية: شكل الشاشة وترتيبها، الميزات، الخدمات، الإعلان النصي' },
+    { k: 'settings_theme', l: 'المظهر وحجم الواجهة: الألوان، حجم الخط، صورة الدخول، أيقونة التطبيق، شعار الترحيب' },
+    { k: 'settings_map', l: 'الخريطة والتوصيل: نوع الخريطة، حساب التوصيل، أسعار التوصيل، مواعيد التشغيل، حد الرحلات، وسائل المندوب' },
+    { k: 'settings_zones', l: 'المناطق وأسعار التوصيل بالمناطق' },
+    { k: 'settings_backup', l: 'النسخة الاحتياطية: يشوف حالتها فقط (التشغيل والإيقاف للمالك)' },
+  ] },
 ];
-const MGR_SHORT: Record<string, string> = { bell: 'الجرس', delivery_prices: 'أسعار التوصيل', export: 'تصدير Excel', orders: 'الطلبات', users: 'المستخدمين', support: 'الدعم', providers: 'الخدمات', couriers: 'المناديب', finance_view: 'المالية (عرض)', finance_edit: 'المالية (كامل)', notify: 'الإشعارات', invoices: 'الفواتير' };
+const MGR_SHORT: Record<string, string> = { bell: 'الجرس', delivery_prices: 'أسعار التوصيل', export: 'تصدير Excel', orders: 'الطلبات', users: 'المستخدمين', support: 'الدعم', providers: 'الخدمات', couriers: 'المناديب', finance_view: 'المالية (عرض)', finance_edit: 'المالية (كامل)', notify: 'الإشعارات', invoices: 'الفواتير', settings_app: 'إعدادات التطبيق', settings_home: 'الصفحة الرئيسية', settings_theme: 'المظهر', settings_map: 'الخريطة والتوصيل', settings_zones: 'المناطق', settings_backup: 'النسخة الاحتياطية' };
 /** what the signed-in account may open: the owner can do everything, a manager only what he was given */
 export function useCan() {
   const me = useMe();
@@ -223,7 +231,7 @@ export function AdminManagersScreen({ navigation }: any) {
             </View>
           ))}
           <View style={{ backgroundColor: C.goldSoft, borderRadius: 14, padding: 12 }}>
-            <T size={11.5} color={C.dark3}>🔒 ممنوع على أي مدير دائماً: إضافة أو حذف مديرين أو مشرفين، تغيير كلمات السر، حذف البيانات، إعدادات التطبيق والسيرفر، والتراجع عن التغييرات.</T>
+            <T size={11.5} color={C.dark3}>🔒 ممنوع على أي مدير دائماً: إدارة المديرين والمشرفين، حذف البيانات، تغيير كلمات السر، والتراجع عن التغييرات.</T>
           </View>
           <Btn title="حفظ" icon="checkmark" loading={busy} disabled={name.trim().length < 3 || (!editing && (!/^01[0-9]{9}$/.test(phone.trim()) || pw.length < 8))} onPress={save} />
           {editing && (
@@ -288,11 +296,11 @@ export function AdminDashboardScreen({ navigation, go }: any) {
     { label: 'التوصيلة والكباتن', route: 'AdminRides', icon: 'car', color: C.green, bg: C.greenSoft, badge: 0, perm: 'orders' },
     { label: 'عمل فاتورة', route: 'BillingHome', icon: 'document-text', color: C.goldDeep, bg: C.goldSoft, badge: 0, perm: 'invoices' },
     { label: 'فتح وقفل الطلبات', route: 'AdminGates', icon: 'lock-closed', color: C.red, bg: C.redSoft, badge: 0, perm: 'orders' },
-    { label: 'شكل الشاشة الرئيسية', route: 'AdminHomeLayout', icon: 'color-palette', color: C.goldDeep, bg: C.goldSoft, badge: 0, perm: 'owner' },
+    { label: 'شكل الشاشة الرئيسية', route: 'AdminHomeLayout', icon: 'color-palette', color: C.goldDeep, bg: C.goldSoft, badge: 0, perm: 'settings_home' },
     { label: 'ربط أوردرات بطيار', route: 'Dispatch', icon: 'link', color: C.green, bg: C.greenSoft, badge: 0, perm: 'orders' },
-    { label: 'تشغيل الميزات', route: 'AdminFeatures', icon: 'options', color: C.green, bg: C.greenSoft, badge: 0, perm: 'owner' },
-    { label: 'حد الأفراد في الرحلات', route: 'AdminTripsLimit', icon: 'people', color: C.green, bg: C.greenSoft, badge: 0, perm: 'owner' },
-    { label: 'وسائل توصيل المندوب', route: 'AdminCourierVehicles', icon: 'bicycle', color: C.green, bg: C.greenSoft, badge: 0, perm: 'owner' },
+    { label: 'تشغيل الميزات', route: 'AdminFeatures', icon: 'options', color: C.green, bg: C.greenSoft, badge: 0, perm: 'settings_home' },
+    { label: 'حد الأفراد في الرحلات', route: 'AdminTripsLimit', icon: 'people', color: C.green, bg: C.greenSoft, badge: 0, perm: 'settings_map' },
+    { label: 'وسائل توصيل المندوب', route: 'AdminCourierVehicles', icon: 'bicycle', color: C.green, bg: C.greenSoft, badge: 0, perm: 'settings_map' },
     { label: 'أخطاء التطبيق', route: 'AdminErrors', icon: 'bug', color: C.red, bg: C.redSoft, badge: 0, perm: 'owner' },
     { label: 'سجل التغييرات', route: 'AdminLog', icon: 'time', color: C.goldDeep, bg: C.goldSoft, badge: 0, perm: 'any' },
     { label: 'التقييمات', route: 'AdminRatings', icon: 'star', color: C.goldDeep, bg: C.goldSoft, badge: 0, perm: 'users' },
@@ -792,61 +800,65 @@ function Section({ icon, title, sub, children }: { icon: string; title: string; 
 /* ---------------- Settings ---------------- */
 export function AdminSettingsScreen({ navigation }: any) {
   const { db } = useStore();
+  const me = useMe();
+  const can = useCan();
+  const canApp = can('settings_app'), canHome = can('settings_home'), canTheme = can('settings_theme');
+  const canMap = can('settings_map'), canZones = can('settings_zones'), canBackup = can('settings_backup');
   const s = db.settings;
   const [msg, setMsg] = useState(s.maintenanceMessage);
   const soonOn = !!parseSoon(s.maintenanceMessage);
   const [ann, setAnn] = useState(s.announcement);
   const extra = (
     <>
-      <Section icon="settings" title="التطبيق" sub="تشغيل وإيقاف، الصيانة، الإعلان، التعيين التلقائي">
-        <AppSwitch />
-        <ErrorBoundary><SoonAdminCard /></ErrorBoundary>
+      {(canApp || canHome || !me.manager) && <Section icon="settings" title="التطبيق" sub="تشغيل وإيقاف، الصيانة، الإعلان، التعيين التلقائي">
+        {canApp && <AppSwitch />}
+        {canApp && <ErrorBoundary><SoonAdminCard /></ErrorBoundary>}
       <Card style={{ gap: 12 }}>
         <T w="black" size={15}>إعدادات التطبيق</T>
-        {soonOn ? <T size={12} color={C.sub}>رسالة الإيقاف مضبوطة من «شاشة الافتتاح قريبًا» في الكارت اللي فوق.</T> : <Field label="رسالة الصيانة (عند إيقاف التطبيق)" value={msg} onChangeText={setMsg} multiline icon="construct" />}
-        <Field label="إعلان الصفحة الرئيسية" value={ann} onChangeText={setAnn} multiline icon="megaphone" />
-        <Btn title="حفظ الإعدادات" icon="checkmark" onPress={() => done(updateSettings(soonOn ? { announcement: ann.trim() } : { maintenanceMessage: msg.trim(), announcement: ann.trim() }), 'تم حفظ الإعدادات ويظهر الآن للمستخدمين')} />
-        <View style={{ height: 1, backgroundColor: C.line }} />
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        {soonOn ? <T size={12} color={C.sub}>رسالة الإيقاف مضبوطة من «شاشة الافتتاح قريبًا» في الكارت اللي فوق.</T> : (canApp ? <Field label="رسالة الصيانة (عند إيقاف التطبيق)" value={msg} onChangeText={setMsg} multiline icon="construct" /> : null)}
+        {canHome && <Field label="إعلان الصفحة الرئيسية" value={ann} onChangeText={setAnn} multiline icon="megaphone" />}
+        <Btn title="حفظ الإعدادات" icon="checkmark" onPress={() => { const patch: any = {}; if (canHome) patch.announcement = ann.trim(); if (canApp && !soonOn) patch.maintenanceMessage = msg.trim(); done(updateSettings(patch), 'تم حفظ الإعدادات ويظهر الآن للمستخدمين'); }} />
+        {canApp && <View style={{ height: 1, backgroundColor: C.line }} />}
+        {canApp && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <View style={{ flex: 1 }}>
             <T w="bold" size={14}>التعيين التلقائي للمناديب</T>
             <T size={11.5} color={C.sub}>يُسند الطلب تلقائياً لأقرب مندوب متاح للمتجر (والأقل انشغالاً) ويفتح له فوراً، ولو لم يفتحه خلال دقيقتين ينتقل للمندوب التالي</T>
           </View>
           <Toggle value={s.autoAssign} onValueChange={(v) => done(updateSettings({ autoAssign: v }), v ? 'تم تفعيل التعيين التلقائي' : 'تم إيقاف التعيين التلقائي')} />
-        </View>
+        </View>}
       </Card>
-      <PrivacyCard />
-      </Section>
-      <Section icon="color-palette" title="المظهر وحجم الواجهة" sub="لون التطبيق • حجم الخط والعناصر للموبايل والكمبيوتر">
+      {!me.manager && <PrivacyCard />}
+      </Section>}
+      {canTheme && <Section icon="color-palette" title="المظهر وحجم الواجهة" sub="لون التطبيق • حجم الخط والعناصر للموبايل والكمبيوتر">
         <ThemePicker />
         <UiScaleCard />
-      </Section>
-      <Section icon="map" title="الخريطة والتوصيل" sub="نوع الخريطة • طريقة حساب التوصيل">
+      </Section>}
+      {canMap && <Section icon="map" title="الخريطة والتوصيل" sub="نوع الخريطة • طريقة حساب التوصيل">
         <MapModeCard />
         <DeliveryModeCard />
-      </Section>
-      <Section icon="moon" title="مواعيد التشغيل" sub="ساعة الفتح والغلق، الأيام، رسالة الغلق للعميل">
+      </Section>}
+      {canMap && <Section icon="moon" title="مواعيد التشغيل" sub="ساعة الفتح والغلق، الأيام، رسالة الغلق للعميل">
         <HoursSettings />
-      </Section>
-      <Section icon="server" title="النسخة الاحتياطية" sub="تشغيل أو إيقاف الربط مع القاعدة الاحتياطية">
+      </Section>}
+      {canBackup && <Section icon="server" title="النسخة الاحتياطية" sub="تشغيل أو إيقاف الربط مع القاعدة الاحتياطية">
         <ReplicationCard />
-      </Section>
-      <Section icon="grid" title="الخدمات" sub={`${(db.services && db.services.length ? db.services.filter((x) => x.template !== 'errand').length : 6) + 2} خدمات • أسماء وترتيب وأحجام وطلبات ماركت والتوصيلة`}>
+      </Section>}
+      {canHome && <Section icon="grid" title="الخدمات" sub={`${(db.services && db.services.length ? db.services.filter((x) => x.template !== 'errand').length : 6) + 2} خدمات • أسماء وترتيب وأحجام وطلبات ماركت والتوصيلة`}>
         <ServicesManager />
-      </Section>
-      <Section icon="location" title="المناطق والتوصيل" sub={`${db.regions.length} منطقة • أسعار التوصيل`}>
-        <RegionsManager />
-        <RoutePricesManager />
-      </Section>
-      <Section icon="images" title="الإعلانات والصور" sub={`${(db.ads || []).length} إعلانات • صورة الدخول`}>
-        <AdsManager />
-        <LoginImageManager />
-      </Section>
-      <Section icon="color-palette" title="الهوية" sub="الشاشة الأولى • البيانات • أيقونة التطبيق">
-        <WelcomeScreenManager />
-        <AppIconManager />
-        <UpdateNoticeManager />
-      </Section>
+      </Section>}
+      {(canZones || canMap) && <Section icon="location" title="المناطق والتوصيل" sub={`${db.regions.length} منطقة • أسعار التوصيل`}>
+        {canZones && <RegionsManager />}
+        {canMap && <RoutePricesManager />}
+      </Section>}
+      {(can('providers') || canTheme) && <Section icon="images" title="الإعلانات والصور" sub={`${(db.ads || []).length} إعلانات • صورة الدخول`}>
+        {can('providers') && <AdsManager />}
+        {canTheme && <LoginImageManager />}
+      </Section>}
+      {(canTheme || !me.manager) && <Section icon="color-palette" title="الهوية" sub="الشاشة الأولى • البيانات • أيقونة التطبيق">
+        {canTheme && <WelcomeScreenManager />}
+        {canTheme && <AppIconManager />}
+        {!me.manager && <UpdateNoticeManager />}
+      </Section>}
       <Section icon="server" title="قاعدة البيانات" sub="إحصائيات المستخدمين والأنشطة والطلبات">
       <Card style={{ gap: 10 }}>
         <T w="black" size={15}>قاعدة البيانات</T>

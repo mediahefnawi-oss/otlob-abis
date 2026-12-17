@@ -816,6 +816,17 @@ app.patch('/api/admin/settings', auth, roles('admin'), asyncRoute(async (req, re
   const hp = hours.parseInput(b); // checked first so a wrong time never half-saves the other settings
   if (!hp.ok) return res.status(400).json({ error: hp.error });
   const current = (await pool.query('SELECT * FROM app_settings WHERE id=1')).rows[0];
+  // one endpoint carries three of the owner's cards, so a manager is allowed only the fields his own keys cover
+  if (req.auth && req.auth.baseRole === 'manager') {
+    const have = k => (req.auth.mgrPerms || []).includes(k);
+    const needs = [];
+    if (b.appEnabled !== undefined || b.maintenanceMessage !== undefined || b.apkUrl !== undefined || b.autoAssign !== undefined) needs.push(['settings_app', 'إعدادات التطبيق']);
+    if (b.announcement !== undefined) needs.push(['settings_home', 'الصفحة الرئيسية']);
+    if (Object.keys(hp.value).length) needs.push(['settings_map', 'مواعيد التشغيل']);
+    if (b.supportPhone !== undefined || b.supportName !== undefined || b.credits !== undefined) needs.push(['', 'بيانات الدعم والكريدت']);
+    const missing = needs.find(([k]) => !k || !have(k));
+    if (missing) return res.status(403).json({ error: `ليس لديك صلاحية: ${missing[1]}` });
+  }
   { // what to restore if the owner undoes this change from the log
     const prev = {};
     if (typeof b.appEnabled === 'boolean') prev.appEnabled = current.app_enabled;

@@ -160,6 +160,8 @@ function Main({ navigation }: any) {
       mp
         ? { key: 'profile', label: 'حسابي', icon: 'person', render: () => <ProfileScreen navigation={navigation} /> }
         : { key: 'settings', label: 'الإعدادات', icon: 'settings', render: () => <AdminSettingsScreen navigation={navigation} /> },
+      // a manager the owner gave any of the six settings keys opens the settings tab as well (his own account tab stays, so he can still sign out)
+      ...(mp && mp.some((k) => k.indexOf('settings_') === 0) ? [{ key: 'settings', label: 'الإعدادات', icon: 'settings', render: () => <AdminSettingsScreen navigation={navigation} /> }] : []),
     ];
   }
   return <TabHost tabs={tabs} />;
