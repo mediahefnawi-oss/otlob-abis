@@ -3,6 +3,7 @@ import { Animated, Easing, KeyboardAvoidingView, Modal, PanResponder, Platform, 
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C, FONT, shadow } from '../lib/theme';
+import { RoomBack, RoomFront } from './MascotRoom';
 import { T, Icon, toast } from './ui';
 import { useStore, useMe, isGuestId } from '../lib/store';
 import { useActiveTab } from '../lib/wide';
@@ -241,6 +242,7 @@ export function MascotDock({ onSupport }: { onSupport?: () => void }) {
           {/* the bar itself rises here: a smooth arch, white like the bar, its foot hidden inside the bar */}
           <View pointerEvents="none" style={{ position: 'absolute', top: 0, width: DOCK_BUMP, height: DOCK_ARCH, backgroundColor: '#fff', borderTopLeftRadius: DOCK_BUMP / 2, borderTopRightRadius: DOCK_BUMP / 2, ...shadow, shadowOpacity: 0.1 }} />
           <View style={{ position: 'absolute', top: 4, width: DOCK, height: DOCK, borderRadius: DOCK / 2, backgroundColor: GREEN, borderWidth: 3, borderColor: GOLD, alignItems: 'center', overflow: 'hidden' }}>
+            {nightOn && <RoomBack w={DOCK} h={DOCK} />}
             <Animated.View style={{
               position: 'absolute', top: FIG_TOP, alignItems: 'center',
               transform: [
@@ -249,13 +251,11 @@ export function MascotDock({ onSupport }: { onSupport?: () => void }) {
                 { scale: bounce.interpolate({ inputRange: [0, 1], outputRange: [1, 1.14] }) },
               ],
             }}>
-              <Figure size={FIG} force={nightOn ? 'phone' : undefined} />
+              <Figure size={nightOn ? 64 : FIG} force={nightOn ? 'phone' : undefined} />
             </Animated.View>
             {nightOn && (
               <>
-                <View pointerEvents="none" style={{ position: 'absolute', bottom: 0, width: DOCK, height: 30, backgroundColor: '#08401F', borderTopLeftRadius: 26, borderTopRightRadius: 26 }} />
-                <View pointerEvents="none" style={{ position: 'absolute', bottom: 26, width: DOCK, height: 4, backgroundColor: GOLD, opacity: 0.95 }} />
-                <Snow size={DOCK} />
+                <RoomFront w={DOCK} h={DOCK} />
                 <Animated.View pointerEvents="none" style={{
                   position: 'absolute', top: 2, left: 9,
                   opacity: zzz.interpolate({ inputRange: [0, 1], outputRange: [0.3, 1] }),
@@ -269,15 +269,17 @@ export function MascotDock({ onSupport }: { onSupport?: () => void }) {
         </Pressable>
         </Animated.View>
       </View>
-      {open && <MascotSheet visible line={homeLine} greeting={me?.name && !isGuestId(me.id) ? `${(cfg.greeting || 'أهلاً').trim()} يا ${(me.name || '').split(' ')[0]}` : 'أهلاً بيك'} onClose={() => setOpen(false)} onType={goType} onSupport={() => { setOpen(false); setTimeout(() => onSupport?.(), 180); }} />}
+      {open && <MascotSheet visible line={homeLine} greeting={me?.name && !isGuestId(me.id) ? `${(cfg.greeting || 'أهلاً').trim()} يا ${(me.name || '').split(' ')[0]}` : 'أهلاً بيك'} onClose={() => setOpen(false)} onType={goType} onSupport={() => { setOpen(false); setTimeout(() => onSupport?.(), 180); }} night={nightOn} />}
     </>
   );
 }
 
 /** the sheet that opens from the circle: the character big, a line, three shortcuts, and a box wired to the support chat */
-function MascotSheet({ visible, line, greeting, onClose, onType, onSupport }: { visible: boolean; line: string; greeting: string; onClose: () => void; onType: (t: string) => void; onSupport: () => void }) {
+function MascotSheet({ visible, line, greeting, onClose, onType, onSupport, night }: { visible: boolean; line: string; greeting: string; onClose: () => void; onType: (t: string) => void; onSupport: () => void; night?: boolean }) {
   const insets = useSafeAreaInsets();
-  const { height } = useWindowDimensions();
+  const { height, width } = useWindowDimensions();
+  const roomW = Math.min(width - 36, 420);
+  const roomH = Math.min(238, Math.round(height * 0.28));
   const [said, setSaid] = useState(greeting ? `${greeting}، ${line}` : line);
   const [text, setText] = useState('');
   const down = useRef(new Animated.Value(0)).current;
@@ -321,8 +323,21 @@ function MascotSheet({ visible, line, greeting, onClose, onType, onSupport }: { 
               <View style={{ backgroundColor: '#fff', borderWidth: 1.5, borderColor: GREEN, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 8, maxWidth: '94%' }}>
                 <T w="bold" size={13.5} color={GREEN} align="center">{said}</T>
               </View>
-              <View style={{ width: 0, height: 0, borderLeftWidth: 7, borderRightWidth: 7, borderTopWidth: 8, borderLeftColor: 'transparent', borderRightColor: 'transparent', borderTopColor: GREEN }} />
-              <Figure size={116} />
+              <View style={{ width: 0, height: 0, borderLeftWidth: 7, borderRightWidth: 7, borderTopWidth: 8, borderLeftColor: 'transparent', borderRightColor: 'transparent', borderTopColor: GREEN, zIndex: 2 }} />
+              {night ? (
+                <View style={{ width: roomW, height: roomH, borderRadius: 22, overflow: 'hidden', borderWidth: 1.5, borderColor: '#0E4A34' }}>
+                  <RoomBack w={roomW} h={roomH} full />
+                  <View style={{ position: 'absolute', left: roomW / 2 - 54, top: roomH * 0.04 }}>
+                    <Figure size={108} force="phone" />
+                  </View>
+                  <RoomFront w={roomW} h={roomH} full />
+                  <View pointerEvents="none" style={{ position: 'absolute', right: roomW * 0.34, top: roomH * 0.16 }}>
+                    <T w="black" size={15} color="#fff">z z</T>
+                  </View>
+                </View>
+              ) : (
+                <Figure size={116} />
+              )}
             </View>
 
             <View style={{ flexDirection: 'row', gap: 8, justifyContent: 'center', marginBottom: 10 }}>
