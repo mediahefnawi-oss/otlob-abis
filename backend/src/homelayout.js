@@ -51,7 +51,7 @@ const DEFAULT_MASCOT = {
   greeting: 'أهلاً',
   size: 84,
   posX: 18,
-  posY: 78,
+  posY: 83,
   speed: 'normal',
   lines: ['اطلب من كرم الشام', 'اطلب من بافلو برجر', 'اطلب من بلبن'],
   tips: {
