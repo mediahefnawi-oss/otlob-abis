@@ -58,7 +58,8 @@ export function MascotSettings() {
   const { db } = useStore();
   const m: any = db.settings.mascot || {};
   const [on, setOn] = useState(m.enabled !== false);
-  const [mode, setMode] = useState<'band' | 'float'>(m.mode === 'float' ? 'float' : 'band');
+  const [mode, setMode] = useState<'dock' | 'band' | 'float'>(m.mode === 'float' ? 'float' : m.mode === 'band' ? 'band' : 'dock');
+  const [place, setPlace] = useState<'home' | 'all'>(m.place === 'all' ? 'all' : 'home');
   const [greet, setGreet] = useState<string>(m.greeting || 'أهلاً');
   const [size, setSize] = useState<number>(Number(m.size) || 68);
   const [posX, setPosX] = useState<number>(Number.isFinite(Number(m.posX)) ? Number(m.posX) : 18);
@@ -92,6 +93,7 @@ export function MascotSettings() {
     const r = await saveMascot({
       enabled: on,
       mode,
+      place,
       greeting: greet.trim(),
       size,
       posX,
@@ -120,10 +122,27 @@ export function MascotSettings() {
       <View style={{ gap: 6 }}>
         <T w="bold" size={12.5}>طريقة العرض</T>
         <View style={{ flexDirection: 'row', gap: 8 }}>
-          <Chip on={mode === 'band'} label="شريط" onPress={() => setMode('band')} />
+          <Chip on={mode === 'dock'} label="جوه القايمة" onPress={() => setMode('dock')} />
           <Chip on={mode === 'float'} label="عايمة" onPress={() => setMode('float')} />
+          <Chip on={mode === 'band'} label="شريط" onPress={() => setMode('band')} />
         </View>
-        <T size={11} color={C.sub}>{mode === 'band' ? 'شريط فاضي ٧٢ نقطة فوق شريط التابات: الشخصية مش بتغطي أي كلام، والشاشة بتخسر ٧٢ نقطة من تحت.' : 'بتطفو فوق المحتوى: الشاشة بارتفاعها الكامل، وممكن تعدي فوق الكروت وهي بتتحرك.'}</T>
+        <T size={11} color={C.sub}>{mode === 'dock'
+          ? 'دايرة ٩٦ جوه شريط التابات، والشريط بيرتفع حواليها: التابات الأربعة زي ما هي، والشخصية جزء من القايمة. الضغط عليها بيفتح شيت فيه الشخصية والشات.'
+          : mode === 'band'
+          ? 'شريط فاضي ٧٢ نقطة فوق شريط التابات: الشخصية مش بتغطي أي كلام، والشاشة بتخسر ٧٢ نقطة من تحت.'
+          : 'بتطفو فوق المحتوى: الشاشة بارتفاعها الكامل، وممكن تعدي فوق الكروت وهي بتتحرك.'}</T>
+      </View>
+
+      {/* where it shows: the home tab only, or every tab that carries the bar */}
+      <View style={{ gap: 6 }}>
+        <T w="bold" size={12.5}>مكان الظهور</T>
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <Chip on={place === 'home'} label="الرئيسية بس" onPress={() => setPlace('home')} />
+          <Chip on={place === 'all'} label="كل الشاشات" onPress={() => setPlace('all')} />
+        </View>
+        <T size={11} color={C.sub}>{place === 'all'
+          ? 'الشخصية موجودة في أي شاشة فيها الشريط (الرئيسية، طلباتي، الدعم، حسابي) وبتفضل في مكانها وانت بتنتقل.'
+          : 'بتظهر في الرئيسية بس. في باقي الشاشات بتختفي والشريط بيرجع عادي من غير الانحناءة.'}</T>
       </View>
 
       {/* the preview: drag the character to the exact spot, the same spot the customer sees */}
@@ -163,7 +182,7 @@ export function MascotSettings() {
       <Field label="كلمة الترحيب (قبل اسم العميل)" value={greet} onChangeText={setGreet} placeholder="أهلاً" icon="happy" />
       <T size={11} color={C.sub} style={{ marginTop: -6 }}>تظهر «{greet.trim() || 'أهلاً'} يا أحمد» للعميل المسجّل، و«أهلاً بيك» للضيف.</T>
 
-      <Field label="الجمل اللي بتقولها (كل جملة في سطر)" value={lines} onChangeText={setLines} multiline icon="chatbubble-ellipses" placeholder={'اطلب من كرم الشام\nاطلب من بافلو برجر\nاطلب من بلبن'} />
+      <Field label="الجمل اللي بتقولها (كل جملة في سطر)" value={lines} onChangeText={setLines} multiline icon="chatbubble-ellipses" placeholder={'عايز تاكل إيه النهاردة؟'} />
 
       <View style={{ gap: 6 }}>
         <T w="bold" size={13}>سرعة المشي</T>

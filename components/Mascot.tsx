@@ -37,23 +37,26 @@ const BUBBLE_MS = 4200;   // how long a sentence stays on screen
 const SUGGEST_MS = 5200;  // how often the restaurant suggestion changes
 const NATIVE = Platform.OS !== 'web';
 
+// the lines the app shipped with before the owner asked for service wording (a saved copy of them is not a real choice)
+const LEGACY_LINES = ['اطلب من كرم الشام', 'اطلب من بافلو برجر', 'اطلب من بلبن'];
+
 const DEFAULTS = {
   enabled: true,
-  mode: 'band' as 'band' | 'float',
+  mode: 'dock' as 'dock' | 'band' | 'float',
   greeting: 'أهلاً',
   size: 68,
   posX: 18,
   posY: 87,
   speed: 'normal' as 'slow' | 'normal' | 'fast',
-  lines: ['اطلب من كرم الشام', 'اطلب من بافلو برجر', 'اطلب من بلبن'],
+  lines: ['عايز تاكل إيه النهاردة؟'],
   tips: {
-    'Category:restaurant': 'اختار المطعم اللي يعجبك',
+    'Category:restaurant': 'عايز تاكل إيه النهاردة؟',
     'Provider:restaurant': 'دوس على الصنف اللي يعجبك',
-    'Category:supermarket': 'اختار من السوق اللي محتاجه',
+    'Category:supermarket': 'محتاج حاجة من السوق؟',
     'Provider:supermarket': 'دوس على اللي محتاجه وكمّل',
-    'Category:pharmacy': 'اختار الصيدلية اللي محتاجها',
+    'Category:pharmacy': 'ابعت الروشتة وأنا أوصّلها',
     'Provider:pharmacy': 'ابعت طلبك للصيدلية وأنا أتابعه',
-    'Category:clinic': 'اختار الدكتور والميعاد اللي يناسبك',
+    'Category:clinic': 'تحب تحجز عند دكتور قريب؟',
     'Provider:clinic': 'اختار الميعاد واحجز',
     'Category:lab': 'اختار التحليل اللي محتاجه',
     'Provider:lab': 'ارفع الطلب وأنا أتابعه معاك',
@@ -127,10 +130,13 @@ export function MascotGuide() {
   const posY = Math.min(100, Math.max(0, Number.isFinite(Number(cfg.posY)) ? Number(cfg.posY) : DEFAULTS.posY));
   const travel = Math.round(box * 0.44);
   const pace = SPEED[cfg.speed as string] || SPEED.normal;
-  const lines: string[] = Array.isArray(cfg.lines) && cfg.lines.length ? cfg.lines : DEFAULTS.lines;
+  const savedLines: string[] = Array.isArray(cfg.lines) ? cfg.lines.filter((x: any) => typeof x === 'string' && x.trim()) : [];
+  // a copy of the old restaurant names is not the owner's choice: the service lines win
+  const lines: string[] = savedLines.length && savedLines.join('|') !== LEGACY_LINES.join('|') ? savedLines : DEFAULTS.lines;
   const tips: Record<string, string> = { ...(cfg.tips || {}) }; // only the owner's own wording; the rest comes from the screen
   const word = (typeof cfg.greeting === 'string' && cfg.greeting.trim()) || DEFAULTS.greeting;
   const on = cfg.enabled !== false;
+  const dockMode = cfg.mode !== 'band' && cfg.mode !== 'float'; // 'dock' = the circle inside the tab bar (the default)
   // 'band' = it stands in the empty strip above the tab bar (nothing is ever drawn under it);
   // 'float' = it floats over the content and the screen keeps its full height
   const bandMode = cfg.mode !== 'float';
@@ -325,7 +331,7 @@ export function MascotGuide() {
     })
   ).current;
 
-  if (!customer) return null;
+  if (!customer || dockMode) return null;
 
   return (
     <View pointerEvents="box-none" style={[s.wrap, { left, top, width: stripW }]}>

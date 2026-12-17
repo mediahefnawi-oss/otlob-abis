@@ -43,26 +43,29 @@ function cleanLayout(raw) {
 }
 
 /* ---- the customer's character (home mascot): on/off, the greeting before his name, the lines it says, the hint of each screen ---- */
+const MASCOT_MODES = ['dock', 'band', 'float'];   // dock = the circle inside the tab bar (default), band = an empty strip, float = over the content
+const MASCOT_PLACES = ['home', 'all'];            // home only, or every tab that shows the bar
 const MASCOT_MAX_LINES = 6;
 const MASCOT_MAX_TIPS = 20;
 const TIP_KEY = /^[A-Za-z]{2,24}$/;
 const DEFAULT_MASCOT = {
   enabled: true,
-  mode: 'band',
+  mode: 'dock',            // 'dock' = the circle inside the tab bar, 'band' = an empty strip, 'float' = over the content
+  place: 'home',           // 'home' = the home tab only, 'all' = every tab that shows the bar
   greeting: 'أهلاً',
   size: 68,
   posX: 18,
   posY: 87,
   speed: 'normal',
-  lines: ['اطلب من كرم الشام', 'اطلب من بافلو برجر', 'اطلب من بلبن'],
+  lines: ['عايز تاكل إيه النهاردة؟'],
   tips: {
-    'Category:restaurant': 'اختار المطعم اللي يعجبك',
+    'Category:restaurant': 'عايز تاكل إيه النهاردة؟',
     'Provider:restaurant': 'دوس على الصنف اللي يعجبك',
-    'Category:supermarket': 'اختار من السوق اللي محتاجه',
+    'Category:supermarket': 'محتاج حاجة من السوق؟',
     'Provider:supermarket': 'دوس على اللي محتاجه وكمّل',
-    'Category:pharmacy': 'اختار الصيدلية اللي محتاجها',
+    'Category:pharmacy': 'ابعت الروشتة وأنا أوصّلها',
     'Provider:pharmacy': 'ابعت طلبك للصيدلية وأنا أتابعه',
-    'Category:clinic': 'اختار الدكتور والميعاد اللي يناسبك',
+    'Category:clinic': 'تحب تحجز عند دكتور قريب؟',
     'Provider:clinic': 'اختار الميعاد واحجز',
     'Category:lab': 'اختار التحليل اللي محتاجه',
     'Provider:lab': 'ارفع الطلب وأنا أتابعه معاك',
@@ -104,8 +107,12 @@ function cleanMascot(raw) {
     out.speed = raw.speed;
   }
   if (raw.mode !== undefined) {
-    if (!['band', 'float'].includes(raw.mode)) return null;
+    if (!MASCOT_MODES.includes(raw.mode)) return null;
     out.mode = raw.mode;
+  }
+  if (raw.place !== undefined) {
+    if (!MASCOT_PLACES.includes(raw.place)) return null;
+    out.place = raw.place;
   }
   if (raw.lines !== undefined) {
     if (!Array.isArray(raw.lines) || raw.lines.length > MASCOT_MAX_LINES) return null;
@@ -137,7 +144,8 @@ function publicMascot(raw) {
     posX: Number.isFinite(Number(m.posX)) && Number(m.posX) >= 0 && Number(m.posX) <= 100 ? Math.round(Number(m.posX)) : DEFAULT_MASCOT.posX,
     posY: Number.isFinite(Number(m.posY)) && Number(m.posY) >= 0 && Number(m.posY) <= 100 ? Math.round(Number(m.posY)) : DEFAULT_MASCOT.posY,
     speed: ['slow', 'normal', 'fast'].includes(m.speed) ? m.speed : DEFAULT_MASCOT.speed,
-    mode: m.mode === 'float' ? 'float' : 'band',
+    mode: MASCOT_MODES.includes(m.mode) ? m.mode : DEFAULT_MASCOT.mode,
+    place: MASCOT_PLACES.includes(m.place) ? m.place : DEFAULT_MASCOT.place,
     lines: lines.length ? lines : DEFAULT_MASCOT.lines,
     tips, // only what the owner wrote; the app writes the default of each screen itself, from what is really on it
   };

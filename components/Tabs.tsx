@@ -6,6 +6,7 @@ import { T, Icon } from './ui';
 import { useWide, setNav, setActiveTab } from '../lib/wide';
 import { useStore } from '../lib/store';
 import { MASCOT_BAND } from './Mascot';
+import { MascotDock, DOCK_BUMP } from './MascotDock';
 
 export interface TabDef {
   key: string;
@@ -27,7 +28,12 @@ export function TabHost({ tabs, initial }: { tabs: TabDef[]; initial?: string })
   const pill = tabs[0]?.key === 'home'; // the customer's bar: a floating capsule with a green active tab
   // the character stands in an empty strip above the bar, so no screen content is drawn under it
   const mc = ((useStore().db.settings.mascot || {}) as any);
-  const band = !wide && pill && mc.enabled !== false && mc.mode !== 'float' ? MASCOT_BAND : 0;
+  const mascotOn = !wide && pill && mc.enabled !== false;
+  // three ways the owner can show the character: inside the tab bar (a notch around it), an empty strip, or floating
+  const mode: string = mc.mode === 'float' || mc.mode === 'band' ? mc.mode : 'dock';
+  const place: string = mc.place === 'all' ? 'all' : 'home'; // home tab only, or every tab that shows the bar
+  const dock = mascotOn && mode === 'dock' && (place === 'all' || active === 'home');
+  const band = mascotOn && mode === 'band' ? MASCOT_BAND : 0;
   // computer view: publish the tabs so the side menu can show them (the bottom bar is hidden then)
   useEffect(() => {
     setActiveTab(active); // the character knows which tab the customer is on
@@ -48,11 +54,15 @@ export function TabHost({ tabs, initial }: { tabs: TabDef[]; initial?: string })
       </View>
       {!wide && pill && (
         <View style={{ paddingHorizontal: 10, paddingTop: 4 + band, paddingBottom: Math.max(insets.bottom, 10), backgroundColor: C.bg }}>
-          <View style={{ flexDirection: 'row', backgroundColor: '#fff', borderRadius: 30, padding: 6, gap: 4, ...shadow }}>
-            {tabs.map((t) => {
+          <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff', borderRadius: 30, padding: dock ? 8 : 6, gap: 4, ...shadow }}>
+            {tabs.map((t, i) => {
               const a = t.key === active;
+              // the dock keeps the middle of the bar for the circle, so the four tabs sit on either side of it
+              const gap = dock && i === 2 ? <View key="dock-gap" style={{ width: DOCK_BUMP + 8 }} /> : null;
               return (
-                <Pressable key={t.key} onPress={() => go(t.key)} style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2, paddingVertical: 9, borderRadius: 24, backgroundColor: a ? C.dark : 'transparent' }}>
+                <React.Fragment key={t.key}>
+                {gap}
+                <Pressable onPress={() => go(t.key)} style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2, paddingVertical: dock ? 11 : 9, borderRadius: 24, backgroundColor: a ? C.dark : 'transparent' }}>
                   <View>
                     <Icon name={a ? t.icon : t.icon + '-outline'} size={24} color={a ? C.gold : C.sub} />
                     {!!t.badge && (
@@ -61,11 +71,13 @@ export function TabHost({ tabs, initial }: { tabs: TabDef[]; initial?: string })
                       </View>
                     )}
                   </View>
-                  <T w={a ? 'bold' : 'semi'} size={11.5} color={a ? '#fff' : C.sub} align="center">{t.label}</T>
+                  <T w={a ? 'bold' : 'semi'} size={11.5} color={a ? '#fff' : C.sub} align="center" numberOfLines={1}>{t.label}</T>
                 </Pressable>
+                </React.Fragment>
               );
             })}
           </View>
+          {dock && <MascotDock onSupport={() => go('support')} />}
         </View>
       )}
       {!wide && !pill && <View
