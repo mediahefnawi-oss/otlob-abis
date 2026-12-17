@@ -619,7 +619,7 @@ export function SupportScreen({ navigation }: any) {
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       <Header title="الدعم الفني" subtitle="نحن هنا لمساعدتك على مدار الساعة" onBack={navigation?.canGoBack?.() && navigation.getState?.().routes?.length > 1 ? () => navigation.goBack() : undefined} />
-      <ScrollView contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 100 }} keyboardShouldPersistTaps="handled">
         {me && ['customer', 'provider', 'courier'].includes(me.role) && db.settings.features?.support !== false && <SupportChatCard />}
         <Card style={{ alignItems: 'center', gap: 10, paddingVertical: 22 }}>
           <View style={{ width: 76, height: 76, borderRadius: 38, backgroundColor: '#25D366', alignItems: 'center', justifyContent: 'center' }}>
@@ -698,7 +698,7 @@ export function ProfileScreen({ navigation, extra, title = 'حسابي' }: { nav
           </View>
         </View>
       </Header>
-      <ScrollView contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 40 }}>
+      <ScrollView contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 100 }}>
         {extra}
         {(me.role === 'customer' || me.role === 'provider') && <MyLocationCard kind={me.role === 'provider' ? 'shop' : 'customer'} />}
         <PushCard />
