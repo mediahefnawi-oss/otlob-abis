@@ -3,6 +3,7 @@ import { Animated, Easing, KeyboardAvoidingView, Modal, PanResponder, Platform, 
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C, FONT, shadow } from '../lib/theme';
+import { LinearGradient } from 'expo-linear-gradient';
 import { T, Icon, toast } from './ui';
 import { useStore, useMe, isGuestId } from '../lib/store';
 import { useActiveTab } from '../lib/wide';
@@ -24,6 +25,9 @@ export const DOCK_AIR = 66;    // the strip above the bar the bubble lives in: n
 const FIG = 72;                // the character inside the circle
 const FIG_TOP = 8;             // the character sits a little low so the top of its head is never cut
 const BUBBLE_MS = 4000;
+const STAND_SIZE = 72;        // MOCK: the character standing on the bar (about 96 points tall)
+const STAND_HALO = false;
+const STAND_HIDE_BUBBLE = false; // the bubble talks above the character
 const NATIVE = Platform.OS !== 'web';
 const GREEN = '#0D6233';
 const GOLD = '#F1BD31';
@@ -32,6 +36,7 @@ const P = {
   base: require('../assets/mascot/pose_2.webp'),
   wave: require('../assets/mascot/pose_4.webp'),
   wink: require('../assets/mascot/pose_1.webp'),
+  phone: require('../assets/mascot/pose_3.webp'),
 };
 
 /** the lines the character says on each screen, exactly as the owner asked */
@@ -49,13 +54,13 @@ const QUICK: { label: string; type: string }[] = [
 ];
 
 /** the breathing / tilting / waving character, shared by the dock and the sheet */
-function Figure({ size, still }: { size: number; still?: boolean }) {
+function Figure({ size, still, force }: { size: number; still?: boolean; force?: 'phone' }) {
   const breath = useRef(new Animated.Value(0)).current;
   const tilt = useRef(new Animated.Value(0)).current;
   const alt = useRef(new Animated.Value(0)).current;
   const [pose, setPose] = useState<'wave' | 'wink'>('wave');
   useEffect(() => {
-    if (still) return;
+    if (still || force) return;
     const b = Animated.loop(Animated.sequence([
       Animated.timing(breath, { toValue: 1, duration: 700, easing: Easing.inOut(Easing.quad), useNativeDriver: NATIVE }),
       Animated.timing(breath, { toValue: 0, duration: 700, easing: Easing.inOut(Easing.quad), useNativeDriver: NATIVE }),
@@ -77,18 +82,49 @@ function Figure({ size, still }: { size: number; still?: boolean }) {
       ]).start();
     }, 2400);
     return () => { b.stop(); t.stop(); clearInterval(beat); };
-  }, [still]);
+  }, [still, force]);
   const scale = breath.interpolate({ inputRange: [0, 1], outputRange: [1, 1.06] });
   const rotate = tilt.interpolate({ inputRange: [0, 1], outputRange: ['-6deg', '6deg'] });
   const bob = breath.interpolate({ inputRange: [0, 1], outputRange: [0, -2] });
   const img = { position: 'absolute' as const, width: size, height: size * 1.34, left: 0, top: 0 };
   return (
     <Animated.View style={{ width: size, height: size * 1.34, transform: [{ translateY: bob }, { scale }, { rotate }] }}>
-      <Image source={P.base} style={img} contentFit="contain" />
-      <Animated.View style={{ position: 'absolute', left: 0, top: 0, width: size, height: size * 1.34, opacity: alt }}>
-        <Image source={P[pose]} style={img} contentFit="contain" />
-      </Animated.View>
+      <Image source={force ? P[force] : P.base} style={img} contentFit="contain" />
+      {!force && (
+        <Animated.View style={{ position: 'absolute', left: 0, top: 0, width: size, height: size * 1.34, opacity: alt }}>
+          <Image source={P[pose]} style={img} contentFit="contain" />
+        </Animated.View>
+      )}
     </Animated.View>
+  );
+}
+
+/** the snow that falls inside the circle at night */
+function Snow({ size }: { size: number }) {
+  const vals = useRef(Array.from({ length: 8 }, () => new Animated.Value(0))).current;
+  useEffect(() => {
+    const loops = vals.map((v, i) => {
+      const a = Animated.loop(Animated.sequence([
+        Animated.delay(i * 330),
+        Animated.timing(v, { toValue: 1, duration: 2400 + i * 240, easing: Easing.linear, useNativeDriver: NATIVE }),
+        Animated.timing(v, { toValue: 0, duration: 0, useNativeDriver: NATIVE }),
+      ]));
+      a.start();
+      return a;
+    });
+    return () => loops.forEach((l) => l.stop());
+  }, []);
+  return (
+    <>
+      {vals.map((v, i) => (
+        <Animated.View key={i} pointerEvents="none" style={{
+          position: 'absolute', top: -4, left: 6 + i * 11, width: i % 3 ? 3 : 4, height: i % 3 ? 3 : 4, borderRadius: 4,
+          backgroundColor: 'rgba(255,255,255,0.92)',
+          transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [0, size + 8] }) }],
+          opacity: v.interpolate({ inputRange: [0, 0.85, 1], outputRange: [0.9, 0.9, 0] }),
+        }} />
+      ))}
+    </>
   );
 }
 
@@ -103,16 +139,70 @@ export function MascotDock({ onSupport }: { onSupport?: () => void }) {
   const [msg, setMsg] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const [topY, setTopY] = useState(999);
+  const [lifting, setLifting] = useState(false);   // the character is out of the circle, following the finger
   const drag = useRef(new Animated.ValueXY()).current;
   const pan = useRef(PanResponder.create({
     onStartShouldSetPanResponder: () => false,
-    onMoveShouldSetPanResponder: (_e, g) => Math.abs(g.dx) > 6 || Math.abs(g.dy) > 6,
-    onPanResponderMove: (_e, g) => { drag.setValue({ x: g.dx, y: g.dy }); },
-    onPanResponderRelease: () => { Animated.spring(drag, { toValue: { x: 0, y: 0 }, friction: 6, tension: 90, useNativeDriver: NATIVE }).start(); },
-    onPanResponderTerminate: () => { Animated.spring(drag, { toValue: { x: 0, y: 0 }, friction: 6, tension: 90, useNativeDriver: NATIVE }).start(); },
+    onStartShouldSetPanResponderCapture: () => false,
+    onMoveShouldSetPanResponder: (_e, g) => Math.abs(g.dx) > 5 || Math.abs(g.dy) > 5,
+    onMoveShouldSetPanResponderCapture: (_e, g) => Math.abs(g.dx) > 5 || Math.abs(g.dy) > 5,
+    onPanResponderGrant: () => setLifting(true),
+    onPanResponderMove: (_e, g) => { setLifting(true); drag.setValue({ x: g.dx, y: g.dy }); },
+    onPanResponderRelease: () => { back(); },
+    onPanResponderTerminate: () => { back(); },
   })).current;
+  const back = () => {
+    Animated.spring(drag, { toValue: { x: 0, y: 0 }, friction: 6, tension: 90, useNativeDriver: NATIVE }).start(() => setLifting(false));
+  };
   const wrap = useRef<View>(null);
   const timer = useRef<any>(null);
+  // the owner can switch these moves off from the panel
+  const movesOn = cfg.moves === true;
+  const hour = new Date().getHours();
+  const nightOn = cfg.night === true || (cfg.night !== false && (hour >= 21 || hour < 6));
+  const peek = useRef(new Animated.Value(0)).current;
+  const zzz = useRef(new Animated.Value(0)).current;
+  const bounce = useRef(new Animated.Value(0)).current;
+  const wokeRef = useRef(false);
+
+  // every so often the character leans out of the circle, then settles back
+  useEffect(() => {
+    if (!movesOn) { peek.setValue(0); return; }
+    let stop = false;
+    let t: any;
+    const run = () => {
+      Animated.sequence([
+        Animated.timing(peek, { toValue: 1, duration: 320, easing: Easing.out(Easing.quad), useNativeDriver: NATIVE }),
+        Animated.delay(1100),
+        Animated.timing(peek, { toValue: 0, duration: 520, easing: Easing.inOut(Easing.quad), useNativeDriver: NATIVE }),
+      ]).start(() => { if (!stop) t = setTimeout(run, 12000 + Math.random() * 14000); });
+    };
+    t = setTimeout(run, 5000 + Math.random() * 5000);
+    return () => { stop = true; clearTimeout(t); peek.setValue(0); };
+  }, [movesOn]);
+
+  // night: the zzz drifts up over the sleeping character
+  useEffect(() => {
+    if (!nightOn || !movesOn) return;
+    const a = Animated.loop(Animated.sequence([
+      Animated.timing(zzz, { toValue: 1, duration: 1700, easing: Easing.linear, useNativeDriver: NATIVE }),
+      Animated.timing(zzz, { toValue: 0, duration: 0, useNativeDriver: NATIVE }),
+    ]));
+    a.start();
+    return () => a.stop();
+  }, [nightOn, movesOn]);
+
+  // the first touch of the session wakes it up; the next one opens the sheet
+  const wake = () => {
+    if (wokeRef.current) return;
+    wokeRef.current = true;
+    if (!movesOn) return;
+    Animated.sequence([
+      Animated.timing(bounce, { toValue: 1, duration: 190, easing: Easing.out(Easing.quad), useNativeDriver: NATIVE }),
+      Animated.spring(bounce, { toValue: 0, friction: 4, tension: 110, useNativeDriver: NATIVE }),
+    ]).start();
+    say('أنا صحيت، أنا معاك، يلا نشوف');
+  };
 
   // the bubble has to fit above the bar; with no room it never shows at all
   const room = topY > 64;
@@ -144,7 +234,7 @@ export function MascotDock({ onSupport }: { onSupport?: () => void }) {
   return (
     <>
       <View ref={wrap} pointerEvents="box-none" style={{ position: 'absolute', top: DOCK_TOP, left: 0, right: 0, alignItems: 'center' }}>
-        {!!msg && (
+        {!!msg && !STAND_HIDE_BUBBLE && (
           <View pointerEvents="none" style={{ position: 'absolute', bottom: DOCK_BUMP - 4, left: -160, right: -160, alignItems: 'center' }}>
             <View style={{ maxWidth: 224, backgroundColor: '#fff', borderWidth: 1.5, borderColor: GREEN, borderRadius: 13, paddingHorizontal: 11, paddingVertical: 5, ...shadow, shadowOpacity: 0.12 }}>
               <T w="bold" size={12.5} color={GREEN} align="center" numberOfLines={2}>{msg}</T>
@@ -152,32 +242,48 @@ export function MascotDock({ onSupport }: { onSupport?: () => void }) {
             <View style={{ width: 0, height: 0, borderLeftWidth: 6, borderRightWidth: 6, borderTopWidth: 7, borderLeftColor: 'transparent', borderRightColor: 'transparent', borderTopColor: GREEN, marginTop: -1 }} />
           </View>
         )}
-        <Animated.View style={{ transform: drag.getTranslateTransform() }} {...pan.panHandlers}>
+        <Animated.View style={{ transform: [{ translateY: peek.interpolate({ inputRange: [0, 1], outputRange: [0, -12] }) }] }} {...pan.panHandlers}>
         <Pressable
-          onPress={() => setOpen(true)}
+          onPress={() => { if (!wokeRef.current) { wake(); return; } setOpen(true); }}
           accessibilityRole="button"
           accessibilityLabel="كلم أبيس"
           style={{ width: DOCK_BUMP, height: DOCK_BUMP, alignItems: 'center' }}
         >
-          {/* the bar itself rises here: a smooth arch, white like the bar, its foot hidden inside the bar */}
-          <View pointerEvents="none" style={{ position: 'absolute', top: 0, width: DOCK_BUMP, height: DOCK_ARCH, backgroundColor: '#fff', borderTopLeftRadius: DOCK_BUMP / 2, borderTopRightRadius: DOCK_BUMP / 2, ...shadow, shadowOpacity: 0.1 }} />
-          <View style={{ position: 'absolute', top: 4, width: DOCK, height: DOCK, borderRadius: DOCK / 2, backgroundColor: GREEN, borderWidth: 3, borderColor: GOLD, alignItems: 'center', overflow: 'hidden' }}>
-            <View style={{ position: 'absolute', top: FIG_TOP, alignItems: 'center' }}>
-              <Figure size={FIG} />
-            </View>
+          {/* MOCK: the character stands on the bar, no circle and no frame */}
+          <View pointerEvents="none" style={{ position: 'absolute', bottom: 18, width: DOCK_BUMP, alignItems: 'center' }}>
+            {STAND_HALO && (
+              <>
+                <View style={{ position: 'absolute', bottom: -6, width: 116, height: 116, borderRadius: 58, backgroundColor: 'rgba(255,255,255,0.55)' }} />
+                <View style={{ position: 'absolute', bottom: -2, width: 96, height: 96, borderRadius: 48, backgroundColor: 'rgba(241,189,49,0.16)' }} />
+              </>
+            )}
+            <View style={{ position: 'absolute', bottom: 0, width: 58, height: 9, borderRadius: 5, backgroundColor: 'rgba(0,0,0,0.14)' }} />
+            <Animated.View style={{
+              alignItems: 'center', zIndex: lifting ? 50 : 0,
+              transform: [
+                ...drag.getTranslateTransform(),
+                { translateY: peek.interpolate({ inputRange: [0, 1], outputRange: [0, -6] }) },
+                { rotate: peek.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '-8deg'] }) },
+                { scale: bounce.interpolate({ inputRange: [0, 1], outputRange: [1, 1.14] }) },
+              ],
+            }}>
+              <Figure size={STAND_SIZE} force={nightOn ? 'phone' : undefined} />
+            </Animated.View>
           </View>
         </Pressable>
         </Animated.View>
       </View>
-      {open && <MascotSheet visible line={homeLine} greeting={me?.name && !isGuestId(me.id) ? `${(cfg.greeting || 'أهلاً').trim()} يا ${(me.name || '').split(' ')[0]}` : 'أهلاً بيك'} onClose={() => setOpen(false)} onType={goType} onSupport={() => { setOpen(false); setTimeout(() => onSupport?.(), 180); }} />}
+      {open && <MascotSheet visible line={homeLine} greeting={me?.name && !isGuestId(me.id) ? `${(cfg.greeting || 'أهلاً').trim()} يا ${(me.name || '').split(' ')[0]}` : 'أهلاً بيك'} onClose={() => setOpen(false)} onType={goType} onSupport={() => { setOpen(false); setTimeout(() => onSupport?.(), 180); }} night={nightOn} />}
     </>
   );
 }
 
 /** the sheet that opens from the circle: the character big, a line, three shortcuts, and a box wired to the support chat */
-function MascotSheet({ visible, line, greeting, onClose, onType, onSupport }: { visible: boolean; line: string; greeting: string; onClose: () => void; onType: (t: string) => void; onSupport: () => void }) {
+function MascotSheet({ visible, line, greeting, onClose, onType, onSupport, night }: { visible: boolean; line: string; greeting: string; onClose: () => void; onType: (t: string) => void; onSupport: () => void; night?: boolean }) {
   const insets = useSafeAreaInsets();
-  const { height } = useWindowDimensions();
+  const { height, width } = useWindowDimensions();
+  const roomW = Math.min(width - 36, 420);
+  const roomH = Math.min(238, Math.round(height * 0.28));
   const [said, setSaid] = useState(greeting ? `${greeting}، ${line}` : line);
   const [text, setText] = useState('');
   const down = useRef(new Animated.Value(0)).current;
@@ -221,8 +327,8 @@ function MascotSheet({ visible, line, greeting, onClose, onType, onSupport }: { 
               <View style={{ backgroundColor: '#fff', borderWidth: 1.5, borderColor: GREEN, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 8, maxWidth: '94%' }}>
                 <T w="bold" size={13.5} color={GREEN} align="center">{said}</T>
               </View>
-              <View style={{ width: 0, height: 0, borderLeftWidth: 7, borderRightWidth: 7, borderTopWidth: 8, borderLeftColor: 'transparent', borderRightColor: 'transparent', borderTopColor: GREEN }} />
-              <Figure size={116} />
+              <View style={{ width: 0, height: 0, borderLeftWidth: 7, borderRightWidth: 7, borderTopWidth: 8, borderLeftColor: 'transparent', borderRightColor: 'transparent', borderTopColor: GREEN, zIndex: 2 }} />
+              <Figure size={116} force={night ? 'phone' : undefined} />
             </View>
 
             <View style={{ flexDirection: 'row', gap: 8, justifyContent: 'center', marginBottom: 10 }}>
