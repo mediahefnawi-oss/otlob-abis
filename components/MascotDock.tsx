@@ -244,13 +244,13 @@ export function MascotDock({ onSupport }: { onSupport?: () => void }) {
         )}
         <Animated.View style={{ transform: [{ translateY: peek.interpolate({ inputRange: [0, 1], outputRange: [0, -12] }) }] }} {...pan.panHandlers}>
         <Pressable
-          onPress={() => { if (!wokeRef.current) { wake(); return; } setOpen(true); }}
+          onPress={() => { if (movesOn && !wokeRef.current) { wake(); return; } setOpen(true); }}
           accessibilityRole="button"
           accessibilityLabel="كلم أبيس"
           style={{ width: DOCK_BUMP, height: DOCK_BUMP, alignItems: 'center' }}
         >
           {/* MOCK: the character stands on the bar, no circle and no frame */}
-          <View pointerEvents="none" style={{ position: 'absolute', bottom: 18, width: DOCK_BUMP, alignItems: 'center' }}>
+          <View pointerEvents="box-none" style={{ position: 'absolute', bottom: 18, width: DOCK_BUMP, alignItems: 'center' }}>
             {STAND_HALO && (
               <>
                 <View style={{ position: 'absolute', bottom: -6, width: 116, height: 116, borderRadius: 58, backgroundColor: 'rgba(255,255,255,0.55)' }} />
@@ -267,7 +267,9 @@ export function MascotDock({ onSupport }: { onSupport?: () => void }) {
                 { scale: bounce.interpolate({ inputRange: [0, 1], outputRange: [1, 1.14] }) },
               ],
             }}>
-              <Figure size={STAND_SIZE} force={nightOn ? 'phone' : undefined} />
+              <Pressable onPress={() => { if (movesOn && !wokeRef.current) { wake(); return; } setOpen(true); }} accessibilityRole="button" accessibilityLabel="كلم أبيس" style={{ alignItems: 'center' }}>
+                <Figure size={STAND_SIZE} force={nightOn ? 'phone' : undefined} />
+              </Pressable>
             </Animated.View>
           </View>
         </Pressable>
