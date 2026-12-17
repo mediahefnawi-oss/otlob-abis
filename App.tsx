@@ -24,6 +24,7 @@ import { navigationRef } from './lib/nav';
 import { RxAutoOpen } from './components/Rx';
 import { BellRinger } from './components/Bell';
 import { SideNav } from './components/SideNav';
+import { MascotGuide } from './components/Mascot';
 import { useWide, useNav } from './lib/wide';
 import { setUiScale, setScaleConfig } from './lib/scale';
 import { TabHost, TabDef } from './components/Tabs';
@@ -352,6 +353,8 @@ export default function App() {
           <ErrorBoundary><InstallBanner /></ErrorBoundary>
           <ErrorBoundary><OrderAlarmBar /></ErrorBoundary>
           <View style={{ flex: 1 }}><ErrorBoundary><Root key={wide ? 'wide' : 'narrow'} /></ErrorBoundary></View>
+          {/* the customer's character: one floating layer above the navigator, so it stays with him on every screen */}
+          {!wide && <ErrorBoundary><MascotGuide /></ErrorBoundary>}
           <Overlays />
         </View>
         </View>
