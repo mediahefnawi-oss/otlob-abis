@@ -42,19 +42,129 @@ function cleanLayout(raw) {
   return out;
 }
 
+/* ---- the customer's character (home mascot): on/off, the greeting before his name, the lines it says, the hint of each screen ---- */
+const MASCOT_MAX_LINES = 6;
+const MASCOT_MAX_TIPS = 20;
+const TIP_KEY = /^[A-Za-z]{2,24}$/;
+const DEFAULT_MASCOT = {
+  enabled: true,
+  greeting: 'أهلاً',
+  size: 84,
+  posX: 18,
+  posY: 83,
+  speed: 'normal',
+  lines: ['اطلب من كرم الشام', 'اطلب من بافلو برجر', 'اطلب من بلبن'],
+  tips: {
+    'Category:restaurant': 'اختار المطعم اللي يعجبك',
+    'Provider:restaurant': 'دوس على الصنف اللي يعجبك',
+    'Category:supermarket': 'اختار من السوق اللي محتاجه',
+    'Provider:supermarket': 'دوس على اللي محتاجه وكمّل',
+    'Category:pharmacy': 'اختار الصيدلية اللي محتاجها',
+    'Provider:pharmacy': 'ابعت طلبك للصيدلية وأنا أتابعه',
+    'Category:clinic': 'اختار الدكتور والميعاد اللي يناسبك',
+    'Provider:clinic': 'اختار الميعاد واحجز',
+    'Category:lab': 'اختار التحليل اللي محتاجه',
+    'Provider:lab': 'ارفع الطلب وأنا أتابعه معاك',
+    'Category:store': 'اتفرج على اللي عندهم',
+    'Provider:store': 'دوس على اللي يعجبك وكمّل',
+    'Category:maker': 'اتفرج على شغل صنّاع أبيس',
+    'Provider:maker': 'اطلب منه اللي تحبه',
+    Market: 'اطلب من الماركت',
+    Cart: 'راجع طلبك وكمّل',
+    Booking: 'اختار الميعاد اللي يناسبك',
+    OrderDetail: 'طلبك في الطريق',
+    Trips: 'رحلتك في الطريق',
+  },
+};
+
+/** Pure: validates what the owner sent about the character. Returns the clean object or null. */
+function cleanMascot(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const out = {};
+  if (raw.enabled !== undefined) { if (typeof raw.enabled !== 'boolean') return null; out.enabled = raw.enabled; }
+  if (raw.greeting !== undefined) {
+    if (typeof raw.greeting !== 'string') return null;
+    out.greeting = raw.greeting.trim().slice(0, 40);
+  }
+  if (raw.size !== undefined) {
+    const n = Math.round(Number(raw.size));
+    if (!Number.isFinite(n) || n < 60 || n > 120) return null;
+    out.size = n;
+  }
+  for (const k of ['posX', 'posY']) {
+    if (raw[k] !== undefined) {
+      const n = Math.round(Number(raw[k]));
+      if (!Number.isFinite(n) || n < 0 || n > 100) return null;
+      out[k] = n;
+    }
+  }
+  if (raw.speed !== undefined) {
+    if (!['slow', 'normal', 'fast'].includes(raw.speed)) return null;
+    out.speed = raw.speed;
+  }
+  if (raw.lines !== undefined) {
+    if (!Array.isArray(raw.lines) || raw.lines.length > MASCOT_MAX_LINES) return null;
+    out.lines = raw.lines.filter(x => typeof x === 'string').map(x => x.trim().slice(0, 60)).filter(Boolean);
+  }
+  if (raw.tips !== undefined) {
+    if (!raw.tips || typeof raw.tips !== 'object' || Array.isArray(raw.tips)) return null;
+    const keys = Object.keys(raw.tips).slice(0, MASCOT_MAX_TIPS);
+    out.tips = {};
+    for (const k of keys) {
+      if (!TIP_KEY.test(k)) return null;
+      const v = raw.tips[k];
+      if (typeof v !== 'string') return null;
+      out.tips[k] = v.trim().slice(0, 80);
+    }
+  }
+  return out;
+}
+
+/** What the app reads: the owner's values, with the defaults filling anything he left empty. */
+function publicMascot(raw) {
+  const m = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  const lines = Array.isArray(m.lines) ? m.lines.filter(x => typeof x === 'string' && x.trim()) : [];
+  const tips = m.tips && typeof m.tips === 'object' && !Array.isArray(m.tips) ? m.tips : {};
+  return {
+    enabled: m.enabled !== false,
+    greeting: typeof m.greeting === 'string' && m.greeting.trim() ? m.greeting.trim() : DEFAULT_MASCOT.greeting,
+    size: Number.isFinite(Number(m.size)) && Number(m.size) >= 60 && Number(m.size) <= 120 ? Math.round(Number(m.size)) : DEFAULT_MASCOT.size,
+    posX: Number.isFinite(Number(m.posX)) && Number(m.posX) >= 0 && Number(m.posX) <= 100 ? Math.round(Number(m.posX)) : DEFAULT_MASCOT.posX,
+    posY: Number.isFinite(Number(m.posY)) && Number(m.posY) >= 0 && Number(m.posY) <= 100 ? Math.round(Number(m.posY)) : DEFAULT_MASCOT.posY,
+    speed: ['slow', 'normal', 'fast'].includes(m.speed) ? m.speed : DEFAULT_MASCOT.speed,
+    lines: lines.length ? lines : DEFAULT_MASCOT.lines,
+    tips, // only what the owner wrote; the app writes the default of each screen itself, from what is really on it
+  };
+}
+
 function register(app, { pool, auth, roles, asyncRoute, clearCaches }) {
   const admin = [auth, roles('admin')];
+  const readLayout = async () => {
+    try { return (await pool.query('SELECT home_layout FROM app_settings WHERE id=1')).rows[0].home_layout || {}; } catch { return {}; } // not migrated yet
+  };
   app.get('/api/admin/home-layout', ...admin, asyncRoute(async (_req, res) => {
-    let l = {};
-    try { l = (await pool.query('SELECT home_layout FROM app_settings WHERE id=1')).rows[0].home_layout || {}; } catch { /* not migrated yet */ }
-    res.json({ layout: l });
+    const cur = await readLayout();
+    const { mascot, ...layout } = cur;
+    res.json({ layout, mascot: publicMascot(mascot) });
   }));
   app.put('/api/admin/home-layout', ...admin, asyncRoute(async (req, res) => {
-    const c = cleanLayout((req.body || {}).layout);
-    if (!c) return res.status(400).json({ error: 'تصميم الرئيسية غير صالح' });
-    await pool.query('UPDATE app_settings SET home_layout=$1::jsonb, updated_at=NOW() WHERE id=1', [JSON.stringify(c)]);
+    const b = req.body || {};
+    const cur = await readLayout();
+    let next = cur;
+    if (b.layout !== undefined) {
+      const c = cleanLayout(b.layout);
+      if (!c) return res.status(400).json({ error: 'تصميم الرئيسية غير صالح' });
+      next = { ...c, ...(cur.mascot ? { mascot: cur.mascot } : {}) }; // the character's settings ride along, never lost by a layout save
+    }
+    if (b.mascot !== undefined) {
+      const m = cleanMascot(b.mascot);
+      if (!m) return res.status(400).json({ error: 'إعدادات الشخصية غير صالحة' });
+      next = { ...next, mascot: m };
+    }
+    await pool.query('UPDATE app_settings SET home_layout=$1::jsonb, updated_at=NOW() WHERE id=1', [JSON.stringify(next)]);
     clearCaches();
-    res.json({ layout: c });
+    const { mascot, ...layout } = next;
+    res.json({ layout, mascot: publicMascot(mascot) });
   }));
 }
-module.exports = { cleanLayout, SECTIONS, SHAPES, MODES, VIEWS, register };
+module.exports = { cleanLayout, cleanMascot, publicMascot, DEFAULT_MASCOT, SECTIONS, SHAPES, MODES, VIEWS, register };

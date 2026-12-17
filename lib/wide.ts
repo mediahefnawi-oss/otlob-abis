@@ -29,3 +29,20 @@ export function useNav(): NavState {
   }, []);
   return state;
 }
+
+/** The tab the customer is on ('home', 'orders', 'support', 'profile'). Tabs are not routes, so the floating character reads it here. */
+let activeTabKey: string | null = null;
+const tabSubs = new Set<() => void>();
+export function setActiveTab(k: string | null) {
+  if (k === activeTabKey) return;
+  activeTabKey = k;
+  tabSubs.forEach((f) => f());
+}
+export function useActiveTab(): string | null {
+  const [, bump] = useState(0);
+  useEffect(() => { const f = () => bump((x) => x + 1); tabSubs.add(f); return () => { tabSubs.delete(f); }; }, []);
+  return activeTabKey;
+}
+
+/** read the tab at the moment of speaking (no subscription needed) */
+export const getActiveTab = (): string | null => activeTabKey;

@@ -4,15 +4,18 @@ import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C, shadow } from '../lib/theme';
 import { navigationRef } from '../lib/nav';
-import { useMe, isGuestId } from '../lib/store';
+import { useMe, useStore, isGuestId } from '../lib/store';
 import { T } from './ui';
+import { useActiveTab, getActiveTab } from '../lib/wide';
+import { TYPES, tplOf, hasProducts } from '../lib/format';
 
 /**
  * The customer's character: one floating layer at the root, above the navigator, so it stays with him on every screen.
  * It greets him by name, suggests restaurants, changes its hint with the screen, walks inside a small safe zone,
  * and he can pick it up with his finger: it follows him, reacts when he lets go, and walks back home by itself.
- * Everything is transform only, the automatic motion stops while the app is in the background,
- * and only the character itself takes a touch, so the screen under it stays fully usable.
+ * Everything it says, its size, its spot and its speed come from the owner panel (/api/settings → mascot);
+ * the values here are only the fallback when the owner left a field empty.
+ * Motion is transform only, it stops while the app is in the background, and only the character itself takes a touch.
  */
 
 const P = {
@@ -27,43 +30,110 @@ const P = {
 };
 const HAPPY = [P.hearts, P.hello, P.wow]; // what he does when he is put down
 
-const BOX = 92;           // the character's box (dp)
-const TRAVEL = 40;        // how far it walks inside its corner (dp)
 const TAB_BAR = 92;       // the floating tab bar + its padding
-const REST_LEFT = 4;      // its home spot
 const BUBBLE_MS = 4200;   // how long a sentence stays on screen
 const SUGGEST_MS = 5200;  // how often the restaurant suggestion changes
 const NATIVE = Platform.OS !== 'web';
 
-const SUGGESTIONS = ['اطلب من كرم الشام', 'اطلب من بافلو برجر', 'اطلب من بلبن'];
+const DEFAULTS = {
+  enabled: true,
+  greeting: 'أهلاً',
+  size: 84,
+  posX: 18,
+  posY: 83,
+  speed: 'normal' as 'slow' | 'normal' | 'fast',
+  lines: ['اطلب من كرم الشام', 'اطلب من بافلو برجر', 'اطلب من بلبن'],
+  tips: {
+    'Category:restaurant': 'اختار المطعم اللي يعجبك',
+    'Provider:restaurant': 'دوس على الصنف اللي يعجبك',
+    'Category:supermarket': 'اختار من السوق اللي محتاجه',
+    'Provider:supermarket': 'دوس على اللي محتاجه وكمّل',
+    'Category:pharmacy': 'اختار الصيدلية اللي محتاجها',
+    'Provider:pharmacy': 'ابعت طلبك للصيدلية وأنا أتابعه',
+    'Category:clinic': 'اختار الدكتور والميعاد اللي يناسبك',
+    'Provider:clinic': 'اختار الميعاد واحجز',
+    'Category:lab': 'اختار التحليل اللي محتاجه',
+    'Provider:lab': 'ارفع الطلب وأنا أتابعه معاك',
+    'Category:store': 'اتفرج على اللي عندهم',
+    'Provider:store': 'دوس على اللي يعجبك وكمّل',
+    'Category:maker': 'اتفرج على شغل صنّاع أبيس',
+    'Provider:maker': 'اطلب منه اللي تحبه',
+    Market: 'اطلب من الماركت',
+    Cart: 'راجع طلبك وكمّل',
+    Booking: 'اختار الميعاد اللي يناسبك',
+    OrderDetail: 'طلبك في الطريق',
+    Trips: 'رحلتك في الطريق',
+  } as Record<string, string>,
+};
 
-/** The hint for the screen the customer is on. `null` = the home tab (restaurant suggestions). */
-function hintFor(route?: string): string | null {
-  switch (route) {
-    case 'Provider': return 'دوس على الصنف اللي يعجبك';
-    case 'Category': return 'اختار الأكلة اللي تعجبك';
-    case 'Cart': return 'راجع طلبك وكمّل';
-    case 'CustomOrder': return 'اكتب طلبك وأنا أبعته للمطعم';
-    case 'RequestOrder': return 'قوللي عايز إيه وأنا أدور لك';
-    case 'Booking': return 'اختار الميعاد اللي يناسبك';
-    case 'Market': return 'اطلب من الماركت';
-    case 'OrderDetail': return 'طلبك في الطريق';
-    case 'Trips': return 'رحلتك في الطريق';
-    default: return null;
+// how fast it walks: [one crossing, the pause at each end]
+const SPEED: Record<string, [number, number]> = { slow: [3200, 2200], normal: [2100, 1400], fast: [1300, 800] };
+
+/**
+ * What the character says on a screen, decided by what is really on it (not by the shop's section):
+ * a shop with items gets "press the item", a shop that takes a written request gets "write your request",
+ * a pharmacy gets the prescription, a clinic gets the appointment, and a screen nobody is sure about stays silent.
+ * The owner's own wording (the panel) always wins when he wrote one for that exact screen.
+ */
+function screenHint(name: string | undefined, params: any, db: any, tips: Record<string, string>): string | null {
+  if (!name) return null;
+  const p = name === 'Provider' ? (db.providers || []).find((x: any) => String(x.id) === String(params?.id)) : null;
+  const svc: string | undefined = p ? p.type : params?.type;
+  const own = (svc && tips[`${name}:${svc}`]) || tips[name];
+  if (own) return own;
+  if (name === 'Provider' && p) {
+    const tpl = tplOf(p.type);
+    const info: any = (TYPES as any)[p.type] || {};
+    const one = info.single || info.label || 'طلبك';
+    const mode = p.orderMode || (hasProducts(p.type) ? 'cart' : 'request');
+    if (tpl === 'booking') return 'اختار الميعاد اللي يناسبك';
+    if (tpl === 'lab') return 'ارفع الروشتة أو اكتب التحليل اللي محتاجه';
+    if (mode === 'cart') {
+      const items = (db.products || []).some((x: any) => String(x.providerId) === String(p.id));
+      return items ? 'دوس على الصنف اللي يعجبك' : 'مفيش أصناف معروضة هنا دلوقتي';
+    }
+    if (p.type === 'pharmacy') return 'ارفع صورة الروشتة والمندوب يستلمها';
+    return `اطلب ${one} من هنا`; // any service the owner adds later works without touching the code
   }
+  if (name === 'Category' && svc) {
+    const info: any = (TYPES as any)[svc] || {};
+    const one = info.single || info.label;
+    return one ? `اختار ${one} قريب منك` : 'اختار الخدمة اللي تناسبك';
+  }
+  if (name === 'Market') return 'اطلب من الماركت';
+  if (name === 'Cart') return 'راجع طلبك وكمّل';
+  if (name === 'Booking') return 'اختار الميعاد اللي يناسبك';
+  if (name === 'OrderDetail') return 'طلبك في الطريق';
+  if (name === 'Trips') return 'رحلتك في الطريق';
+  return null; // not a screen I know: say nothing
 }
 
 let greeted = false; // one greeting per app open, not per screen
 
 export function MascotGuide() {
   const me = useMe();
+  const { db } = useStore();
   const insets = useSafeAreaInsets();
+  const tab = useActiveTab(); // 'home' | 'orders' | 'support' | 'profile'
+  const tabRef = useRef<string | null>(tab);
+  tabRef.current = tab;
   const win = useWindowDimensions();
+  const cfg = (db.settings.mascot || {}) as any;
+  const box = Math.min(120, Math.max(60, Number(cfg.size) || DEFAULTS.size));
+  const posX = Math.min(100, Math.max(0, Number.isFinite(Number(cfg.posX)) ? Number(cfg.posX) : DEFAULTS.posX));
+  const posY = Math.min(100, Math.max(0, Number.isFinite(Number(cfg.posY)) ? Number(cfg.posY) : DEFAULTS.posY));
+  const travel = Math.round(box * 0.44);
+  const pace = SPEED[cfg.speed as string] || SPEED.normal;
+  const lines: string[] = Array.isArray(cfg.lines) && cfg.lines.length ? cfg.lines : DEFAULTS.lines;
+  const tips: Record<string, string> = { ...(cfg.tips || {}) }; // only the owner's own wording; the rest comes from the screen
+  const word = (typeof cfg.greeting === 'string' && cfg.greeting.trim()) || DEFAULTS.greeting;
+  const on = cfg.enabled !== false;
+
   const [pose, setPose] = useState<any>(P.walk);
   const [flip, setFlip] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
-  const x = useRef(new Animated.Value(0)).current;                                  // the walk (native driver)
-  const drag = useRef(new Animated.ValueXY({ x: 0, y: 0 })).current;                // the finger (js driver)
+  const x = useRef(new Animated.Value(0)).current;                    // the walk (native driver)
+  const drag = useRef(new Animated.ValueXY({ x: 0, y: 0 })).current;  // the finger (js driver)
   const pop = useRef(new Animated.Value(1)).current;
   const dir = useRef<1 | -1>(1);
   const paused = useRef(false);
@@ -73,13 +143,22 @@ export function MascotGuide() {
   const suggestTimer = useRef<any>(null);
   const homeTimer = useRef<any>(null);
   const routeRef = useRef<string | undefined>(undefined);
+  const svcRef = useRef<string | undefined>(undefined);
+  const idRef = useRef<string | undefined>(undefined);
   const curMsg = useRef<string | null>(null);
   const screen = useRef({ w: win.width, h: win.height });
   screen.current = { w: win.width, h: win.height };
+  const boxRef = useRef(box);
+  boxRef.current = box;
+  const homeRef = useRef({ left: 0, top: 0 });
 
-  const customer = !!me && me.role === 'customer' && me.status === 'active';
-  const greeting = me ? (isGuestId(me.id) ? 'أهلاً بيك' : `أهلاً يا ${(me.name || '').trim().split(' ')[0] || 'بيك'}`) : '';
-  const bottom = TAB_BAR + Math.max(insets.bottom, 0);
+  const customer = !!me && me.role === 'customer' && me.status === 'active' && on;
+  const greeting = me ? (isGuestId(me.id) ? 'أهلاً بيك' : `${word} يا ${(me.name || '').trim().split(' ')[0] || 'بيك'}`) : '';
+  // where the owner put it (percent of the screen), kept clear of the tab bar and the edges
+  const tabBar = TAB_BAR + Math.max(insets.bottom, 0);
+  const left = Math.min(Math.max(2, (posX / 100) * win.width - box / 2), Math.max(2, win.width - box - 2));
+  const top = Math.min(Math.max(2, (posY / 100) * win.height - box / 2), Math.max(2, win.height - box - tabBar * 0.35));
+  homeRef.current = { left, top };
 
   // ---- walking inside the safe zone (transform only) ----
   const stopWalk = () => {
@@ -91,11 +170,11 @@ export function MascotGuide() {
     dir.current = d;
     setFlip(d < 0);
     setPose(P.walk);
-    Animated.timing(x, { toValue: d > 0 ? TRAVEL : 0, duration: 2100, easing: Easing.inOut(Easing.quad), useNativeDriver: NATIVE })
+    Animated.timing(x, { toValue: d > 0 ? travel : 0, duration: pace[0], easing: Easing.inOut(Easing.quad), useNativeDriver: NATIVE })
       .start(({ finished }) => {
         if (!finished || paused.current || held.current) return;
         setPose([P.ok, P.think, P.wave, P.phone][Math.floor(Math.random() * 4)]); // stops, looks around
-        waiting.current = setTimeout(() => step(d > 0 ? -1 : 1), 1400);
+        waiting.current = setTimeout(() => step(d > 0 ? -1 : 1), pace[1]);
       });
   };
 
@@ -103,7 +182,7 @@ export function MascotGuide() {
     if (!customer) return;
     step(1);
     return stopWalk;
-  }, [customer]);
+  }, [customer, box, posX, posY, cfg.speed]);
 
   // ---- the app in the background: nothing moves ----
   useEffect(() => {
@@ -113,10 +192,12 @@ export function MascotGuide() {
       else if (customer && !held.current) step(dir.current);
     });
     return () => sub.remove();
-  }, [customer]);
+  }, [customer, box, posX, posY, cfg.speed]);
 
   // ---- the greeting first, then the restaurant suggestions ----
+  const onHome = () => (getActiveTab() || 'home') === 'home'; // tabs are not routes: read the tab when it matters
   const say = (text: string, poseOverride?: any) => {
+    if (!onHome()) { setMsg(null); return; } // orders / support / profile: the character says nothing
     curMsg.current = text;
     setMsg(text);
     if (poseOverride) setPose(poseOverride);
@@ -127,11 +208,11 @@ export function MascotGuide() {
   const startSuggestions = () => {
     if (suggestTimer.current) clearInterval(suggestTimer.current);
     let i = 0;
-    say(SUGGESTIONS[0], P.phone);
+    say(lines[0], P.phone);
     suggestTimer.current = setInterval(() => {
-      if (routeRef.current && hintFor(routeRef.current)) return; // a screen hint has the floor
-      i = (i + 1) % SUGGESTIONS.length;
-      say(SUGGESTIONS[i], [P.phone, P.wave, P.ok][i % 3]);
+      if (routeRef.current !== 'Main' || !onHome()) return; // the restaurant suggestions belong to the home screen only
+      i = (i + 1) % lines.length;
+      say(lines[i], [P.phone, P.wave, P.ok][i % 3]);
     }, SUGGEST_MS);
   };
 
@@ -156,11 +237,16 @@ export function MascotGuide() {
   useEffect(() => {
     if (!customer) return;
     const read = () => {
-      const name = navigationRef.isReady() ? navigationRef.getCurrentRoute()?.name : undefined;
-      if (name === routeRef.current) return;
+      const cur: any = navigationRef.isReady() ? navigationRef.getCurrentRoute() : undefined;
+      const name = cur?.name;
+      const params: any = (cur && cur.params) || {};
+      if (name === routeRef.current && params.type === svcRef.current && params.id === idRef.current) return;
       routeRef.current = name;
-      const hint = hintFor(name);
-      if (!hint) return; // back home: the suggestions carry on by themselves
+      svcRef.current = params.type;
+      idRef.current = params.id;
+      if (name === 'Main' && tab !== 'home') { setMsg(null); return; } // orders / support / profile: the character stays quiet
+      const hint = screenHint(name, params, db, tips);
+      if (!hint) { setMsg(null); return; } // nothing certain about this screen: it stays quiet
       say(hint, [P.wave, P.phone, P.think][Math.floor(Math.random() * 3)]);
       pop.setValue(1);
       Animated.sequence([
@@ -170,7 +256,12 @@ export function MascotGuide() {
     };
     read();
     return navigationRef.addListener('state', read);
-  }, [customer]);
+  }, [customer, tips, db.providers, tab]);
+
+  // ---- leaving the home tab: the bubble goes away at once and the character keeps quiet ----
+  useEffect(() => {
+    if (tab !== 'home') setMsg(null);
+  }, [tab]);
 
   // ---- the customer scrolls: the bubble gets out of the way and comes back when he stops ----
   useEffect(() => {
@@ -199,9 +290,11 @@ export function MascotGuide() {
         Animated.spring(pop, { toValue: 1.1, friction: 5, tension: 120, useNativeDriver: false }).start();
       },
       onPanResponderMove: (_e, g) => {
-        const maxX = Math.max(2, screen.current.w - BOX - REST_LEFT - 2);
-        const minY = -(screen.current.h - bottom - BOX - 24);
-        drag.setValue({ x: Math.max(-REST_LEFT + 2, Math.min(g.dx, maxX)), y: Math.max(minY, Math.min(g.dy, 30)) });
+        const b = boxRef.current;
+        const home = homeRef.current;
+        const maxX = Math.max(2, screen.current.w - b - home.left - 2);
+        const maxY = Math.max(2, screen.current.h - b - home.top - 4);
+        drag.setValue({ x: Math.max(-home.left + 2, Math.min(g.dx, maxX)), y: Math.max(-home.top + 2, Math.min(g.dy, maxY)) });
       },
       onPanResponderRelease: () => {
         held.current = false;
@@ -223,10 +316,10 @@ export function MascotGuide() {
   if (!customer) return null;
 
   return (
-    <View pointerEvents="box-none" style={[s.wrap, { bottom }]}>
+    <View pointerEvents="box-none" style={[s.wrap, { left, top, width: box + travel + 8 }]}>
       {!!msg && (
-        <View pointerEvents="none" style={s.bubble}>
-          <T w="bold" size={12} color={C.dark} align="center">{msg}</T>
+        <View pointerEvents="none" style={[s.bubble, { alignSelf: 'flex-start', marginLeft: 4 }]}>
+          <T w="bold" size={Math.max(11, Math.round(box / 7.6))} color={C.dark} align="center">{msg}</T>
         </View>
       )}
       <Animated.View pointerEvents="box-none" style={{ transform: [{ translateX: x }] }}>
@@ -235,7 +328,7 @@ export function MascotGuide() {
           {...pan.panHandlers}
           style={{ transform: [{ translateX: drag.x }, { translateY: drag.y }, { scale: pop }] }}
         >
-          <Image source={pose} style={[s.img, flip ? { transform: [{ scaleX: -1 }] } : null]} contentFit="contain" />
+          <Image source={pose} style={[{ width: box, height: box }, flip ? { transform: [{ scaleX: -1 }] } : null]} contentFit="contain" />
         </Animated.View>
       </Animated.View>
     </View>
@@ -243,10 +336,9 @@ export function MascotGuide() {
 }
 
 const s = StyleSheet.create({
-  wrap: { position: 'absolute', left: REST_LEFT, alignItems: 'flex-start', width: BOX + TRAVEL + 8, zIndex: 40 },
-  img: { width: BOX, height: BOX },
+  wrap: { position: 'absolute', alignItems: 'flex-start', zIndex: 40 },
   bubble: {
-    alignSelf: 'flex-start', maxWidth: 190, backgroundColor: '#fff', borderRadius: 14, paddingHorizontal: 11, paddingVertical: 6,
-    marginBottom: -6, marginLeft: 4, borderWidth: 1, borderColor: C.line, ...shadow,
+    maxWidth: 190, backgroundColor: '#fff', borderRadius: 14, paddingHorizontal: 11, paddingVertical: 6,
+    marginBottom: -6, borderWidth: 1, borderColor: C.line, ...shadow,
   },
 });

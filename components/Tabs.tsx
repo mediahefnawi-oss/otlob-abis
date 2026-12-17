@@ -3,7 +3,7 @@ import { View, Pressable } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C, shadow } from '../lib/theme';
 import { T, Icon } from './ui';
-import { useWide, setNav } from '../lib/wide';
+import { useWide, setNav, setActiveTab } from '../lib/wide';
 
 export interface TabDef {
   key: string;
@@ -25,10 +25,11 @@ export function TabHost({ tabs, initial }: { tabs: TabDef[]; initial?: string })
   const pill = tabs[0]?.key === 'home'; // the customer's bar: a floating capsule with a green active tab
   // computer view: publish the tabs so the side menu can show them (the bottom bar is hidden then)
   useEffect(() => {
+    setActiveTab(active); // the character knows which tab the customer is on
     if (!wide) { setNav(null); return; }
     setNav({ items: tabs.map((t) => ({ key: t.key, label: t.label, icon: t.icon, badge: t.badge })), active, go });
   });
-  useEffect(() => () => setNav(null), []);
+  useEffect(() => () => { setNav(null); setActiveTab(null); }, []);
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       <View style={{ flex: 1 }}>

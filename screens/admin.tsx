@@ -31,6 +31,7 @@ import { DeliveryModeCard } from '../components/DeliveryMode';
 import { MapModeCard, CustomerLocationCard } from '../components/Location';
 import { apiSupervisorSupport } from '../lib/api';
 import { AdsManager } from '../components/Ads';
+import { MascotSettings } from '../components/MascotSettings';
 import { SoonAdminCard } from '../components/SoonAdmin';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { parseSoon } from '../lib/soon';
@@ -828,6 +829,9 @@ export function AdminSettingsScreen({ navigation }: any) {
         </View>}
       </Card>
       {canApp && <PrivacyCard />}
+      </Section>}
+      {canHome && <Section icon="happy" title="الشخصية" sub="شخصية الصفحة الرئيسية: تشغيل، الترحيب، الجمل، الحجم، المكان، السرعة، وتلميح كل شاشة">
+        <MascotSettings />
       </Section>}
       {canTheme && <Section icon="color-palette" title="المظهر وحجم الواجهة" sub="لون التطبيق • حجم الخط والعناصر للموبايل والكمبيوتر">
         <ThemePicker />
