@@ -6,7 +6,7 @@ import { T, Icon } from './ui';
 import { useWide, setNav, setActiveTab } from '../lib/wide';
 import { useStore } from '../lib/store';
 import { MASCOT_BAND } from './Mascot';
-import { MascotDock, DOCK_BUMP, DOCK_AIR } from './MascotDock';
+import { MascotDock, DOCK_BUMP } from './MascotDock';
 
 export interface TabDef {
   key: string;
@@ -43,8 +43,8 @@ export function TabHost({ tabs, initial }: { tabs: TabDef[]; initial?: string })
   useEffect(() => () => { setNav(null); setActiveTab(null); }, []);
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
-      {/* 78pt of air above the bar while the dock is on: nothing is drawn under the circle or its bubble */}
-      <View style={{ flex: 1, paddingBottom: dock ? DOCK_AIR : 0 }}>
+      {/* the page runs to the bar's edge: no empty strip and no lighter band above it */}
+      <View style={{ flex: 1 }}>
         {tabs.map((t) =>
           visited.includes(t.key) ? (
             <View key={t.key} style={{ flex: 1, display: t.key === active ? 'flex' : 'none' }}>
@@ -54,7 +54,7 @@ export function TabHost({ tabs, initial }: { tabs: TabDef[]; initial?: string })
         )}
       </View>
       {!wide && pill && (
-        <View style={{ paddingHorizontal: 10, paddingTop: 4 + band, paddingBottom: Math.max(insets.bottom, 10), backgroundColor: C.bg }}>
+        <View style={{ paddingHorizontal: 10, paddingTop: 4 + band, paddingBottom: Math.max(insets.bottom, 10) }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff', borderRadius: 30, padding: dock ? 8 : 6, gap: 4, ...shadow }}>
             {tabs.map((t, i) => {
               const a = t.key === active;
