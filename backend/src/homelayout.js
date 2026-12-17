@@ -133,7 +133,7 @@ function publicMascot(raw) {
     posY: Number.isFinite(Number(m.posY)) && Number(m.posY) >= 0 && Number(m.posY) <= 100 ? Math.round(Number(m.posY)) : DEFAULT_MASCOT.posY,
     speed: ['slow', 'normal', 'fast'].includes(m.speed) ? m.speed : DEFAULT_MASCOT.speed,
     lines: lines.length ? lines : DEFAULT_MASCOT.lines,
-    tips: { ...DEFAULT_MASCOT.tips, ...tips },
+    tips, // only what the owner wrote; the app writes the default of each screen itself, from what is really on it
   };
 }
 

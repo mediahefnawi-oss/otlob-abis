@@ -6,6 +6,7 @@ import { C, shadow } from '../lib/theme';
 import { navigationRef } from '../lib/nav';
 import { useMe, useStore, isGuestId } from '../lib/store';
 import { T } from './ui';
+import { TYPES, tplOf, hasProducts } from '../lib/format';
 
 /**
  * The customer's character: one floating layer at the root, above the navigator, so it stays with him on every screen.
@@ -67,6 +68,42 @@ const DEFAULTS = {
 // how fast it walks: [one crossing, the pause at each end]
 const SPEED: Record<string, [number, number]> = { slow: [3200, 2200], normal: [2100, 1400], fast: [1300, 800] };
 
+/**
+ * What the character says on a screen, decided by what is really on it (not by the shop's section):
+ * a shop with items gets "press the item", a shop that takes a written request gets "write your request",
+ * a pharmacy gets the prescription, a clinic gets the appointment, and a screen nobody is sure about stays silent.
+ * The owner's own wording (the panel) always wins when he wrote one for that exact screen.
+ */
+function screenHint(name: string | undefined, params: any, db: any, tips: Record<string, string>): string | null {
+  if (!name) return null;
+  const p = name === 'Provider' ? (db.providers || []).find((x: any) => String(x.id) === String(params?.id)) : null;
+  const svc: string | undefined = p ? p.type : params?.type;
+  const own = (svc && tips[`${name}:${svc}`]) || tips[name];
+  if (own) return own;
+  if (name === 'Provider' && p) {
+    const tpl = tplOf(p.type);
+    const mode = p.orderMode || (hasProducts(p.type) ? 'cart' : 'request');
+    if (tpl === 'booking') return 'اختار الميعاد اللي يناسبك';
+    if (tpl === 'lab') return 'ارفع الروشتة أو اكتب التحليل اللي محتاجه';
+    if (mode === 'cart') {
+      const items = (db.products || []).some((x: any) => String(x.providerId) === String(p.id));
+      return items ? 'دوس على الصنف اللي يعجبك' : null; // nothing to press on this page
+    }
+    if (p.type === 'pharmacy') return 'ارفع صورة الروشتة والمندوب يستلمها';
+    return 'اكتب طلبك وأنا أبعته للمتجر';
+  }
+  if (name === 'Category' && svc) {
+    const single = (TYPES as any)[svc]?.single;
+    return single ? `اختار ${single} قريب منك` : null;
+  }
+  if (name === 'Market') return 'اطلب من الماركت';
+  if (name === 'Cart') return 'راجع طلبك وكمّل';
+  if (name === 'Booking') return 'اختار الميعاد اللي يناسبك';
+  if (name === 'OrderDetail') return 'طلبك في الطريق';
+  if (name === 'Trips') return 'رحلتك في الطريق';
+  return null; // not a screen I know: say nothing
+}
+
 let greeted = false; // one greeting per app open, not per screen
 
 export function MascotGuide() {
@@ -81,7 +118,7 @@ export function MascotGuide() {
   const travel = Math.round(box * 0.44);
   const pace = SPEED[cfg.speed as string] || SPEED.normal;
   const lines: string[] = Array.isArray(cfg.lines) && cfg.lines.length ? cfg.lines : DEFAULTS.lines;
-  const tips: Record<string, string> = { ...DEFAULTS.tips, ...(cfg.tips || {}) };
+  const tips: Record<string, string> = { ...(cfg.tips || {}) }; // only the owner's own wording; the rest comes from the screen
   const word = (typeof cfg.greeting === 'string' && cfg.greeting.trim()) || DEFAULTS.greeting;
   const on = cfg.enabled !== false;
 
@@ -198,12 +235,8 @@ export function MascotGuide() {
       routeRef.current = name;
       svcRef.current = params.type;
       idRef.current = params.id;
-      const svc = name === 'Provider'
-        ? ((db.providers.find((p: any) => String(p.id) === String(params.id)) || {}) as any).type
-        : params.type;
-      // a hint written for this screen and this service, or for the screen alone — never a line from another service
-      const hint = (svc && tips[`${name}:${svc}`]) || (name ? tips[name] : null);
-      if (!hint) { setMsg(null); return; } // nothing written for this screen: it stays quiet
+      const hint = screenHint(name, params, db, tips);
+      if (!hint) { setMsg(null); return; } // nothing certain about this screen: it stays quiet
       say(hint, [P.wave, P.phone, P.think][Math.floor(Math.random() * 3)]);
       pop.setValue(1);
       Animated.sequence([
