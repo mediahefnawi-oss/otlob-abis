@@ -1,5 +1,6 @@
 import React, { forwardRef, useCallback, useEffect, useRef, useState } from 'react';
 import { ScrollView as RNScrollView, Keyboard, Platform, StyleSheet, TextInput, findNodeHandle } from 'react-native';
+import { useMe, useStore } from '../lib/store';
 
 /**
  * The app's ScrollView. It behaves exactly like the normal one, except while the keyboard is open:
@@ -15,6 +16,11 @@ export const ScrollView = forwardRef<any, any>(function KScrollView(props, fwd) 
     if (typeof fwd === 'function') fwd(r); else if (fwd) (fwd as any).current = r;
   }, [fwd]);
   const horizontal = !!props.horizontal;
+  // room at the end of the content for the customer's character: it only appears when he scrolls to the bottom,
+  // so the character never sits on a card or a button while he reads
+  const me = useMe();
+  const mascot = useStore().db.settings.mascot as any;
+  const room = !horizontal && !!me && me.role === 'customer' && mascot && mascot.enabled !== false ? (Number(mascot.size) || 84) + 14 : 0;
   useEffect(() => {
     if (Platform.OS === 'web' || horizontal) return;
     const show = Keyboard.addListener('keyboardDidShow', (e: any) => {
@@ -42,7 +48,11 @@ export const ScrollView = forwardRef<any, any>(function KScrollView(props, fwd) 
     return () => { show.remove(); hide.remove(); };
   }, [horizontal]);
   let cc = props.contentContainerStyle;
-  if (pad > 0) { const base = StyleSheet.flatten(cc) || {}; cc = [base, { paddingBottom: (Number((base as any).paddingBottom) || 0) + pad }]; }
+  if (pad > 0 || room > 0) {
+    const base = StyleSheet.flatten(cc) || {};
+    const add = pad + room;
+    if (add > 0) cc = [base, { paddingBottom: (Number((base as any).paddingBottom) || 0) + add }];
+  }
   const onScroll = useCallback((ev: any) => { offY.current = ev?.nativeEvent?.contentOffset?.y || 0; if (props.onScroll) props.onScroll(ev); }, [props.onScroll]);
   return <RNScrollView scrollEventThrottle={16} {...props} onScroll={horizontal ? props.onScroll : onScroll} ref={setRef} contentContainerStyle={cc} />;
 });

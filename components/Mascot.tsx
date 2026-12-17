@@ -36,19 +36,29 @@ const NATIVE = Platform.OS !== 'web';
 const DEFAULTS = {
   enabled: true,
   greeting: 'أهلاً',
-  size: 92,
+  size: 84,
   posX: 18,
   posY: 78,
   speed: 'normal' as 'slow' | 'normal' | 'fast',
   lines: ['اطلب من كرم الشام', 'اطلب من بافلو برجر', 'اطلب من بلبن'],
   tips: {
-    Provider: 'دوس على الصنف اللي يعجبك',
-    Category: 'اختار الأكلة اللي تعجبك',
-    Cart: 'راجع طلبك وكمّل',
-    CustomOrder: 'اكتب طلبك وأنا أبعته للمطعم',
-    RequestOrder: 'قوللي عايز إيه وأنا أدور لك',
-    Booking: 'اختار الميعاد اللي يناسبك',
+    'Category:restaurant': 'اختار المطعم اللي يعجبك',
+    'Provider:restaurant': 'دوس على الصنف اللي يعجبك',
+    'Category:supermarket': 'اختار من السوق اللي محتاجه',
+    'Provider:supermarket': 'دوس على اللي محتاجه وكمّل',
+    'Category:pharmacy': 'اختار الصيدلية اللي محتاجها',
+    'Provider:pharmacy': 'ابعت طلبك للصيدلية وأنا أتابعه',
+    'Category:clinic': 'اختار الدكتور والميعاد اللي يناسبك',
+    'Provider:clinic': 'اختار الميعاد واحجز',
+    'Category:lab': 'اختار التحليل اللي محتاجه',
+    'Provider:lab': 'ارفع الطلب وأنا أتابعه معاك',
+    'Category:store': 'اتفرج على اللي عندهم',
+    'Provider:store': 'دوس على اللي يعجبك وكمّل',
+    'Category:maker': 'اتفرج على شغل صنّاع أبيس',
+    'Provider:maker': 'اطلب منه اللي تحبه',
     Market: 'اطلب من الماركت',
+    Cart: 'راجع طلبك وكمّل',
+    Booking: 'اختار الميعاد اللي يناسبك',
     OrderDetail: 'طلبك في الطريق',
     Trips: 'رحلتك في الطريق',
   } as Record<string, string>,
@@ -89,6 +99,8 @@ export function MascotGuide() {
   const suggestTimer = useRef<any>(null);
   const homeTimer = useRef<any>(null);
   const routeRef = useRef<string | undefined>(undefined);
+  const svcRef = useRef<string | undefined>(undefined);
+  const idRef = useRef<string | undefined>(undefined);
   const curMsg = useRef<string | null>(null);
   const screen = useRef({ w: win.width, h: win.height });
   screen.current = { w: win.width, h: win.height };
@@ -152,7 +164,7 @@ export function MascotGuide() {
     let i = 0;
     say(lines[0], P.phone);
     suggestTimer.current = setInterval(() => {
-      if (routeRef.current && tips[routeRef.current]) return; // a screen hint has the floor
+      if (routeRef.current !== 'Main') return; // the restaurant suggestions belong to the home screen only
       i = (i + 1) % lines.length;
       say(lines[i], [P.phone, P.wave, P.ok][i % 3]);
     }, SUGGEST_MS);
@@ -179,11 +191,19 @@ export function MascotGuide() {
   useEffect(() => {
     if (!customer) return;
     const read = () => {
-      const name = navigationRef.isReady() ? navigationRef.getCurrentRoute()?.name : undefined;
-      if (name === routeRef.current) return;
+      const cur: any = navigationRef.isReady() ? navigationRef.getCurrentRoute() : undefined;
+      const name = cur?.name;
+      const params: any = (cur && cur.params) || {};
+      if (name === routeRef.current && params.type === svcRef.current && params.id === idRef.current) return;
       routeRef.current = name;
-      const hint = name ? tips[name] : null;
-      if (!hint) return; // back home: the suggestions carry on by themselves
+      svcRef.current = params.type;
+      idRef.current = params.id;
+      const svc = name === 'Provider'
+        ? ((db.providers.find((p: any) => String(p.id) === String(params.id)) || {}) as any).type
+        : params.type;
+      // a hint written for this screen and this service, or for the screen alone — never a line from another service
+      const hint = (svc && tips[`${name}:${svc}`]) || (name ? tips[name] : null);
+      if (!hint) { setMsg(null); return; } // nothing written for this screen: it stays quiet
       say(hint, [P.wave, P.phone, P.think][Math.floor(Math.random() * 3)]);
       pop.setValue(1);
       Animated.sequence([
@@ -193,7 +213,7 @@ export function MascotGuide() {
     };
     read();
     return navigationRef.addListener('state', read);
-  }, [customer, tips]);
+  }, [customer, tips, db.providers]);
 
   // ---- the customer scrolls: the bubble gets out of the way and comes back when he stops ----
   useEffect(() => {
