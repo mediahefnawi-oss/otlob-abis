@@ -1886,7 +1886,7 @@ export async function saveHomeLayout(layout: any): Promise<Result> {
   } catch (e) { return { ok: false, error: errMsg(e) }; }
 }
 /** Owner: the customer's character (on/off, the word before his name, the lines it says, the hint of each screen). */
-export async function saveMascot(mascot: { enabled: boolean; greeting: string; size: number; posX: number; posY: number; speed: 'slow' | 'normal' | 'fast'; lines: string[]; tips: Record<string, string> }): Promise<Result> {
+export async function saveMascot(mascot: { enabled: boolean; mode?: 'band' | 'float'; greeting: string; size: number; posX: number; posY: number; speed: 'slow' | 'normal' | 'fast'; lines: string[]; tips: Record<string, string> }): Promise<Result> {
   try {
     const r = await apiJson<{ mascot: any }>('/api/admin/home-layout', 'PUT', { mascot });
     mutate((db) => { db.settings = { ...db.settings, mascot: r.mascot }; });

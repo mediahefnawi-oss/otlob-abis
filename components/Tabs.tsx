@@ -26,8 +26,8 @@ export function TabHost({ tabs, initial }: { tabs: TabDef[]; initial?: string })
   const wide = useWide();
   const pill = tabs[0]?.key === 'home'; // the customer's bar: a floating capsule with a green active tab
   // the character stands in an empty strip above the bar, so no screen content is drawn under it
-  const mascotOn = ((useStore().db.settings.mascot || {}) as any).enabled !== false;
-  const band = !wide && pill && mascotOn ? MASCOT_BAND : 0;
+  const mc = ((useStore().db.settings.mascot || {}) as any);
+  const band = !wide && pill && mc.enabled !== false && mc.mode !== 'float' ? MASCOT_BAND : 0;
   // computer view: publish the tabs so the side menu can show them (the bottom bar is hidden then)
   useEffect(() => {
     setActiveTab(active); // the character knows which tab the customer is on

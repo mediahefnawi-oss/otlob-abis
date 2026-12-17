@@ -58,6 +58,7 @@ export function MascotSettings() {
   const { db } = useStore();
   const m: any = db.settings.mascot || {};
   const [on, setOn] = useState(m.enabled !== false);
+  const [mode, setMode] = useState<'band' | 'float'>(m.mode === 'float' ? 'float' : 'band');
   const [greet, setGreet] = useState<string>(m.greeting || 'أهلاً');
   const [size, setSize] = useState<number>(Number(m.size) || 68);
   const [posX, setPosX] = useState<number>(Number.isFinite(Number(m.posX)) ? Number(m.posX) : 18);
@@ -90,6 +91,7 @@ export function MascotSettings() {
     setBusy(true);
     const r = await saveMascot({
       enabled: on,
+      mode,
       greeting: greet.trim(),
       size,
       posX,
@@ -112,6 +114,16 @@ export function MascotSettings() {
           <T size={11.5} color={C.sub}>ترحب بالعميل باسمه، تقترح مطاعم، وتوجهه في كل شاشة</T>
         </View>
         <Toggle value={on} onValueChange={setOn} />
+      </View>
+
+      {/* how it shows: a small empty strip at the bottom (nothing is ever covered), or floating over the content */}
+      <View style={{ gap: 6 }}>
+        <T w="bold" size={12.5}>طريقة العرض</T>
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <Chip on={mode === 'band'} label="شريط" onPress={() => setMode('band')} />
+          <Chip on={mode === 'float'} label="عايمة" onPress={() => setMode('float')} />
+        </View>
+        <T size={11} color={C.sub}>{mode === 'band' ? 'شريط فاضي ٧٢ نقطة فوق شريط التابات: الشخصية مش بتغطي أي كلام، والشاشة بتخسر ٧٢ نقطة من تحت.' : 'بتطفو فوق المحتوى: الشاشة بارتفاعها الكامل، وممكن تعدي فوق الكروت وهي بتتحرك.'}</T>
       </View>
 
       {/* the preview: drag the character to the exact spot, the same spot the customer sees */}

@@ -39,6 +39,7 @@ const NATIVE = Platform.OS !== 'web';
 
 const DEFAULTS = {
   enabled: true,
+  mode: 'band' as 'band' | 'float',
   greeting: 'أهلاً',
   size: 68,
   posX: 18,
@@ -130,6 +131,9 @@ export function MascotGuide() {
   const tips: Record<string, string> = { ...(cfg.tips || {}) }; // only the owner's own wording; the rest comes from the screen
   const word = (typeof cfg.greeting === 'string' && cfg.greeting.trim()) || DEFAULTS.greeting;
   const on = cfg.enabled !== false;
+  // 'band' = it stands in the empty strip above the tab bar (nothing is ever drawn under it);
+  // 'float' = it floats over the content and the screen keeps its full height
+  const bandMode = cfg.mode !== 'float';
 
   const [pose, setPose] = useState<any>(P.walk);
   const [flip, setFlip] = useState(false);
@@ -162,8 +166,10 @@ export function MascotGuide() {
   // the character stands at the end of the strip (right side in Arabic) and the bubble opens to its left
   const left = 0;
   const stripW = Math.max(box + 8, Math.min(win.width - 2, win.width - (posX / 100) * win.width));
-  // it stands inside the empty strip above the tab bar, so it never sits on top of a card or a line of text
-  const top = Math.min(Math.max(2, (posY / 100) * win.height - box / 2), Math.max(2, bandBottom - box));
+  // band: it stands inside the empty strip above the tab bar, so it never sits on top of a card or a line of text
+  // float: the owner chose the free mode, so the screen keeps its full height and the character floats over it
+  const topMax = bandMode ? Math.max(2, bandBottom - box) : Math.max(2, bandBottom - box * 0.35);
+  const top = Math.min(Math.max(2, (posY / 100) * win.height - box / 2), topMax);
   homeRef.current = { left, top };
 
   // ---- walking inside the safe zone (transform only) ----

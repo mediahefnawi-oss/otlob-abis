@@ -48,6 +48,7 @@ const MASCOT_MAX_TIPS = 20;
 const TIP_KEY = /^[A-Za-z]{2,24}$/;
 const DEFAULT_MASCOT = {
   enabled: true,
+  mode: 'band',
   greeting: 'أهلاً',
   size: 68,
   posX: 18,
@@ -102,6 +103,10 @@ function cleanMascot(raw) {
     if (!['slow', 'normal', 'fast'].includes(raw.speed)) return null;
     out.speed = raw.speed;
   }
+  if (raw.mode !== undefined) {
+    if (!['band', 'float'].includes(raw.mode)) return null;
+    out.mode = raw.mode;
+  }
   if (raw.lines !== undefined) {
     if (!Array.isArray(raw.lines) || raw.lines.length > MASCOT_MAX_LINES) return null;
     out.lines = raw.lines.filter(x => typeof x === 'string').map(x => x.trim().slice(0, 60)).filter(Boolean);
@@ -132,6 +137,7 @@ function publicMascot(raw) {
     posX: Number.isFinite(Number(m.posX)) && Number(m.posX) >= 0 && Number(m.posX) <= 100 ? Math.round(Number(m.posX)) : DEFAULT_MASCOT.posX,
     posY: Number.isFinite(Number(m.posY)) && Number(m.posY) >= 0 && Number(m.posY) <= 100 ? Math.round(Number(m.posY)) : DEFAULT_MASCOT.posY,
     speed: ['slow', 'normal', 'fast'].includes(m.speed) ? m.speed : DEFAULT_MASCOT.speed,
+    mode: m.mode === 'float' ? 'float' : 'band',
     lines: lines.length ? lines : DEFAULT_MASCOT.lines,
     tips, // only what the owner wrote; the app writes the default of each screen itself, from what is really on it
   };
