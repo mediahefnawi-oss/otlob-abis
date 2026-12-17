@@ -1,5 +1,6 @@
 import React, { ReactNode, useEffect, useState } from 'react';
 import { View, Pressable } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C, shadow } from '../lib/theme';
 import { T, Icon } from './ui';
@@ -53,9 +54,13 @@ export function TabHost({ tabs, initial }: { tabs: TabDef[]; initial?: string })
           ) : null
         )}
       </View>
-      {!wide && pill && dock && <View pointerEvents="none" style={{ height: DOCK_AIR }} />}
       {!wide && pill && (
         <View style={{ paddingHorizontal: 10, paddingTop: 4 + band, paddingBottom: Math.max(insets.bottom, 10) }}>
+          {dock && (
+            <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: '100%', height: 86 }}>
+              <LinearGradient colors={['rgba(243,244,238,0)', 'rgba(243,244,238,0.85)', '#F3F4EE']} locations={[0, 0.55, 1]} style={{ flex: 1 }} />
+            </View>
+          )}
           <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff', borderRadius: 30, padding: dock ? 8 : 6, gap: 4, ...shadow }}>
             {tabs.map((t, i) => {
               const a = t.key === active;

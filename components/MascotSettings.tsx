@@ -67,7 +67,7 @@ export function MascotSettings() {
   const [speed, setSpeed] = useState<string>(m.speed || 'normal');
   const [lines, setLines] = useState<string>((Array.isArray(m.lines) && m.lines.length ? m.lines : []).join('\n'));
   const [tips, setTips] = useState<string>(Object.entries(m.tips || {}).map(([k, v]) => `${k}: ${v}`).join('\n'));
-  const [moves, setMoves] = useState<boolean>(m.moves !== false);
+  const [moves, setMoves] = useState<boolean>(m.moves === true);
   const [busy, setBusy] = useState(false);
 
   // dragging the character inside the preview sets its spot on the real screen

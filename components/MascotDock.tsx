@@ -25,6 +25,9 @@ export const DOCK_AIR = 66;    // the strip above the bar the bubble lives in: n
 const FIG = 72;                // the character inside the circle
 const FIG_TOP = 8;             // the character sits a little low so the top of its head is never cut
 const BUBBLE_MS = 4000;
+const STAND_SIZE = 72;        // MOCK: the character standing on the bar (about 96 points tall)
+const STAND_HALO = false;
+const STAND_HIDE_BUBBLE = false; // the bubble talks above the character
 const NATIVE = Platform.OS !== 'web';
 const GREEN = '#0D6233';
 const GOLD = '#F1BD31';
@@ -136,18 +139,25 @@ export function MascotDock({ onSupport }: { onSupport?: () => void }) {
   const [msg, setMsg] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const [topY, setTopY] = useState(999);
+  const [lifting, setLifting] = useState(false);   // the character is out of the circle, following the finger
   const drag = useRef(new Animated.ValueXY()).current;
   const pan = useRef(PanResponder.create({
     onStartShouldSetPanResponder: () => false,
-    onMoveShouldSetPanResponder: (_e, g) => Math.abs(g.dx) > 6 || Math.abs(g.dy) > 6,
-    onPanResponderMove: (_e, g) => { drag.setValue({ x: g.dx, y: g.dy }); },
-    onPanResponderRelease: () => { Animated.spring(drag, { toValue: { x: 0, y: 0 }, friction: 6, tension: 90, useNativeDriver: NATIVE }).start(); },
-    onPanResponderTerminate: () => { Animated.spring(drag, { toValue: { x: 0, y: 0 }, friction: 6, tension: 90, useNativeDriver: NATIVE }).start(); },
+    onStartShouldSetPanResponderCapture: () => false,
+    onMoveShouldSetPanResponder: (_e, g) => Math.abs(g.dx) > 5 || Math.abs(g.dy) > 5,
+    onMoveShouldSetPanResponderCapture: (_e, g) => Math.abs(g.dx) > 5 || Math.abs(g.dy) > 5,
+    onPanResponderGrant: () => setLifting(true),
+    onPanResponderMove: (_e, g) => { setLifting(true); drag.setValue({ x: g.dx, y: g.dy }); },
+    onPanResponderRelease: () => { back(); },
+    onPanResponderTerminate: () => { back(); },
   })).current;
+  const back = () => {
+    Animated.spring(drag, { toValue: { x: 0, y: 0 }, friction: 6, tension: 90, useNativeDriver: NATIVE }).start(() => setLifting(false));
+  };
   const wrap = useRef<View>(null);
   const timer = useRef<any>(null);
   // the owner can switch these moves off from the panel
-  const movesOn = cfg.moves !== false;
+  const movesOn = cfg.moves === true;
   const hour = new Date().getHours();
   const nightOn = cfg.night === true || (cfg.night !== false && (hour >= 21 || hour < 6));
   const peek = useRef(new Animated.Value(0)).current;
@@ -224,7 +234,7 @@ export function MascotDock({ onSupport }: { onSupport?: () => void }) {
   return (
     <>
       <View ref={wrap} pointerEvents="box-none" style={{ position: 'absolute', top: DOCK_TOP, left: 0, right: 0, alignItems: 'center' }}>
-        {!!msg && (
+        {!!msg && !STAND_HIDE_BUBBLE && (
           <View pointerEvents="none" style={{ position: 'absolute', bottom: DOCK_BUMP - 4, left: -160, right: -160, alignItems: 'center' }}>
             <View style={{ maxWidth: 224, backgroundColor: '#fff', borderWidth: 1.5, borderColor: GREEN, borderRadius: 13, paddingHorizontal: 11, paddingVertical: 5, ...shadow, shadowOpacity: 0.12 }}>
               <T w="bold" size={12.5} color={GREEN} align="center" numberOfLines={2}>{msg}</T>
@@ -232,39 +242,33 @@ export function MascotDock({ onSupport }: { onSupport?: () => void }) {
             <View style={{ width: 0, height: 0, borderLeftWidth: 6, borderRightWidth: 6, borderTopWidth: 7, borderLeftColor: 'transparent', borderRightColor: 'transparent', borderTopColor: GREEN, marginTop: -1 }} />
           </View>
         )}
-        <Animated.View style={{ transform: [...drag.getTranslateTransform(), { translateY: peek.interpolate({ inputRange: [0, 1], outputRange: [0, -12] }) }] }} {...pan.panHandlers}>
+        <Animated.View style={{ transform: [{ translateY: peek.interpolate({ inputRange: [0, 1], outputRange: [0, -12] }) }] }} {...pan.panHandlers}>
         <Pressable
           onPress={() => { if (!wokeRef.current) { wake(); return; } setOpen(true); }}
           accessibilityRole="button"
           accessibilityLabel="كلم أبيس"
           style={{ width: DOCK_BUMP, height: DOCK_BUMP, alignItems: 'center' }}
         >
-          {/* the bar itself rises here: a smooth arch, white like the bar, its foot hidden inside the bar */}
-          <View pointerEvents="none" style={{ position: 'absolute', top: 0, width: DOCK_BUMP, height: DOCK_ARCH, backgroundColor: '#fff', borderTopLeftRadius: DOCK_BUMP / 2, borderTopRightRadius: DOCK_BUMP / 2, ...shadow, shadowOpacity: 0.1 }} />
-          <View style={{ position: 'absolute', top: 4, width: DOCK, height: DOCK, borderRadius: DOCK / 2, backgroundColor: GREEN, borderWidth: 3, borderColor: GOLD, alignItems: 'center', overflow: 'hidden' }}>
-            {nightOn && <LinearGradient colors={['#0A2A21', '#0B3B2A', '#05170F']} style={{ position: 'absolute', width: DOCK, height: DOCK }} />}
+          {/* MOCK: the character stands on the bar, no circle and no frame */}
+          <View pointerEvents="none" style={{ position: 'absolute', bottom: 18, width: DOCK_BUMP, alignItems: 'center' }}>
+            {STAND_HALO && (
+              <>
+                <View style={{ position: 'absolute', bottom: -6, width: 116, height: 116, borderRadius: 58, backgroundColor: 'rgba(255,255,255,0.55)' }} />
+                <View style={{ position: 'absolute', bottom: -2, width: 96, height: 96, borderRadius: 48, backgroundColor: 'rgba(241,189,49,0.16)' }} />
+              </>
+            )}
+            <View style={{ position: 'absolute', bottom: 0, width: 58, height: 9, borderRadius: 5, backgroundColor: 'rgba(0,0,0,0.14)' }} />
             <Animated.View style={{
-              position: 'absolute', top: FIG_TOP, alignItems: 'center',
+              alignItems: 'center', zIndex: lifting ? 50 : 0,
               transform: [
+                ...drag.getTranslateTransform(),
                 { translateY: peek.interpolate({ inputRange: [0, 1], outputRange: [0, -6] }) },
                 { rotate: peek.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '-8deg'] }) },
                 { scale: bounce.interpolate({ inputRange: [0, 1], outputRange: [1, 1.14] }) },
               ],
             }}>
-              <Figure size={FIG} force={nightOn ? 'phone' : undefined} />
+              <Figure size={STAND_SIZE} force={nightOn ? 'phone' : undefined} />
             </Animated.View>
-            {nightOn && (
-              <>
-                <Snow size={DOCK} />
-                <Animated.View pointerEvents="none" style={{
-                  position: 'absolute', top: 7, right: 7,
-                  opacity: zzz.interpolate({ inputRange: [0, 1], outputRange: [0.3, 1] }),
-                  transform: [{ translateY: zzz.interpolate({ inputRange: [0, 1], outputRange: [0, -8] }) }],
-                }}>
-                  <T w="black" size={12} color="#fff">z z</T>
-                </Animated.View>
-              </>
-            )}
           </View>
         </Pressable>
         </Animated.View>
