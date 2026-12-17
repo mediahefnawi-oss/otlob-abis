@@ -7,7 +7,6 @@ import { T, Icon, toast } from './ui';
 import { useStore, useMe, isGuestId } from '../lib/store';
 import { useActiveTab } from '../lib/wide';
 import { navigationRef } from '../lib/nav';
-import { apiSupportSend } from '../lib/api';
 
 /**
  * The character living inside the tab bar: a green circle with a gold ring, sitting in a notch the bar rises around,
@@ -19,8 +18,8 @@ import { apiSupportSend } from '../lib/api';
 
 export const DOCK = 96;        // the circle
 export const DOCK_BUMP = 118;  // the arch the bar rises into (an 11-point white rim around the circle)
-export const DOCK_ARCH = 70;   // how tall the arch is; its bottom melts into the white bar
-export const DOCK_TOP = -32;   // where the arch starts, measured from the bar's padding top (78% of the circle inside the bar)
+export const DOCK_ARCH = 60;   // how tall the arch is; its bottom melts into the white bar
+export const DOCK_TOP = -18;   // where the arch starts: the dome shows ~18pt above the bar, the rest of the circle is inside
 export const DOCK_AIR = 78;    // empty space every screen keeps above the bar so the circle and its bubble cover nothing
 const FIG = 72;                // the character inside the circle
 const FIG_TOP = 8;             // the character sits a little low so the top of its head is never cut
@@ -58,12 +57,12 @@ function Figure({ size, still }: { size: number; still?: boolean }) {
   useEffect(() => {
     if (still) return;
     const b = Animated.loop(Animated.sequence([
-      Animated.timing(breath, { toValue: 1, duration: 900, easing: Easing.inOut(Easing.quad), useNativeDriver: NATIVE }),
-      Animated.timing(breath, { toValue: 0, duration: 900, easing: Easing.inOut(Easing.quad), useNativeDriver: NATIVE }),
+      Animated.timing(breath, { toValue: 1, duration: 700, easing: Easing.inOut(Easing.quad), useNativeDriver: NATIVE }),
+      Animated.timing(breath, { toValue: 0, duration: 700, easing: Easing.inOut(Easing.quad), useNativeDriver: NATIVE }),
     ]));
     const t = Animated.loop(Animated.sequence([
-      Animated.timing(tilt, { toValue: 1, duration: 1500, easing: Easing.inOut(Easing.quad), useNativeDriver: NATIVE }),
-      Animated.timing(tilt, { toValue: 0, duration: 1500, easing: Easing.inOut(Easing.quad), useNativeDriver: NATIVE }),
+      Animated.timing(tilt, { toValue: 1, duration: 1100, easing: Easing.inOut(Easing.quad), useNativeDriver: NATIVE }),
+      Animated.timing(tilt, { toValue: 0, duration: 1100, easing: Easing.inOut(Easing.quad), useNativeDriver: NATIVE }),
     ]));
     b.start(); t.start();
     // every few seconds it raises its hands or winks, then comes back
@@ -76,14 +75,15 @@ function Figure({ size, still }: { size: number; still?: boolean }) {
         Animated.delay(n % 2 ? 700 : 260),
         Animated.timing(alt, { toValue: 0, duration: 160, useNativeDriver: NATIVE }),
       ]).start();
-    }, 3300);
+    }, 2400);
     return () => { b.stop(); t.stop(); clearInterval(beat); };
   }, [still]);
-  const scale = breath.interpolate({ inputRange: [0, 1], outputRange: [1, 1.03] });
-  const rotate = tilt.interpolate({ inputRange: [0, 1], outputRange: ['-3.5deg', '3.5deg'] });
+  const scale = breath.interpolate({ inputRange: [0, 1], outputRange: [1, 1.06] });
+  const rotate = tilt.interpolate({ inputRange: [0, 1], outputRange: ['-6deg', '6deg'] });
+  const bob = breath.interpolate({ inputRange: [0, 1], outputRange: [0, -2] });
   const img = { position: 'absolute' as const, width: size, height: size * 1.34, left: 0, top: 0 };
   return (
-    <Animated.View style={{ width: size, height: size * 1.34, transform: [{ scale }, { rotate }] }}>
+    <Animated.View style={{ width: size, height: size * 1.34, transform: [{ translateY: bob }, { scale }, { rotate }] }}>
       <Image source={P.base} style={img} contentFit="contain" />
       <Animated.View style={{ position: 'absolute', left: 0, top: 0, width: size, height: size * 1.34, opacity: alt }}>
         <Image source={P[pose]} style={img} contentFit="contain" />
@@ -103,6 +103,14 @@ export function MascotDock({ onSupport }: { onSupport?: () => void }) {
   const [msg, setMsg] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const [topY, setTopY] = useState(999);
+  const drag = useRef(new Animated.ValueXY()).current;
+  const pan = useRef(PanResponder.create({
+    onStartShouldSetPanResponder: () => false,
+    onMoveShouldSetPanResponder: (_e, g) => Math.abs(g.dx) > 6 || Math.abs(g.dy) > 6,
+    onPanResponderMove: (_e, g) => { drag.setValue({ x: g.dx, y: g.dy }); },
+    onPanResponderRelease: () => { Animated.spring(drag, { toValue: { x: 0, y: 0 }, friction: 6, tension: 90, useNativeDriver: NATIVE }).start(); },
+    onPanResponderTerminate: () => { Animated.spring(drag, { toValue: { x: 0, y: 0 }, friction: 6, tension: 90, useNativeDriver: NATIVE }).start(); },
+  })).current;
   const wrap = useRef<View>(null);
   const timer = useRef<any>(null);
 
@@ -137,13 +145,14 @@ export function MascotDock({ onSupport }: { onSupport?: () => void }) {
     <>
       <View ref={wrap} pointerEvents="box-none" style={{ position: 'absolute', top: DOCK_TOP, left: 0, right: 0, alignItems: 'center' }}>
         {!!msg && (
-          <View pointerEvents="none" style={{ position: 'absolute', bottom: DOCK_BUMP - 11 + 8, left: -160, right: -160, alignItems: 'center' }}>
+          <View pointerEvents="none" style={{ position: 'absolute', bottom: DOCK_BUMP - 4 + 8, left: -160, right: -160, alignItems: 'center' }}>
             <View style={{ backgroundColor: '#fff', borderWidth: 1.5, borderColor: GREEN, borderRadius: 15, paddingHorizontal: 13, paddingVertical: 7, ...shadow, shadowOpacity: 0.12 }}>
               <T w="bold" size={13} color={GREEN} numberOfLines={1}>{msg}</T>
             </View>
             <View style={{ width: 0, height: 0, borderLeftWidth: 7, borderRightWidth: 7, borderTopWidth: 8, borderLeftColor: 'transparent', borderRightColor: 'transparent', borderTopColor: GREEN, marginTop: -1 }} />
           </View>
         )}
+        <Animated.View style={{ transform: drag.getTranslateTransform() }} {...pan.panHandlers}>
         <Pressable
           onPress={() => setOpen(true)}
           accessibilityRole="button"
@@ -152,12 +161,13 @@ export function MascotDock({ onSupport }: { onSupport?: () => void }) {
         >
           {/* the bar itself rises here: a smooth arch, white like the bar, its foot hidden inside the bar */}
           <View pointerEvents="none" style={{ position: 'absolute', top: 0, width: DOCK_BUMP, height: DOCK_ARCH, backgroundColor: '#fff', borderTopLeftRadius: DOCK_BUMP / 2, borderTopRightRadius: DOCK_BUMP / 2, ...shadow, shadowOpacity: 0.1 }} />
-          <View style={{ position: 'absolute', top: 11, width: DOCK, height: DOCK, borderRadius: DOCK / 2, backgroundColor: GREEN, borderWidth: 3, borderColor: GOLD, alignItems: 'center', overflow: 'hidden' }}>
+          <View style={{ position: 'absolute', top: 4, width: DOCK, height: DOCK, borderRadius: DOCK / 2, backgroundColor: GREEN, borderWidth: 3, borderColor: GOLD, alignItems: 'center', overflow: 'hidden' }}>
             <View style={{ position: 'absolute', top: FIG_TOP, alignItems: 'center' }}>
               <Figure size={FIG} />
             </View>
           </View>
         </Pressable>
+        </Animated.View>
       </View>
       {open && <MascotSheet visible line={homeLine} greeting={me?.name && !isGuestId(me.id) ? `${(cfg.greeting || 'أهلاً').trim()} يا ${(me.name || '').split(' ')[0]}` : 'أهلاً بيك'} onClose={() => setOpen(false)} onType={goType} onSupport={() => { setOpen(false); setTimeout(() => onSupport?.(), 180); }} />}
     </>
@@ -170,7 +180,6 @@ function MascotSheet({ visible, line, greeting, onClose, onType, onSupport }: { 
   const { height } = useWindowDimensions();
   const [said, setSaid] = useState(greeting ? `${greeting}، ${line}` : line);
   const [text, setText] = useState('');
-  const [busy, setBusy] = useState(false);
   const down = useRef(new Animated.Value(0)).current;
   const h = Math.min(520, Math.round(height * 0.6));
 
@@ -184,18 +193,12 @@ function MascotSheet({ visible, line, greeting, onClose, onType, onSupport }: { 
     },
   })).current;
 
-  const send = async () => {
+  // no message leaves the sheet: the support conversation is the owner's, not this box
+  const send = () => {
     const t = text.trim();
-    if (!t || busy) return;
-    setBusy(true);
-    try {
-      const r = await apiSupportSend(t);
-      setText('');
-      setSaid(r.reply?.text || 'وصلت رسالتك للدعم، هيردوا عليك هنا في الشات.');
-    } catch (e: any) {
-      toast(e?.message || 'تعذر الإرسال، جرّب تاني', 'err');
-    }
-    setBusy(false);
+    if (!t) return;
+    setText('');
+    setSaid('شكراً! الشات من هنا لسه بيتظبط — لو محتاج حد من الفريق اضغط «كلمنا على الدعم» تحت.');
   };
 
   return (
@@ -236,7 +239,7 @@ function MascotSheet({ visible, line, greeting, onClose, onType, onSupport }: { 
                 maxFontSizeMultiplier={1.1} returnKeyType="send" onSubmitEditing={send} maxLength={500}
                 style={{ flex: 1, backgroundColor: '#F5F7F2', borderWidth: 1, borderColor: C.line, borderRadius: 22, paddingHorizontal: 14, paddingVertical: 10, fontFamily: FONT.regular, fontSize: 13, textAlign: 'right', color: C.text }}
               />
-              <Pressable onPress={send} style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: busy ? C.sub : GREEN, alignItems: 'center', justifyContent: 'center' }}>
+              <Pressable onPress={send} style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: GREEN, alignItems: 'center', justifyContent: 'center' }}>
                 <Icon name="send" size={17} color="#fff" />
               </Pressable>
             </View>
