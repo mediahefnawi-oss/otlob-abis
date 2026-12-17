@@ -31,6 +31,8 @@ const P = {
 const HAPPY = [P.hearts, P.hello, P.wow]; // what he does when he is put down
 
 const TAB_BAR = 92;       // the floating tab bar + its padding
+/** The empty strip above the tab bar where the character stands: no screen content is ever drawn under it. */
+export const MASCOT_BAND = 72;
 const BUBBLE_MS = 4200;   // how long a sentence stays on screen
 const SUGGEST_MS = 5200;  // how often the restaurant suggestion changes
 const NATIVE = Platform.OS !== 'web';
@@ -38,9 +40,9 @@ const NATIVE = Platform.OS !== 'web';
 const DEFAULTS = {
   enabled: true,
   greeting: 'أهلاً',
-  size: 84,
+  size: 68,
   posX: 18,
-  posY: 83,
+  posY: 87,
   speed: 'normal' as 'slow' | 'normal' | 'fast',
   lines: ['اطلب من كرم الشام', 'اطلب من بافلو برجر', 'اطلب من بلبن'],
   tips: {
@@ -156,8 +158,12 @@ export function MascotGuide() {
   const greeting = me ? (isGuestId(me.id) ? 'أهلاً بيك' : `${word} يا ${(me.name || '').trim().split(' ')[0] || 'بيك'}`) : '';
   // where the owner put it (percent of the screen), kept clear of the tab bar and the edges
   const tabBar = TAB_BAR + Math.max(insets.bottom, 0);
-  const left = Math.min(Math.max(2, (posX / 100) * win.width - box / 2), Math.max(2, win.width - box - 2));
-  const top = Math.min(Math.max(2, (posY / 100) * win.height - box / 2), Math.max(2, win.height - box - tabBar * 0.35));
+  const bandBottom = win.height - tabBar;                 // the tab bar starts here
+  // the character stands at the end of the strip (right side in Arabic) and the bubble opens to its left
+  const left = 0;
+  const stripW = Math.max(box + 8, Math.min(win.width - 2, win.width - (posX / 100) * win.width));
+  // it stands inside the empty strip above the tab bar, so it never sits on top of a card or a line of text
+  const top = Math.min(Math.max(2, (posY / 100) * win.height - box / 2), Math.max(2, bandBottom - box));
   homeRef.current = { left, top };
 
   // ---- walking inside the safe zone (transform only) ----
@@ -316,9 +322,9 @@ export function MascotGuide() {
   if (!customer) return null;
 
   return (
-    <View pointerEvents="box-none" style={[s.wrap, { left, top, width: box + travel + 8 }]}>
+    <View pointerEvents="box-none" style={[s.wrap, { left, top, width: stripW }]}>
       {!!msg && (
-        <View pointerEvents="none" style={[s.bubble, { alignSelf: 'flex-start', marginLeft: 4 }]}>
+        <View pointerEvents="none" style={[s.bubble, { position: 'absolute', left: box + 12, top: Math.max(0, Math.round((box - 34) / 2)) }]}>
           <T w="bold" size={Math.max(11, Math.round(box / 7.6))} color={C.dark} align="center">{msg}</T>
         </View>
       )}

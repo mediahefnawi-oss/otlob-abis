@@ -4,6 +4,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C, shadow } from '../lib/theme';
 import { T, Icon } from './ui';
 import { useWide, setNav, setActiveTab } from '../lib/wide';
+import { useStore } from '../lib/store';
+import { MASCOT_BAND } from './Mascot';
 
 export interface TabDef {
   key: string;
@@ -23,6 +25,9 @@ export function TabHost({ tabs, initial }: { tabs: TabDef[]; initial?: string })
   };
   const wide = useWide();
   const pill = tabs[0]?.key === 'home'; // the customer's bar: a floating capsule with a green active tab
+  // the character stands in an empty strip above the bar, so no screen content is drawn under it
+  const mascotOn = ((useStore().db.settings.mascot || {}) as any).enabled !== false;
+  const band = !wide && pill && mascotOn ? MASCOT_BAND : 0;
   // computer view: publish the tabs so the side menu can show them (the bottom bar is hidden then)
   useEffect(() => {
     setActiveTab(active); // the character knows which tab the customer is on
@@ -42,7 +47,7 @@ export function TabHost({ tabs, initial }: { tabs: TabDef[]; initial?: string })
         )}
       </View>
       {!wide && pill && (
-        <View style={{ paddingHorizontal: 10, paddingTop: 4, paddingBottom: Math.max(insets.bottom, 10), backgroundColor: C.bg }}>
+        <View style={{ paddingHorizontal: 10, paddingTop: 4 + band, paddingBottom: Math.max(insets.bottom, 10), backgroundColor: C.bg }}>
           <View style={{ flexDirection: 'row', backgroundColor: '#fff', borderRadius: 30, padding: 6, gap: 4, ...shadow }}>
             {tabs.map((t) => {
               const a = t.key === active;

@@ -59,9 +59,9 @@ export function MascotSettings() {
   const m: any = db.settings.mascot || {};
   const [on, setOn] = useState(m.enabled !== false);
   const [greet, setGreet] = useState<string>(m.greeting || 'أهلاً');
-  const [size, setSize] = useState<number>(Number(m.size) || 84);
+  const [size, setSize] = useState<number>(Number(m.size) || 68);
   const [posX, setPosX] = useState<number>(Number.isFinite(Number(m.posX)) ? Number(m.posX) : 18);
-  const [posY, setPosY] = useState<number>(Number.isFinite(Number(m.posY)) ? Number(m.posY) : 83);
+  const [posY, setPosY] = useState<number>(Number.isFinite(Number(m.posY)) ? Number(m.posY) : 87);
   const [speed, setSpeed] = useState<string>(m.speed || 'normal');
   const [lines, setLines] = useState<string>((Array.isArray(m.lines) && m.lines.length ? m.lines : []).join('\n'));
   const [tips, setTips] = useState<string>(Object.entries(m.tips || {}).map(([k, v]) => `${k}: ${v}`).join('\n'));
@@ -128,7 +128,7 @@ export function MascotSettings() {
             {[0, 1, 2].map((i) => <View key={i} style={{ flex: 1, height: 34, borderRadius: 8, backgroundColor: '#fff' }} />)}
           </View>
           <View style={{ margin: 8, height: 90, borderRadius: 12, backgroundColor: '#fff' }} />
-          <View {...pan.panHandlers} style={{ position: 'absolute', left: (posX / 100) * PREVIEW_W - pw / 2, top: (posY / 100) * PREVIEW_H - pw / 2, width: pw, height: pw }}>
+          <View {...pan.panHandlers} style={{ position: 'absolute', left: PREVIEW_W - (posX / 100) * PREVIEW_W - pw, top: Math.min((posY / 100) * PREVIEW_H - pw / 2, PREVIEW_H - 26 - pw), width: pw, height: pw }}>
             <Image source={pose} style={{ width: pw, height: pw }} contentFit="contain" />
           </View>
           <View style={{ position: 'absolute', bottom: 0, left: 8, right: 8, height: 26, borderRadius: 13, backgroundColor: '#fff', ...shadow }} />

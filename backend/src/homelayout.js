@@ -49,9 +49,9 @@ const TIP_KEY = /^[A-Za-z]{2,24}$/;
 const DEFAULT_MASCOT = {
   enabled: true,
   greeting: 'أهلاً',
-  size: 84,
+  size: 68,
   posX: 18,
-  posY: 83,
+  posY: 87,
   speed: 'normal',
   lines: ['اطلب من كرم الشام', 'اطلب من بافلو برجر', 'اطلب من بلبن'],
   tips: {
