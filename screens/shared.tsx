@@ -698,7 +698,7 @@ export function ProfileScreen({ navigation, extra, title = 'حسابي' }: { nav
           </View>
         </View>
       </Header>
-      <ScrollView contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 40 }}>
+      <ScrollView contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 100 }}>
         {extra}
         {(me.role === 'customer' || me.role === 'provider') && <MyLocationCard kind={me.role === 'provider' ? 'shop' : 'customer'} />}
         <PushCard />

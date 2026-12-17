@@ -290,7 +290,7 @@ export interface Settings {
   appIconV?: number; // 0 / missing = the built-in icon
   homeBlocks?: HomeBlock[];
   homeLayout?: { order?: string[]; hidden?: string[]; mode?: 'grid' | 'row'; svc?: Record<string, { shape: 'tile' | 'rect' | 'wide' | 'round' | 'text' }> }; // the owner's design of the customer home
-  mascot?: { enabled: boolean; mode?: 'band' | 'float'; greeting: string; size: number; posX: number; posY: number; speed: 'slow' | 'normal' | 'fast'; lines: string[]; tips: Record<string, string> }; // the customer's character: on/off, the word before his name, size, its spot (percent of the screen), walking speed, the lines it says, the hint of each screen
+  mascot?: { enabled: boolean; mode?: 'dock' | 'band' | 'float'; place?: 'home' | 'all'; greeting: string; size: number; posX: number; posY: number; speed: 'slow' | 'normal' | 'fast'; lines: string[]; tips: Record<string, string> }; // the customer's character: on/off, the word before his name, size, its spot (percent of the screen), walking speed, the lines it says, the hint of each screen
   premium?: PremiumPublic | null; // what the customer needs to see about "أبيس بريميم" (null / off = hidden everywhere) // the owner's lists of shops and banners shown in the new home
   homeCoverV?: number; // the owner's one fixed cover picture behind the home header (0 = none)
   catIconV?: Record<string, number>; // the owner's picture for each service icon on the home screen (type -> version)

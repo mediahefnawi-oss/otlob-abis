@@ -147,7 +147,7 @@ export type CentralSettings = {
   homeCoverV?: number;
   homeBlocks?: HomeBlock[];
   homeLayout?: Record<string, any>;
-  mascot?: { enabled: boolean; mode?: 'band' | 'float'; greeting: string; size: number; posX: number; posY: number; speed: 'slow' | 'normal' | 'fast'; lines: string[]; tips: Record<string, string> };
+  mascot?: { enabled: boolean; mode?: 'dock' | 'band' | 'float'; place?: 'home' | 'all'; greeting: string; size: number; posX: number; posY: number; speed: 'slow' | 'normal' | 'fast'; lines: string[]; tips: Record<string, string> };
   premium?: PremiumPublic | null;
   catIconV?: Record<string, number>;
   apkUrl?: string;

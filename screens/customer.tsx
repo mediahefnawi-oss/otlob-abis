@@ -133,8 +133,8 @@ function SvcIcon({ k, i, shape, row, closed, cols, onPress }: { k: string; i: nu
     </Pressable>
   );
   else body = (
-    <Pressable onPress={onPress} style={(p) => [{ backgroundColor: '#fff', borderRadius: 24, overflow: 'hidden', alignItems: 'center', gap: 2, paddingTop: 4, paddingBottom: 8, ...shadow }, pressStyle(p)]}>
-      <View style={{ width: '100%', aspectRatio: 738 / 444 }}>{art(true)}</View>
+    <Pressable onPress={onPress} style={(p) => [{ backgroundColor: '#fff', borderRadius: 24, overflow: 'hidden', alignItems: 'center', gap: 3, paddingTop: 5, paddingBottom: 10, ...shadow }, pressStyle(p)]}>
+      <View style={{ width: '100%', aspectRatio: 738 / 480 }}>{art(true)}</View>
       <T w="black" size={sz === 'large' ? 10 : sz === 'medium' ? 11 : 13} align="center" numberOfLines={2}>{label}</T>{lock}
     </Pressable>
   );
@@ -230,7 +230,7 @@ function HomeOld({ navigation, edit }: any) {
     ads: (
       <>
         {(db.ads || []).some((a) => a.active)
-          ? <View style={{ marginHorizontal: -16, marginTop: -6, marginBottom: 12 }}><AdsCarousel /></View>
+          ? <View style={{ marginHorizontal: -20, marginTop: -6, marginBottom: 12 }}><AdsCarousel /></View>
           : <View style={{ marginTop: -2, marginBottom: 12, borderRadius: 26, overflow: 'hidden', ...shadow }}><Image source={require('../assets/images/home/banner.webp')} style={{ width: '100%', aspectRatio: 782 / 376 }} resizeMode="cover" /></View>}
         <RegionClosedBanner regionId={me.regionId} />
         {!!gateClosed['*'] && (
@@ -252,13 +252,13 @@ function HomeOld({ navigation, edit }: any) {
       </Appear>
     ) : null,
     services: (
-      <View style={{ gap: 10 }} onLayout={(e) => setGridW(e.nativeEvent.layout.width)}>
+      <View style={{ columnGap: 10, rowGap: 18 }} onLayout={(e) => setGridW(e.nativeEvent.layout.width)}>
         {view === 'row' ? (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingVertical: 4 }}>
             {cats.filter((k) => !isMakerTpl(k)).map((k, i) => <SvcIcon key={k} k={k} i={i} shape={layout.svc?.[k]?.shape || 'tile'} row closed={!!gateClosed[k]} onPress={() => (edit ? setShapeFor(k) : navigation.navigate('Category', { type: k }))} />)}
           </ScrollView>
         ) : (
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10 }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: 10, rowGap: 18 }}>
             {cats.filter((k) => !isMakerTpl(k)).map((k, i) => <SvcIcon key={k} k={k} i={i} shape={view === 'full' ? 'wide' : layout.svc?.[k]?.shape || 'tile'} cols={view === 'g3' ? 3 : view === 'g4' ? 4 : undefined} closed={!!gateClosed[k]} onPress={() => (edit ? setShapeFor(k) : navigation.navigate('Category', { type: k }))} />)}
           </View>
         )}
@@ -433,7 +433,7 @@ function HomeOld({ navigation, edit }: any) {
         </Pressable>
       </View>
       {edit && <View style={{ backgroundColor: C.gold, paddingVertical: 6, paddingHorizontal: 12 }}><T w="black" size={12} color={C.dark} align="center">وضع التعديل — دوس على أي قسم عشان تحرّكه أو تخفيه أو تغيّر شكله</T></View>}
-      <View pointerEvents={edit ? 'none' : 'auto'} style={{ paddingHorizontal: 16, marginTop: 4 }}>
+      <View pointerEvents={edit ? 'none' : 'auto'} style={{ paddingHorizontal: 20, marginTop: 4 }}>
         <SearchBar value={q} onChange={setQ} placeholder="ابحث عن مطعم أو متجر أو خدمة ..." />
       </View>
 
@@ -448,7 +448,7 @@ function HomeOld({ navigation, edit }: any) {
           )}
         />
       ) : (
-        <ScrollView refreshControl={rc} contentContainerStyle={{ padding: 16, paddingBottom: 30 }} showsVerticalScrollIndicator={false}>
+        <ScrollView refreshControl={rc} contentContainerStyle={{ padding: 20, paddingTop: 12, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
           {order.map((id) => { const node = sec[id]; return node ? <React.Fragment key={id}>{frame(id, node)}</React.Fragment> : null; })}
           {edit && addSlot(order[order.length - 1] || 'ads', 'أضف إعلان أسفل الصفحة')}
           {edit && <View style={{ height: 90 }} />}
