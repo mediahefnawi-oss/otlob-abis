@@ -20,7 +20,7 @@ export const DOCK = 96;        // the circle
 export const DOCK_BUMP = 118;  // the arch the bar rises into (an 11-point white rim around the circle)
 export const DOCK_ARCH = 60;   // how tall the arch is; its bottom melts into the white bar
 export const DOCK_TOP = -18;   // where the arch starts: the dome shows ~18pt above the bar, the rest of the circle is inside
-export const DOCK_AIR = 78;    // empty space every screen keeps above the bar so the circle and its bubble cover nothing
+export const DOCK_AIR = 66;    // the strip above the bar the bubble lives in: no screen content is drawn there, so the bubble never covers a card
 const FIG = 72;                // the character inside the circle
 const FIG_TOP = 8;             // the character sits a little low so the top of its head is never cut
 const BUBBLE_MS = 4000;
@@ -145,11 +145,11 @@ export function MascotDock({ onSupport }: { onSupport?: () => void }) {
     <>
       <View ref={wrap} pointerEvents="box-none" style={{ position: 'absolute', top: DOCK_TOP, left: 0, right: 0, alignItems: 'center' }}>
         {!!msg && (
-          <View pointerEvents="none" style={{ position: 'absolute', bottom: DOCK_BUMP - 4 + 8, left: -160, right: -160, alignItems: 'center' }}>
-            <View style={{ backgroundColor: '#fff', borderWidth: 1.5, borderColor: GREEN, borderRadius: 15, paddingHorizontal: 13, paddingVertical: 7, ...shadow, shadowOpacity: 0.12 }}>
-              <T w="bold" size={13} color={GREEN} numberOfLines={1}>{msg}</T>
+          <View pointerEvents="none" style={{ position: 'absolute', bottom: DOCK_BUMP - 4, left: -160, right: -160, alignItems: 'center' }}>
+            <View style={{ maxWidth: 224, backgroundColor: '#fff', borderWidth: 1.5, borderColor: GREEN, borderRadius: 13, paddingHorizontal: 11, paddingVertical: 5, ...shadow, shadowOpacity: 0.12 }}>
+              <T w="bold" size={12.5} color={GREEN} align="center" numberOfLines={2}>{msg}</T>
             </View>
-            <View style={{ width: 0, height: 0, borderLeftWidth: 7, borderRightWidth: 7, borderTopWidth: 8, borderLeftColor: 'transparent', borderRightColor: 'transparent', borderTopColor: GREEN, marginTop: -1 }} />
+            <View style={{ width: 0, height: 0, borderLeftWidth: 6, borderRightWidth: 6, borderTopWidth: 7, borderLeftColor: 'transparent', borderRightColor: 'transparent', borderTopColor: GREEN, marginTop: -1 }} />
           </View>
         )}
         <Animated.View style={{ transform: drag.getTranslateTransform() }} {...pan.panHandlers}>

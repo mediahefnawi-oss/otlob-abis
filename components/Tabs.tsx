@@ -6,7 +6,7 @@ import { T, Icon } from './ui';
 import { useWide, setNav, setActiveTab } from '../lib/wide';
 import { useStore } from '../lib/store';
 import { MASCOT_BAND } from './Mascot';
-import { MascotDock, DOCK_BUMP } from './MascotDock';
+import { MascotDock, DOCK_BUMP, DOCK_AIR } from './MascotDock';
 
 export interface TabDef {
   key: string;
@@ -43,7 +43,7 @@ export function TabHost({ tabs, initial }: { tabs: TabDef[]; initial?: string })
   useEffect(() => () => { setNav(null); setActiveTab(null); }, []);
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
-      {/* the page runs to the bar's edge: no empty strip and no lighter band above it */}
+      {/* the page runs to the bar's edge: no panel and no lighter band, only the bubble's own strip stays clear */}
       <View style={{ flex: 1 }}>
         {tabs.map((t) =>
           visited.includes(t.key) ? (
@@ -53,6 +53,7 @@ export function TabHost({ tabs, initial }: { tabs: TabDef[]; initial?: string })
           ) : null
         )}
       </View>
+      {!wide && pill && dock && <View pointerEvents="none" style={{ height: DOCK_AIR }} />}
       {!wide && pill && (
         <View style={{ paddingHorizontal: 10, paddingTop: 4 + band, paddingBottom: Math.max(insets.bottom, 10) }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff', borderRadius: 30, padding: dock ? 8 : 6, gap: 4, ...shadow }}>
