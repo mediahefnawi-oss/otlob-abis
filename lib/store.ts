@@ -209,6 +209,7 @@ function applySettings(c: CentralSettings) {
     homeCoverV: c.homeCoverV || 0,
     homeBlocks: Array.isArray(c.homeBlocks) ? c.homeBlocks : [],
     homeLayout: c.homeLayout && typeof c.homeLayout === 'object' ? c.homeLayout : {},
+    mascot: c.mascot && typeof c.mascot === 'object' ? c.mascot : undefined, // the customer's character, set by the owner in the panel
     premium: c.premium || null,
     apkUrl: c.apkUrl || '',
     update: c.update || { version: '', message: '', required: false },
@@ -1881,6 +1882,14 @@ export async function saveHomeLayout(layout: any): Promise<Result> {
   try {
     const r = await apiJson<{ layout: any }>('/api/admin/home-layout', 'PUT', { layout });
     mutate((db) => { db.settings = { ...db.settings, homeLayout: r.layout || {} }; });
+    return { ok: true };
+  } catch (e) { return { ok: false, error: errMsg(e) }; }
+}
+/** Owner: the customer's character (on/off, the word before his name, the lines it says, the hint of each screen). */
+export async function saveMascot(mascot: { enabled: boolean; greeting: string; size: number; posX: number; posY: number; speed: 'slow' | 'normal' | 'fast'; lines: string[]; tips: Record<string, string> }): Promise<Result> {
+  try {
+    const r = await apiJson<{ mascot: any }>('/api/admin/home-layout', 'PUT', { mascot });
+    mutate((db) => { db.settings = { ...db.settings, mascot: r.mascot }; });
     return { ok: true };
   } catch (e) { return { ok: false, error: errMsg(e) }; }
 }

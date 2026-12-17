@@ -147,6 +147,7 @@ export type CentralSettings = {
   homeCoverV?: number;
   homeBlocks?: HomeBlock[];
   homeLayout?: Record<string, any>;
+  mascot?: { enabled: boolean; greeting: string; size: number; posX: number; posY: number; speed: 'slow' | 'normal' | 'fast'; lines: string[]; tips: Record<string, string> };
   premium?: PremiumPublic | null;
   catIconV?: Record<string, number>;
   apkUrl?: string;
