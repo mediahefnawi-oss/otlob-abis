@@ -67,6 +67,7 @@ export function MascotSettings() {
   const [speed, setSpeed] = useState<string>(m.speed || 'normal');
   const [lines, setLines] = useState<string>((Array.isArray(m.lines) && m.lines.length ? m.lines : []).join('\n'));
   const [tips, setTips] = useState<string>(Object.entries(m.tips || {}).map(([k, v]) => `${k}: ${v}`).join('\n'));
+  const [moves, setMoves] = useState<boolean>(m.moves !== false);
   const [busy, setBusy] = useState(false);
 
   // dragging the character inside the preview sets its spot on the real screen
@@ -101,6 +102,7 @@ export function MascotSettings() {
       speed: speed as any,
       lines: lines.split('\n').map((x) => x.trim()).filter(Boolean),
       tips: tipsObj,
+      moves,
     });
     setBusy(false);
     toast(r.ok ? 'تم حفظ إعدادات الشخصية' : (r as any).error || 'تعذر الحفظ', r.ok ? 'ok' : 'err');
@@ -116,6 +118,15 @@ export function MascotSettings() {
           <T size={11.5} color={C.sub}>ترحب بالعميل باسمه، تقترح مطاعم، وتوجهه في كل شاشة</T>
         </View>
         <Toggle value={on} onValueChange={setOn} />
+      </View>
+
+      {/* the playful moves: leaning out of the circle, the night look, waking on the first touch */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <View style={{ flex: 1 }}>
+          <T w="bold" size={12.5}>حركات الشخصية</T>
+          <T size={11} color={C.sub}>تطلع بره الدايرة كل شوية، وتصحى أول لمسة. وضع الليل (تلج وغطا) بيشتغل لوحده من ٩ بالليل لـ٦ الصبح.</T>
+        </View>
+        <Toggle value={moves} onValueChange={setMoves} />
       </View>
 
       {/* how it shows: a small empty strip at the bottom (nothing is ever covered), or floating over the content */}

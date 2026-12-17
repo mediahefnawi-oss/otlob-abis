@@ -32,6 +32,7 @@ const P = {
   base: require('../assets/mascot/pose_2.webp'),
   wave: require('../assets/mascot/pose_4.webp'),
   wink: require('../assets/mascot/pose_1.webp'),
+  phone: require('../assets/mascot/pose_3.webp'),
 };
 
 /** the lines the character says on each screen, exactly as the owner asked */
@@ -49,13 +50,13 @@ const QUICK: { label: string; type: string }[] = [
 ];
 
 /** the breathing / tilting / waving character, shared by the dock and the sheet */
-function Figure({ size, still }: { size: number; still?: boolean }) {
+function Figure({ size, still, force }: { size: number; still?: boolean; force?: 'phone' }) {
   const breath = useRef(new Animated.Value(0)).current;
   const tilt = useRef(new Animated.Value(0)).current;
   const alt = useRef(new Animated.Value(0)).current;
   const [pose, setPose] = useState<'wave' | 'wink'>('wave');
   useEffect(() => {
-    if (still) return;
+    if (still || force) return;
     const b = Animated.loop(Animated.sequence([
       Animated.timing(breath, { toValue: 1, duration: 700, easing: Easing.inOut(Easing.quad), useNativeDriver: NATIVE }),
       Animated.timing(breath, { toValue: 0, duration: 700, easing: Easing.inOut(Easing.quad), useNativeDriver: NATIVE }),
@@ -77,18 +78,49 @@ function Figure({ size, still }: { size: number; still?: boolean }) {
       ]).start();
     }, 2400);
     return () => { b.stop(); t.stop(); clearInterval(beat); };
-  }, [still]);
+  }, [still, force]);
   const scale = breath.interpolate({ inputRange: [0, 1], outputRange: [1, 1.06] });
   const rotate = tilt.interpolate({ inputRange: [0, 1], outputRange: ['-6deg', '6deg'] });
   const bob = breath.interpolate({ inputRange: [0, 1], outputRange: [0, -2] });
   const img = { position: 'absolute' as const, width: size, height: size * 1.34, left: 0, top: 0 };
   return (
     <Animated.View style={{ width: size, height: size * 1.34, transform: [{ translateY: bob }, { scale }, { rotate }] }}>
-      <Image source={P.base} style={img} contentFit="contain" />
-      <Animated.View style={{ position: 'absolute', left: 0, top: 0, width: size, height: size * 1.34, opacity: alt }}>
-        <Image source={P[pose]} style={img} contentFit="contain" />
-      </Animated.View>
+      <Image source={force ? P[force] : P.base} style={img} contentFit="contain" />
+      {!force && (
+        <Animated.View style={{ position: 'absolute', left: 0, top: 0, width: size, height: size * 1.34, opacity: alt }}>
+          <Image source={P[pose]} style={img} contentFit="contain" />
+        </Animated.View>
+      )}
     </Animated.View>
+  );
+}
+
+/** the snow that falls inside the circle at night */
+function Snow({ size }: { size: number }) {
+  const vals = useRef(Array.from({ length: 8 }, () => new Animated.Value(0))).current;
+  useEffect(() => {
+    const loops = vals.map((v, i) => {
+      const a = Animated.loop(Animated.sequence([
+        Animated.delay(i * 330),
+        Animated.timing(v, { toValue: 1, duration: 2400 + i * 240, easing: Easing.linear, useNativeDriver: NATIVE }),
+        Animated.timing(v, { toValue: 0, duration: 0, useNativeDriver: NATIVE }),
+      ]));
+      a.start();
+      return a;
+    });
+    return () => loops.forEach((l) => l.stop());
+  }, []);
+  return (
+    <>
+      {vals.map((v, i) => (
+        <Animated.View key={i} pointerEvents="none" style={{
+          position: 'absolute', top: -4, left: 6 + i * 11, width: i % 3 ? 3 : 4, height: i % 3 ? 3 : 4, borderRadius: 4,
+          backgroundColor: 'rgba(255,255,255,0.92)',
+          transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [0, size + 8] }) }],
+          opacity: v.interpolate({ inputRange: [0, 0.85, 1], outputRange: [0.9, 0.9, 0] }),
+        }} />
+      ))}
+    </>
   );
 }
 
@@ -113,6 +145,53 @@ export function MascotDock({ onSupport }: { onSupport?: () => void }) {
   })).current;
   const wrap = useRef<View>(null);
   const timer = useRef<any>(null);
+  // the owner can switch these moves off from the panel
+  const movesOn = cfg.moves !== false;
+  const hour = new Date().getHours();
+  const nightOn = cfg.night === true || (cfg.night !== false && (hour >= 21 || hour < 6));
+  const peek = useRef(new Animated.Value(0)).current;
+  const zzz = useRef(new Animated.Value(0)).current;
+  const bounce = useRef(new Animated.Value(0)).current;
+  const wokeRef = useRef(false);
+
+  // every so often the character leans out of the circle, then settles back
+  useEffect(() => {
+    if (!movesOn) { peek.setValue(0); return; }
+    let stop = false;
+    let t: any;
+    const run = () => {
+      Animated.sequence([
+        Animated.timing(peek, { toValue: 1, duration: 320, easing: Easing.out(Easing.quad), useNativeDriver: NATIVE }),
+        Animated.delay(1100),
+        Animated.timing(peek, { toValue: 0, duration: 520, easing: Easing.inOut(Easing.quad), useNativeDriver: NATIVE }),
+      ]).start(() => { if (!stop) t = setTimeout(run, 12000 + Math.random() * 14000); });
+    };
+    t = setTimeout(run, 5000 + Math.random() * 5000);
+    return () => { stop = true; clearTimeout(t); peek.setValue(0); };
+  }, [movesOn]);
+
+  // night: the zzz drifts up over the sleeping character
+  useEffect(() => {
+    if (!nightOn || !movesOn) return;
+    const a = Animated.loop(Animated.sequence([
+      Animated.timing(zzz, { toValue: 1, duration: 1700, easing: Easing.linear, useNativeDriver: NATIVE }),
+      Animated.timing(zzz, { toValue: 0, duration: 0, useNativeDriver: NATIVE }),
+    ]));
+    a.start();
+    return () => a.stop();
+  }, [nightOn, movesOn]);
+
+  // the first touch of the session wakes it up; the next one opens the sheet
+  const wake = () => {
+    if (wokeRef.current) return;
+    wokeRef.current = true;
+    if (!movesOn) return;
+    Animated.sequence([
+      Animated.timing(bounce, { toValue: 1, duration: 190, easing: Easing.out(Easing.quad), useNativeDriver: NATIVE }),
+      Animated.spring(bounce, { toValue: 0, friction: 4, tension: 110, useNativeDriver: NATIVE }),
+    ]).start();
+    say('أنا صحيت، أنا معاك، يلا نشوف');
+  };
 
   // the bubble has to fit above the bar; with no room it never shows at all
   const room = topY > 64;
@@ -152,9 +231,9 @@ export function MascotDock({ onSupport }: { onSupport?: () => void }) {
             <View style={{ width: 0, height: 0, borderLeftWidth: 6, borderRightWidth: 6, borderTopWidth: 7, borderLeftColor: 'transparent', borderRightColor: 'transparent', borderTopColor: GREEN, marginTop: -1 }} />
           </View>
         )}
-        <Animated.View style={{ transform: drag.getTranslateTransform() }} {...pan.panHandlers}>
+        <Animated.View style={{ transform: [...drag.getTranslateTransform(), { translateY: peek.interpolate({ inputRange: [0, 1], outputRange: [0, -12] }) }] }} {...pan.panHandlers}>
         <Pressable
-          onPress={() => setOpen(true)}
+          onPress={() => { if (!wokeRef.current) { wake(); return; } setOpen(true); }}
           accessibilityRole="button"
           accessibilityLabel="كلم أبيس"
           style={{ width: DOCK_BUMP, height: DOCK_BUMP, alignItems: 'center' }}
@@ -162,9 +241,30 @@ export function MascotDock({ onSupport }: { onSupport?: () => void }) {
           {/* the bar itself rises here: a smooth arch, white like the bar, its foot hidden inside the bar */}
           <View pointerEvents="none" style={{ position: 'absolute', top: 0, width: DOCK_BUMP, height: DOCK_ARCH, backgroundColor: '#fff', borderTopLeftRadius: DOCK_BUMP / 2, borderTopRightRadius: DOCK_BUMP / 2, ...shadow, shadowOpacity: 0.1 }} />
           <View style={{ position: 'absolute', top: 4, width: DOCK, height: DOCK, borderRadius: DOCK / 2, backgroundColor: GREEN, borderWidth: 3, borderColor: GOLD, alignItems: 'center', overflow: 'hidden' }}>
-            <View style={{ position: 'absolute', top: FIG_TOP, alignItems: 'center' }}>
-              <Figure size={FIG} />
-            </View>
+            <Animated.View style={{
+              position: 'absolute', top: FIG_TOP, alignItems: 'center',
+              transform: [
+                { translateY: peek.interpolate({ inputRange: [0, 1], outputRange: [0, -6] }) },
+                { rotate: peek.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '-8deg'] }) },
+                { scale: bounce.interpolate({ inputRange: [0, 1], outputRange: [1, 1.14] }) },
+              ],
+            }}>
+              <Figure size={FIG} force={nightOn ? 'phone' : undefined} />
+            </Animated.View>
+            {nightOn && (
+              <>
+                <View pointerEvents="none" style={{ position: 'absolute', bottom: 0, width: DOCK, height: 30, backgroundColor: '#08401F', borderTopLeftRadius: 26, borderTopRightRadius: 26 }} />
+                <View pointerEvents="none" style={{ position: 'absolute', bottom: 26, width: DOCK, height: 4, backgroundColor: GOLD, opacity: 0.95 }} />
+                <Snow size={DOCK} />
+                <Animated.View pointerEvents="none" style={{
+                  position: 'absolute', top: 2, left: 9,
+                  opacity: zzz.interpolate({ inputRange: [0, 1], outputRange: [0.3, 1] }),
+                  transform: [{ translateY: zzz.interpolate({ inputRange: [0, 1], outputRange: [0, -8] }) }],
+                }}>
+                  <T w="black" size={13} color="#fff">z z</T>
+                </Animated.View>
+              </>
+            )}
           </View>
         </Pressable>
         </Animated.View>
