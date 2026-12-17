@@ -37,8 +37,8 @@ const DEFAULTS = {
   enabled: true,
   greeting: 'أهلاً',
   size: 92,
-  posX: 12,
-  posY: 80,
+  posX: 18,
+  posY: 78,
   speed: 'normal' as 'slow' | 'normal' | 'fast',
   lines: ['اطلب من كرم الشام', 'اطلب من بافلو برجر', 'اطلب من بلبن'],
   tips: {

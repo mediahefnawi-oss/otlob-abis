@@ -60,8 +60,8 @@ export function MascotSettings() {
   const [on, setOn] = useState(m.enabled !== false);
   const [greet, setGreet] = useState<string>(m.greeting || 'أهلاً');
   const [size, setSize] = useState<number>(Number(m.size) || 92);
-  const [posX, setPosX] = useState<number>(Number.isFinite(Number(m.posX)) ? Number(m.posX) : 12);
-  const [posY, setPosY] = useState<number>(Number.isFinite(Number(m.posY)) ? Number(m.posY) : 80);
+  const [posX, setPosX] = useState<number>(Number.isFinite(Number(m.posX)) ? Number(m.posX) : 18);
+  const [posY, setPosY] = useState<number>(Number.isFinite(Number(m.posY)) ? Number(m.posY) : 78);
   const [speed, setSpeed] = useState<string>(m.speed || 'normal');
   const [lines, setLines] = useState<string>((Array.isArray(m.lines) && m.lines.length ? m.lines : []).join('\n'));
   const [tips, setTips] = useState<string>(Object.entries(m.tips || {}).map(([k, v]) => `${k}: ${v}`).join('\n'));
