@@ -18,9 +18,12 @@ import { apiSupportSend } from '../lib/api';
  */
 
 export const DOCK = 96;        // the circle
-export const DOCK_BUMP = 104;  // the white cradle the bar rises into (a 4-point white rim around the circle)
-export const DOCK_TOP = -28;   // where the cradle starts, measured from the bar's padding top (70% of the circle inside the bar)
+export const DOCK_BUMP = 118;  // the arch the bar rises into (an 11-point white rim around the circle)
+export const DOCK_ARCH = 70;   // how tall the arch is; its bottom melts into the white bar
+export const DOCK_TOP = -32;   // where the arch starts, measured from the bar's padding top (78% of the circle inside the bar)
+export const DOCK_AIR = 78;    // empty space every screen keeps above the bar so the circle and its bubble cover nothing
 const FIG = 72;                // the character inside the circle
+const FIG_TOP = 8;             // the character sits a little low so the top of its head is never cut
 const BUBBLE_MS = 4000;
 const NATIVE = Platform.OS !== 'web';
 const GREEN = '#0D6233';
@@ -134,7 +137,7 @@ export function MascotDock({ onSupport }: { onSupport?: () => void }) {
     <>
       <View ref={wrap} pointerEvents="box-none" style={{ position: 'absolute', top: DOCK_TOP, left: 0, right: 0, alignItems: 'center' }}>
         {!!msg && (
-          <View pointerEvents="none" style={{ position: 'absolute', bottom: DOCK_BUMP + 4, left: -160, right: -160, alignItems: 'center' }}>
+          <View pointerEvents="none" style={{ position: 'absolute', bottom: DOCK_BUMP - 11 + 8, left: -160, right: -160, alignItems: 'center' }}>
             <View style={{ backgroundColor: '#fff', borderWidth: 1.5, borderColor: GREEN, borderRadius: 15, paddingHorizontal: 13, paddingVertical: 7, ...shadow, shadowOpacity: 0.12 }}>
               <T w="bold" size={13} color={GREEN} numberOfLines={1}>{msg}</T>
             </View>
@@ -145,10 +148,12 @@ export function MascotDock({ onSupport }: { onSupport?: () => void }) {
           onPress={() => setOpen(true)}
           accessibilityRole="button"
           accessibilityLabel="كلم أبيس"
-          style={{ width: DOCK_BUMP, height: DOCK_BUMP, borderRadius: DOCK_BUMP / 2, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', ...shadow, shadowOpacity: 0.14 }}
+          style={{ width: DOCK_BUMP, height: DOCK_BUMP, alignItems: 'center' }}
         >
-          <View style={{ width: DOCK, height: DOCK, borderRadius: DOCK / 2, backgroundColor: GREEN, borderWidth: 3, borderColor: GOLD, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
-            <View style={{ width: DOCK - 10, height: DOCK - 10, alignItems: 'center', justifyContent: 'center' }}>
+          {/* the bar itself rises here: a smooth arch, white like the bar, its foot hidden inside the bar */}
+          <View pointerEvents="none" style={{ position: 'absolute', top: 0, width: DOCK_BUMP, height: DOCK_ARCH, backgroundColor: '#fff', borderTopLeftRadius: DOCK_BUMP / 2, borderTopRightRadius: DOCK_BUMP / 2, ...shadow, shadowOpacity: 0.1 }} />
+          <View style={{ position: 'absolute', top: 11, width: DOCK, height: DOCK, borderRadius: DOCK / 2, backgroundColor: GREEN, borderWidth: 3, borderColor: GOLD, alignItems: 'center', overflow: 'hidden' }}>
+            <View style={{ position: 'absolute', top: FIG_TOP, alignItems: 'center' }}>
               <Figure size={FIG} />
             </View>
           </View>

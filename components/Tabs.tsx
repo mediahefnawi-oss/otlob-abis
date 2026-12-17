@@ -6,7 +6,7 @@ import { T, Icon } from './ui';
 import { useWide, setNav, setActiveTab } from '../lib/wide';
 import { useStore } from '../lib/store';
 import { MASCOT_BAND } from './Mascot';
-import { MascotDock, DOCK_BUMP } from './MascotDock';
+import { MascotDock, DOCK_BUMP, DOCK_AIR } from './MascotDock';
 
 export interface TabDef {
   key: string;
@@ -43,7 +43,8 @@ export function TabHost({ tabs, initial }: { tabs: TabDef[]; initial?: string })
   useEffect(() => () => { setNav(null); setActiveTab(null); }, []);
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
-      <View style={{ flex: 1 }}>
+      {/* the dock needs its own air: nothing of any screen is drawn under the circle or its bubble */}
+      <View style={{ flex: 1, paddingBottom: dock ? DOCK_AIR : 0 }}>
         {tabs.map((t) =>
           visited.includes(t.key) ? (
             <View key={t.key} style={{ flex: 1, display: t.key === active ? 'flex' : 'none' }}>
