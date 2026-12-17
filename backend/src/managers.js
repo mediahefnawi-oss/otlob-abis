@@ -27,7 +27,8 @@ const ADMIN_RULES = [
   [/^(home-layout|home-blocks|home-cover|features|services-order|services|svc-meta|cat-icon|svc-image)(\/|$)/, ['settings_home']],
   [/^(theme|ui-scale|login-image|app-icon|welcome-logo)$/, ['settings_theme']],
   [/^regions(\/|$)/, ['settings_zones']],
-  [/^replication$/, ['settings_backup'], ['GET']],   // the backup card shows its state; switching the standby link on or off stays the owner's
+  [/^replication$/, ['settings_backup']],   // the backup card: its state and the standby link, both behind the key
+  [/^(update-notice|privacy)$/, ['settings_app']],   // both live inside the app card, next to the stop switch
   [/^settings$/, ['settings_app', 'settings_home', 'settings_map']],  // the fields inside are checked one by one in server.js
   [/^rides(\/|$)/, 'orders'],
   [/^(gates|trips)(\/|$)/, 'orders'],        // open / close of new orders and the intercity trips

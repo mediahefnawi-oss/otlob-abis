@@ -117,12 +117,12 @@ export const MGR_GROUPS: { title: string; items: { k: string; l: string }[] }[] 
     { k: 'invoices', l: '🧾 إنشاء الفواتير وإرسالها (التصميم والأختام للمالك فقط)' },
   ] },
   { title: 'إعدادات الموقع', items: [
-    { k: 'settings_app', l: 'إعدادات التطبيق: تشغيل وإيقاف التطبيق، رسالة الصيانة، شاشة الافتتاح' },
+    { k: 'settings_app', l: 'إعدادات التطبيق: تشغيل وإيقاف التطبيق، رسالة الصيانة، شاشة الافتتاح، إخفاء بيانات العميل، إشعار تحديث التطبيق' },
     { k: 'settings_home', l: 'الصفحة الرئيسية: شكل الشاشة وترتيبها، الميزات، الخدمات، الإعلان النصي' },
     { k: 'settings_theme', l: 'المظهر وحجم الواجهة: الألوان، حجم الخط، صورة الدخول، أيقونة التطبيق، شعار الترحيب' },
     { k: 'settings_map', l: 'الخريطة والتوصيل: نوع الخريطة، حساب التوصيل، أسعار التوصيل، مواعيد التشغيل، حد الرحلات، وسائل المندوب' },
     { k: 'settings_zones', l: 'المناطق وأسعار التوصيل بالمناطق' },
-    { k: 'settings_backup', l: 'النسخة الاحتياطية: يشوف حالتها فقط (التشغيل والإيقاف للمالك)' },
+    { k: 'settings_backup', l: 'النسخة الاحتياطية: الحالة وتشغيل أو إيقاف الربط مع القاعدة الاحتياطية' },
   ] },
 ];
 const MGR_SHORT: Record<string, string> = { bell: 'الجرس', delivery_prices: 'أسعار التوصيل', export: 'تصدير Excel', orders: 'الطلبات', users: 'المستخدمين', support: 'الدعم', providers: 'الخدمات', couriers: 'المناديب', finance_view: 'المالية (عرض)', finance_edit: 'المالية (كامل)', notify: 'الإشعارات', invoices: 'الفواتير', settings_app: 'إعدادات التطبيق', settings_home: 'الصفحة الرئيسية', settings_theme: 'المظهر', settings_map: 'الخريطة والتوصيل', settings_zones: 'المناطق', settings_backup: 'النسخة الاحتياطية' };
@@ -827,7 +827,7 @@ export function AdminSettingsScreen({ navigation }: any) {
           <Toggle value={s.autoAssign} onValueChange={(v) => done(updateSettings({ autoAssign: v }), v ? 'تم تفعيل التعيين التلقائي' : 'تم إيقاف التعيين التلقائي')} />
         </View>}
       </Card>
-      {!me.manager && <PrivacyCard />}
+      {canApp && <PrivacyCard />}
       </Section>}
       {canTheme && <Section icon="color-palette" title="المظهر وحجم الواجهة" sub="لون التطبيق • حجم الخط والعناصر للموبايل والكمبيوتر">
         <ThemePicker />
@@ -854,10 +854,10 @@ export function AdminSettingsScreen({ navigation }: any) {
         {can('providers') && <AdsManager />}
         {canTheme && <LoginImageManager />}
       </Section>}
-      {(canTheme || !me.manager) && <Section icon="color-palette" title="الهوية" sub="الشاشة الأولى • البيانات • أيقونة التطبيق">
+      {(canTheme || canApp) && <Section icon="color-palette" title="الهوية" sub="الشاشة الأولى • البيانات • أيقونة التطبيق">
         {canTheme && <WelcomeScreenManager />}
         {canTheme && <AppIconManager />}
-        {!me.manager && <UpdateNoticeManager />}
+        {canApp && <UpdateNoticeManager />}
       </Section>}
       <Section icon="server" title="قاعدة البيانات" sub="إحصائيات المستخدمين والأنشطة والطلبات">
       <Card style={{ gap: 10 }}>

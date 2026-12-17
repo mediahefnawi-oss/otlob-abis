@@ -55,12 +55,12 @@ const eq = (a, b, m) => ok(JSON.stringify(a) === JSON.stringify(b), `${m}: got $
   eq(S, ['settings_app', 'settings_theme', 'settings_map', 'settings_home', 'settings_zones', 'settings_backup'], 'six settings keys exist');
   const shared = [['PATCH', '/api/admin/settings']]; // one endpoint, three cards; the field split is checked inside the handler
   const areas = {
-    settings_app: [...shared],
+    settings_app: [['PATCH', '/api/admin/privacy'], ['PATCH', '/api/admin/update-notice'], ...shared],
     settings_home: [['GET', '/api/admin/home-layout'], ['PUT', '/api/admin/home-layout'], ['GET', '/api/admin/home-blocks'], ['PUT', '/api/admin/home-blocks'], ['PUT', '/api/admin/home-blocks/3/image'], ['DELETE', '/api/admin/home-blocks/3/image'], ['PUT', '/api/admin/home-cover'], ['DELETE', '/api/admin/home-cover'], ['GET', '/api/admin/features'], ['PATCH', '/api/admin/features'], ['PUT', '/api/admin/services-order'], ['POST', '/api/admin/services'], ['PATCH', '/api/admin/services/clinic'], ['DELETE', '/api/admin/services/clinic'], ['PATCH', '/api/admin/svc-meta/clinic'], ['PUT', '/api/admin/cat-icon/clinic'], ['PUT', '/api/admin/svc-image/clinic/logo'], ...shared],
     settings_theme: [['PATCH', '/api/admin/theme'], ['PATCH', '/api/admin/ui-scale'], ['PUT', '/api/admin/login-image'], ['DELETE', '/api/admin/login-image'], ['PUT', '/api/admin/app-icon'], ['DELETE', '/api/admin/app-icon'], ['PUT', '/api/admin/welcome-logo'], ['DELETE', '/api/admin/welcome-logo']],
     settings_map: [['PATCH', '/api/admin/map-mode'], ['PATCH', '/api/admin/delivery-mode'], ['PUT', '/api/admin/route-prices'], ['GET', '/api/admin/trips-settings'], ['POST', '/api/admin/trips-settings'], ['GET', '/api/admin/courier-vehicles'], ['POST', '/api/admin/courier-vehicles'], ...shared],
     settings_zones: [['POST', '/api/admin/regions'], ['PATCH', '/api/admin/regions/2'], ['DELETE', '/api/admin/regions/2']],
-    settings_backup: [['GET', '/api/admin/replication']],
+    settings_backup: [['GET', '/api/admin/replication'], ['POST', '/api/admin/replication']],
   };
   const allPairs = [].concat(...Object.values(areas));
   for (const key of S) for (const [m, u] of areas[key]) eq(await g(m, u, [key]), OK, `${key} opens ${m} ${u}`);
@@ -74,7 +74,7 @@ const eq = (a, b, m) => ok(JSON.stringify(a) === JSON.stringify(b), `${m}: got $
   for (const [m, u] of allPairs) eq(await g(m, u, []), M.DENY, `no key: ${m} ${u} refused`);
   eq(await g('PATCH', '/api/admin/settings', ['orders']), M.DENY, 'another permission does not open settings');
   // the owner-only areas stay shut even with all six keys
-  for (const [m, u] of [['POST', '/api/admin/wipe'], ['GET', '/api/admin/wipe/preview'], ['POST', '/api/admin/replication'], ['POST', '/api/admin/managers'], ['PATCH', '/api/admin/managers/1'], ['DELETE', '/api/admin/managers/1'], ['POST', '/api/admin/supervisors'], ['PATCH', '/api/admin/users/1/role'], ['PATCH', '/api/admin/users/1/password'], ['PATCH', '/api/admin/rides/settings'], ['PUT', '/api/admin/billing/design'], ['POST', '/api/admin/billing/stamps'], ['POST', '/api/admin/log/3/undo'], ['PATCH', '/api/admin/ride-types/1/commission']])
+  for (const [m, u] of [['POST', '/api/admin/wipe'], ['GET', '/api/admin/wipe/preview'], ['POST', '/api/admin/managers'], ['PATCH', '/api/admin/managers/1'], ['DELETE', '/api/admin/managers/1'], ['POST', '/api/admin/supervisors'], ['PATCH', '/api/admin/users/1/role'], ['PATCH', '/api/admin/users/1/password'], ['PATCH', '/api/admin/rides/settings'], ['PUT', '/api/admin/billing/design'], ['POST', '/api/admin/billing/stamps'], ['POST', '/api/admin/log/3/undo'], ['PATCH', '/api/admin/ride-types/1/commission']])
     eq(await g(m, u, S), M.DENY, `settings keys do not open ${m} ${u}`);
   // the permissions that owned these screens before keep them
   eq(await g('POST', '/api/admin/ads', ['providers']), OK, 'providers still manages ads');
