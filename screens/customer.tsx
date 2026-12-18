@@ -414,41 +414,52 @@ function HomeOld({ navigation, edit }: any) {
 
   // the character's calm loop in the room: walk, stop, look at the shelf, wave
   const [roomT, setRoomT] = useState(0);
-  useEffect(() => { const id = setInterval(() => setRoomT((t) => (t + 0.011) % 1), 100); return () => clearInterval(id); }, []);
+  useEffect(() => { const id = setInterval(() => setRoomT((t) => (t + 0.0065) % 1), 100); return () => clearInterval(id); }, []);
   const roomLerp = (inR: number[], outR: number[], t: number) => {
     if (t <= inR[0]) return outR[0];
     for (let i = 1; i < inR.length; i++) { if (t <= inR[i]) { const f = (t - inR[i - 1]) / (inR[i] - inR[i - 1]); return outR[i - 1] + (outR[i] - outR[i - 1]) * f; } }
     return outR[outR.length - 1];
   };
-  const roomWalk = roomLerp([0, 0.10, 0.30, 0.44, 0.56, 0.78, 0.88, 0.96, 1], [hw * 0.02, hw * 0.02, hw * 0.13, hw * 0.13, hw * 0.13, hw * 0.03, hw * 0.03, hw * 0.03, hw * 0.02], roomT);
-  const roomPose = roomT < 0.10 || (roomT >= 0.88 && roomT < 0.96) ? require('../assets/mascot/pose_9.webp')
-    : roomT < 0.30 ? require('../assets/mascot/pose_4.webp')
-    : roomT < 0.44 ? require('../assets/mascot/pose_5.webp')
-    : roomT < 0.56 ? require('../assets/mascot/pose_4.webp')
-    : roomT < 0.78 ? require('../assets/mascot/pose_4.webp')
-    : roomT < 0.88 ? require('../assets/mascot/pose_8.webp')
+  // the full loop: walk in, wave, think, sit on the bed, talk, stand up, walk back
+  const roomSitting = roomT >= 0.42 && roomT < 0.74;
+  const roomTalking = roomT >= 0.48 && roomT < 0.70;
+  const roomX = roomSitting ? 0.26
+    : roomT < 0.16 ? roomLerp([0, 0.16], [0.02, 0.20], roomT)
+    : roomT < 0.42 ? 0.20
+    : roomT < 0.80 ? 0.26
+    : roomLerp([0.80, 1], [0.20, 0.02], roomT);
+  const roomPose = roomSitting ? require('../assets/mascot/sitting.png')
+    : roomT < 0.16 ? require('../assets/mascot/pose_9.webp')
+    : roomT < 0.28 ? require('../assets/mascot/pose_4.webp')
+    : roomT < 0.42 ? require('../assets/mascot/pose_5.webp')
+    : roomT < 0.80 ? require('../assets/mascot/pose_1.webp')
     : require('../assets/mascot/pose_9.webp');
-
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       {/* the header: the owner's artwork as the background (green band, gold swoosh, the room inside), the content drawn over it */}
       <View style={{ width: '100%', aspectRatio: 390 / 210, backgroundColor: '#0B4A22', overflow: 'hidden' }} onLayout={(e) => setHw(e.nativeEvent.layout.width)}>
         <Image source={require('../assets/images/home/room-header.png')} style={{ position: 'absolute', left: 0, top: 0, width: '100%', height: '100%' }} resizeMode="cover" />
-        {/* the character is his own layer inside the room, so he can move and talk without touching the artwork */}
-        <Animated.View pointerEvents="none" style={{ position: 'absolute', left: hw * 0.282, top: hw * 0.186 + Math.sin(roomT * Math.PI * 2) * 1.4, width: hw * 0.2358, height: hw * 0.3015 }}>
-          <Image source={require('../assets/mascot/sitting.png')} style={{ width: '100%', height: '100%' }} resizeMode="contain" />
-        </Animated.View>
-        <View style={{ position: 'absolute', left: 0, right: 0, top: hw * 0.008, alignItems: 'center', zIndex: 5 }} pointerEvents="none">
-          <Image source={require('../assets/images/home/logo-design.png')} style={{ width: hw * 0.255, height: hw * 0.255 * 383 / 754 }} resizeMode="contain" />
+        {/* the character is his own layer inside the room: he walks, waves, thinks, sits on the bed, talks and goes back */}
+        <View pointerEvents="none" style={{ position: 'absolute', left: roomX * hw, bottom: hw * 0.082, width: hw * 0.27, height: hw * 0.272, alignItems: 'center', justifyContent: 'flex-end' }}>
+          <Image source={roomPose} style={{ height: '100%', aspectRatio: roomSitting ? 0.782 : 0.56 }} resizeMode="contain" />
         </View>
-        <View style={{ position: 'absolute', right: hw * 0.03, top: hw * 0.026, width: hw * 0.30, alignItems: 'center', gap: 2 }} pointerEvents="none">
-          <View style={{ width: hw * 0.09, height: hw * 0.09, borderRadius: hw * 0.045, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.75)', alignItems: 'center', justifyContent: 'center' }}>
-            <Icon name="person" size={hw * 0.05} color="#fff" />
+        {roomTalking && (
+          <View pointerEvents="none" style={{ position: 'absolute', left: hw * 0.50, top: hw * 0.245, maxWidth: hw * 0.42, backgroundColor: '#fff', borderRadius: hw * 0.05, paddingHorizontal: hw * 0.035, paddingVertical: hw * 0.02, borderWidth: 1.5, borderColor: C.gold, zIndex: 7, shadowColor: '#000', shadowOpacity: 0.18, shadowRadius: 6, shadowOffset: { width: 0, height: 3 } }}>
+            <T w="semi" size={Math.max(11, hw * 0.028)} color={C.dark} align="center">عايز تاكل إيه النهاردة؟</T>
+            <View style={{ position: 'absolute', left: -6, top: '42%', width: 11, height: 11, backgroundColor: '#fff', borderLeftWidth: 1.5, borderBottomWidth: 1.5, borderColor: C.gold, transform: [{ rotate: '45deg' }] }} />
           </View>
-          <T w="black" size={Math.max(10.5, hw * 0.029)} color="#fff" numberOfLines={1} style={{ textAlign: 'center' }}>أهلاً {me.name.split(' ')[0]}</T>
+        )}
+        <View style={{ position: 'absolute', left: 0, right: 0, top: hw * 0.008, alignItems: 'center', zIndex: 5 }} pointerEvents="none">
+          <Image source={require('../assets/images/home/logo-design.png')} style={{ width: hw * 0.235, height: hw * 0.235 * 383 / 754 }} resizeMode="contain" />
+        </View>
+        <View style={{ position: 'absolute', right: hw * 0.05, bottom: hw * 0.403, width: hw * 0.28, alignItems: 'center', gap: 2 }} pointerEvents="none">
+          <View style={{ width: hw * 0.072, height: hw * 0.072, borderRadius: hw * 0.036, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.75)', alignItems: 'center', justifyContent: 'center' }}>
+            <Icon name="person" size={hw * 0.042} color="#fff" />
+          </View>
+          <T w="black" size={Math.max(10, hw * 0.027)} color="#fff" numberOfLines={1} style={{ textAlign: 'center' }}>أهلاً {me.name.split(' ')[0]}</T>
         </View>
         {/* the address sits right under the logo, as in the design */}
-        <View style={{ position: 'absolute', left: 0, right: 0, top: hw * 0.178, alignItems: 'center', zIndex: 6 }}>
+        <View style={{ position: 'absolute', left: 0, right: 0, top: hw * 0.133, alignItems: 'center', zIndex: 6 }}>
           <Pressable onPress={() => setAddrOpen(true)} hitSlop={8} style={{ maxWidth: '86%', flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 3 }}>
             <Icon name="location" size={Math.max(13, hw * 0.031)} color={C.gold} />
             <T w="semi" size={Math.max(10.5, hw * 0.026)} color="#fff" numberOfLines={1} style={{ flexShrink: 1 }}>{me.address || 'حدد موقعك'}</T>
