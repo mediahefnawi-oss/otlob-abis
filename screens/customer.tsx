@@ -458,12 +458,12 @@ function HomeOld({ navigation, edit }: any) {
           </View>
           <T w="black" size={Math.max(10, hw * 0.027)} color="#fff" numberOfLines={1} style={{ textAlign: 'center' }}>أهلاً {me.name.split(' ')[0]}</T>
         </View>
-        {/* the address sits right under the logo, as in the design */}
-        <View style={{ position: 'absolute', left: 0, right: 0, top: hw * 0.133, alignItems: 'center', zIndex: 6 }}>
-          <Pressable onPress={() => setAddrOpen(true)} hitSlop={8} style={{ maxWidth: '86%', flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 3 }}>
-            <Icon name="location" size={Math.max(13, hw * 0.031)} color={C.gold} />
-            <T w="semi" size={Math.max(10.5, hw * 0.026)} color="#fff" numberOfLines={1} style={{ flexShrink: 1 }}>{me.address || 'حدد موقعك'}</T>
-            <Icon name="chevron-down" size={Math.max(12, hw * 0.028)} color={C.gold} />
+        {/* the address sits right under the logo, inside the green band: one line, capped width, ellipsis when long */}
+        <View style={{ position: 'absolute', left: 0, right: 0, top: hw * 0.106, alignItems: 'center', zIndex: 6 }}>
+          <Pressable onPress={() => setAddrOpen(true)} hitSlop={8} style={{ maxWidth: hw * 0.64, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 8, paddingVertical: 2 }}>
+            <Icon name="location" size={Math.max(14, hw * 0.035)} color={C.gold} />
+            <T w="semi" size={Math.max(12, hw * 0.034)} color="#fff" numberOfLines={1} ellipsizeMode="tail" style={{ flexShrink: 1, maxWidth: hw * 0.44, overflow: 'hidden' }}>{me.address || 'حدد موقعك'}</T>
+            <Icon name="chevron-down" size={Math.max(13, hw * 0.03)} color={C.gold} />
           </Pressable>
         </View>
       </View>
