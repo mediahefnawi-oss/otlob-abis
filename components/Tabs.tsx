@@ -33,7 +33,7 @@ export function TabHost({ tabs, initial }: { tabs: TabDef[]; initial?: string })
   // three ways the owner can show the character: inside the tab bar (a notch around it), an empty strip, or floating
   const mode: string = mc.mode === 'float' || mc.mode === 'band' ? mc.mode : 'dock';
   const place: string = mc.place === 'all' ? 'all' : 'home'; // home tab only, or every tab that shows the bar
-  const dock = mascotOn && mode === 'dock' && (place === 'all' || active === 'home');
+  const dock = false; // MOCK: the character lives in the header room now, so the bar goes back to its normal five tabs
   const band = mascotOn && mode === 'band' ? MASCOT_BAND : 0;
   // computer view: publish the tabs so the side menu can show them (the bottom bar is hidden then)
   useEffect(() => {
