@@ -68,6 +68,7 @@ export function MascotSettings() {
   const [lines, setLines] = useState<string>((Array.isArray(m.lines) && m.lines.length ? m.lines : []).join('\n'));
   const [tips, setTips] = useState<string>(Object.entries(m.tips || {}).map(([k, v]) => `${k}: ${v}`).join('\n'));
   const [moves, setMoves] = useState<boolean>(m.moves === true);
+  const [theme, setTheme] = useState<string>(typeof m.theme === 'string' ? m.theme : '');
   const [busy, setBusy] = useState(false);
 
   // dragging the character inside the preview sets its spot on the real screen
@@ -103,7 +104,8 @@ export function MascotSettings() {
       lines: lines.split('\n').map((x) => x.trim()).filter(Boolean),
       tips: tipsObj,
       moves,
-    });
+      theme,
+    } as any);
     setBusy(false);
     toast(r.ok ? 'تم حفظ إعدادات الشخصية' : (r as any).error || 'تعذر الحفظ', r.ok ? 'ok' : 'err');
   };
@@ -142,6 +144,19 @@ export function MascotSettings() {
           : mode === 'band'
           ? 'شريط فاضي ٧٢ نقطة فوق شريط التابات: الشخصية مش بتغطي أي كلام، والشاشة بتخسر ٧٢ نقطة من تحت.'
           : 'بتطفو فوق المحتوى: الشاشة بارتفاعها الكامل، وممكن تعدي فوق الكروت وهي بتتحرك.'}</T>
+      </View>
+
+
+      {/* the room's occasion theme: the same room and layout, only the decor changes */}
+      <View style={{ gap: 6 }}>
+        <T w="bold" size={12.5}>ثيم الغرفة</T>
+        <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+          <Chip on={theme === ''} label="عادي" onPress={() => setTheme('')} />
+          <Chip on={theme === 'ramadan'} label="رمضان" onPress={() => setTheme('ramadan')} />
+          <Chip on={theme === 'fitr'} label="عيد الفطر" onPress={() => setTheme('fitr')} />
+          <Chip on={theme === 'adha'} label="عيد الأضحى" onPress={() => setTheme('adha')} />
+        </View>
+        <T size={11} color={C.sub}>بيغيّر ديكور الأوضة في الهيدر بس: نفس التوزيع واللوجو والحساب، والشخصية بتفضل في مكانها.</T>
       </View>
 
       {/* where it shows: the home tab only, or every tab that carries the bar */}

@@ -27,6 +27,18 @@ import { HomeBlocksView, BlocksManager } from '../components/HomeBlocks';
 import { saveHomeLayout } from '../lib/store';
 import type { HomeShape } from '../lib/api';
 import { PremiumBar } from '../components/Premium';
+
+// the owner's occasion themes: his own artwork per occasion, each with the character cut out as its own layer
+const ROOM_THEMES: Record<string, any> = {
+  ramadan: require('../assets/images/home/room-header-ramadan.png'),
+  fitr: require('../assets/images/home/room-header-fitr.png'),
+  adha: require('../assets/images/home/room-header-adha.png'),
+};
+const ROOM_THEME_CHAR: Record<string, any> = {
+  ramadan: require('../assets/mascot/char_ramadan_cut.png'),
+  fitr: require('../assets/mascot/char_fitr_cut.png'),
+  adha: require('../assets/mascot/char_adha_cut.png'),
+};
 import { AdsCarousel } from '../components/Ads';
 import { FavoritesRow, HeartButton } from '../components/Favorites';
 import { MenuGallery } from '../components/Menu';
@@ -421,14 +433,17 @@ function HomeOld({ navigation, edit }: any) {
     return outR[outR.length - 1];
   };
   // the full loop: walk in, wave, think, sit on the bed, talk, stand up, walk back
-  const roomSitting = roomT >= 0.42 && roomT < 0.74;
+  const roomTheme = String(((db.settings?.mascot as any) || {}).theme || '').trim();
+  const themed = !!ROOM_THEMES[roomTheme];
+  const roomSitting = themed || (roomT >= 0.42 && roomT < 0.74);
   const roomTalking = roomT >= 0.48 && roomT < 0.70;
-  const roomX = roomSitting ? 0.26
+  const roomX = themed ? 0.22 : roomSitting ? 0.26
     : roomT < 0.16 ? roomLerp([0, 0.16], [0.02, 0.20], roomT)
     : roomT < 0.42 ? 0.20
     : roomT < 0.80 ? 0.26
     : roomLerp([0.80, 1], [0.20, 0.02], roomT);
-  const roomPose = roomSitting ? require('../assets/mascot/sitting.png')
+  const roomPose = themed ? ROOM_THEME_CHAR[roomTheme]
+    : roomSitting ? require('../assets/mascot/sitting.png')
     : roomT < 0.16 ? require('../assets/mascot/pose_9.webp')
     : roomT < 0.28 ? require('../assets/mascot/pose_4.webp')
     : roomT < 0.42 ? require('../assets/mascot/pose_5.webp')
@@ -438,10 +453,10 @@ function HomeOld({ navigation, edit }: any) {
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       {/* the header: the owner's artwork as the background (green band, gold swoosh, the room inside), the content drawn over it */}
       <View style={{ width: '100%', aspectRatio: 390 / 210, backgroundColor: '#0B4A22', overflow: 'hidden' }} onLayout={(e) => setHw(e.nativeEvent.layout.width)}>
-        <Image source={require('../assets/images/home/room-header.png')} style={{ position: 'absolute', left: 0, top: 0, width: '100%', height: '100%' }} resizeMode="cover" />
+        <Image source={ROOM_THEMES[roomTheme] || require('../assets/images/home/room-header.png')} style={{ position: 'absolute', left: 0, top: 0, width: '100%', height: '100%' }} resizeMode="cover" />
         {/* the character is his own layer inside the room: he walks, waves, thinks, sits on the bed, talks and goes back */}
-        <View pointerEvents="none" style={{ position: 'absolute', left: roomX * hw, bottom: hw * 0.082, width: hw * 0.27, height: hw * 0.272, alignItems: 'center', justifyContent: 'flex-end' }}>
-          <Image source={roomPose} style={{ height: '100%', aspectRatio: roomSitting ? 0.782 : 0.56 }} resizeMode="contain" />
+        <View pointerEvents="none" style={{ position: 'absolute', left: roomX * hw, bottom: themed ? -hw * 0.03 : hw * 0.082, width: themed ? hw * 0.36 : hw * 0.27, height: themed ? hw * 0.36 : hw * 0.272, alignItems: 'center', justifyContent: 'flex-end' }}>
+          <Image source={roomPose} style={{ height: '100%', aspectRatio: (themed || roomSitting) ? 0.782 : 0.56 }} resizeMode="contain" />
         </View>
         {roomTalking && (
           <View pointerEvents="none" style={{ position: 'absolute', left: hw * 0.50, top: hw * 0.245, maxWidth: hw * 0.42, backgroundColor: '#fff', borderRadius: hw * 0.05, paddingHorizontal: hw * 0.035, paddingVertical: hw * 0.02, borderWidth: 1.5, borderColor: C.gold, zIndex: 7, shadowColor: '#000', shadowOpacity: 0.18, shadowRadius: 6, shadowOffset: { width: 0, height: 3 } }}>
