@@ -431,21 +431,24 @@ function HomeOld({ navigation, edit }: any) {
 
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
-      {/* the header: the owner's artwork as the background (green, light-green shape, gold swoosh), the content drawn over it at the same places */}
-      <View style={{ width: '100%', aspectRatio: 841 / 330, backgroundColor: '#0B4A22', overflow: 'hidden' }} onLayout={(e) => setHw(e.nativeEvent.layout.width)}>
-        <Image source={require('../assets/images/home/room-header.png')} style={{ position: 'absolute', left: 0, top: 0, width: '100%', height: '100%' }} resizeMode="stretch" />
-        {/* the room is the owner's artwork: the character sits on the bed inside it (baked for now, separated next) */}
-        <View style={{ position: 'absolute', left: 0, right: 0, top: hw * 0.004, alignItems: 'center', zIndex: 5 }} pointerEvents="none">
-          <Image source={require('../assets/images/home/logo-design.png')} style={{ width: hw * 0.195, height: hw * 0.195 * 383 / 754 }} resizeMode="contain" />
+      {/* the header: the owner's artwork as the background (green band, gold swoosh, the room inside), the content drawn over it */}
+      <View style={{ width: '100%', aspectRatio: 390 / 210, backgroundColor: '#0B4A22', overflow: 'hidden' }} onLayout={(e) => setHw(e.nativeEvent.layout.width)}>
+        <Image source={require('../assets/images/home/room-header.png')} style={{ position: 'absolute', left: 0, top: 0, width: '100%', height: '100%' }} resizeMode="cover" />
+        {/* the character is his own layer inside the room, so he can move and talk without touching the artwork */}
+        <Animated.View pointerEvents="none" style={{ position: 'absolute', left: hw * 0.282, top: hw * 0.186 + Math.sin(roomT * Math.PI * 2) * 1.4, width: hw * 0.2358, height: hw * 0.3015 }}>
+          <Image source={require('../assets/mascot/sitting.png')} style={{ width: '100%', height: '100%' }} resizeMode="contain" />
+        </Animated.View>
+        <View style={{ position: 'absolute', left: 0, right: 0, top: hw * 0.008, alignItems: 'center', zIndex: 5 }} pointerEvents="none">
+          <Image source={require('../assets/images/home/logo-design.png')} style={{ width: hw * 0.255, height: hw * 0.255 * 383 / 754 }} resizeMode="contain" />
         </View>
-        <View style={{ position: 'absolute', right: hw * 0.05, top: hw * 0.07, alignItems: 'center', gap: 2 }} pointerEvents="none">
+        <View style={{ position: 'absolute', right: hw * 0.03, top: hw * 0.026, width: hw * 0.30, alignItems: 'center', gap: 2 }} pointerEvents="none">
           <View style={{ width: hw * 0.09, height: hw * 0.09, borderRadius: hw * 0.045, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.75)', alignItems: 'center', justifyContent: 'center' }}>
             <Icon name="person" size={hw * 0.05} color="#fff" />
           </View>
-          <T w="black" size={Math.max(11, hw * 0.032)} color="#fff" numberOfLines={1}>أهلاً {me.name.split(' ')[0]}</T>
+          <T w="black" size={Math.max(10.5, hw * 0.029)} color="#fff" numberOfLines={1} style={{ textAlign: 'center' }}>أهلاً {me.name.split(' ')[0]}</T>
         </View>
-        {/* the address sits in its own small green pill at the bottom of the room */}
-        <View style={{ position: 'absolute', left: 0, right: 0, top: hw * 0.126, alignItems: 'center', zIndex: 6 }}>
+        {/* the address sits right under the logo, as in the design */}
+        <View style={{ position: 'absolute', left: 0, right: 0, top: hw * 0.178, alignItems: 'center', zIndex: 6 }}>
           <Pressable onPress={() => setAddrOpen(true)} hitSlop={8} style={{ maxWidth: '86%', flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 3 }}>
             <Icon name="location" size={Math.max(13, hw * 0.031)} color={C.gold} />
             <T w="semi" size={Math.max(10.5, hw * 0.026)} color="#fff" numberOfLines={1} style={{ flexShrink: 1 }}>{me.address || 'حدد موقعك'}</T>
