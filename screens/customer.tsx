@@ -435,6 +435,15 @@ function HomeOld({ navigation, edit }: any) {
   // the full loop: walk in, wave, think, sit on the bed, talk, stand up, walk back
   const roomTheme = String(((db.settings?.mascot as any) || {}).theme || '').trim();
   const themed = !!ROOM_THEMES[roomTheme];
+  // his themed artwork is 3:1 (1254x418): it is shown whole, never cropped and never redrawn
+  const THEME_ASPECT = 1254 / 418;
+  const hh = hw / THEME_ASPECT; // the themed header's height: his artwork is 3:1, shown whole
+  // the lines the character says come from the owner's settings (one per line), with optional lines per theme
+  const mascotSet: any = (db.settings?.mascot as any) || {};
+  const themeLines: string[] = Array.isArray(mascotSet.themeLines?.[roomTheme]) ? mascotSet.themeLines[roomTheme].map((x: any) => String(x).trim()).filter(Boolean) : [];
+  const globalLines: string[] = Array.isArray(mascotSet.lines) ? mascotSet.lines.map((x: any) => String(x).trim()).filter(Boolean) : [];
+  const talkLines = themeLines.length ? themeLines : (globalLines.length ? globalLines : ['عايز تاكل إيه النهاردة؟']);
+  const talkText = talkLines[Math.floor(roomT * 4) % talkLines.length];
   const roomSitting = themed || (roomT >= 0.42 && roomT < 0.74);
   const roomTalking = roomT >= 0.48 && roomT < 0.70;
   const roomX = themed ? 0.22 : roomSitting ? 0.26
@@ -452,35 +461,54 @@ function HomeOld({ navigation, edit }: any) {
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       {/* the header: the owner's artwork as the background (green band, gold swoosh, the room inside), the content drawn over it */}
-      <View style={{ width: '100%', aspectRatio: 390 / 210, backgroundColor: '#0B4A22', overflow: 'hidden' }} onLayout={(e) => setHw(e.nativeEvent.layout.width)}>
-        <Image source={ROOM_THEMES[roomTheme] || require('../assets/images/home/room-header.png')} style={{ position: 'absolute', left: 0, top: 0, width: '100%', height: '100%' }} resizeMode="cover" />
-        {/* the character is his own layer inside the room: he walks, waves, thinks, sits on the bed, talks and goes back */}
-        <View pointerEvents="none" style={{ position: 'absolute', left: roomX * hw, bottom: themed ? -hw * 0.03 : hw * 0.082, width: themed ? hw * 0.36 : hw * 0.27, height: themed ? hw * 0.36 : hw * 0.272, alignItems: 'center', justifyContent: 'flex-end' }}>
-          <Image source={roomPose} style={{ height: '100%', aspectRatio: (themed || roomSitting) ? 0.782 : 0.56 }} resizeMode="contain" />
-        </View>
+      <View style={{ width: '100%', aspectRatio: themed ? THEME_ASPECT : 390 / 210, backgroundColor: '#0B4A22', overflow: 'hidden' }} onLayout={(e) => setHw(e.nativeEvent.layout.width)}>
+        <Image source={ROOM_THEMES[roomTheme] || require('../assets/images/home/room-header.png')} style={{ position: 'absolute', left: 0, top: 0, width: '100%', height: '100%' }} resizeMode={themed ? 'stretch' : 'cover'} />
+        {themed ? (
+          /* the owner's themed room: his own pixels untouched, and the character cut out of that same image drawn back on his exact spot */
+          <Image source={ROOM_THEME_CHAR[roomTheme]} style={{ position: 'absolute', left: 0, top: hw * 0.004 * Math.sin(roomT * Math.PI * 2), width: '100%', height: '100%' }} resizeMode="stretch" pointerEvents="none" />
+        ) : (
+          <View pointerEvents="none" style={{ position: 'absolute', left: roomX * hw, bottom: hw * 0.082, width: hw * 0.27, height: hw * 0.272, alignItems: 'center', justifyContent: 'flex-end' }}>
+            <Image source={roomPose} style={{ height: '100%', aspectRatio: roomSitting ? 0.782 : 0.56 }} resizeMode="contain" />
+          </View>
+        )}
         {roomTalking && (
-          <View pointerEvents="none" style={{ position: 'absolute', left: hw * 0.50, top: hw * 0.245, maxWidth: hw * 0.42, backgroundColor: '#fff', borderRadius: hw * 0.05, paddingHorizontal: hw * 0.035, paddingVertical: hw * 0.02, borderWidth: 1.5, borderColor: C.gold, zIndex: 7, shadowColor: '#000', shadowOpacity: 0.18, shadowRadius: 6, shadowOffset: { width: 0, height: 3 } }}>
-            <T w="semi" size={Math.max(11, hw * 0.028)} color={C.dark} align="center">عايز تاكل إيه النهاردة؟</T>
+          <View pointerEvents="none" style={{ position: 'absolute', left: themed ? hw * 0.42 : hw * 0.50, top: themed ? hh * 0.40 : hw * 0.245, maxWidth: themed ? hw * 0.34 : hw * 0.42, backgroundColor: '#fff', borderRadius: hw * 0.05, paddingHorizontal: hw * 0.035, paddingVertical: hw * 0.02, borderWidth: 1.5, borderColor: C.gold, zIndex: 7, shadowColor: '#000', shadowOpacity: 0.18, shadowRadius: 6, shadowOffset: { width: 0, height: 3 } }}>
+            <T w="semi" size={Math.max(10, themed ? hw * 0.024 : hw * 0.028)} color={C.dark} align="center">{talkText}</T>
             <View style={{ position: 'absolute', left: -6, top: '42%', width: 11, height: 11, backgroundColor: '#fff', borderLeftWidth: 1.5, borderBottomWidth: 1.5, borderColor: C.gold, transform: [{ rotate: '45deg' }] }} />
           </View>
         )}
-        <View style={{ position: 'absolute', left: 0, right: 0, top: hw * 0.008, alignItems: 'center', zIndex: 5 }} pointerEvents="none">
-          <Image source={require('../assets/images/home/logo-design.png')} style={{ width: hw * 0.235, height: hw * 0.235 * 383 / 754 }} resizeMode="contain" />
-        </View>
-        <View style={{ position: 'absolute', right: hw * 0.05, bottom: hw * 0.403, width: hw * 0.28, alignItems: 'center', gap: 2 }} pointerEvents="none">
-          <View style={{ width: hw * 0.072, height: hw * 0.072, borderRadius: hw * 0.036, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.75)', alignItems: 'center', justifyContent: 'center' }}>
-            <Icon name="person" size={hw * 0.042} color="#fff" />
+        {!themed && (
+          <View style={{ position: 'absolute', left: 0, right: 0, top: hw * 0.008, alignItems: 'center', zIndex: 5 }} pointerEvents="none">
+            <Image source={require('../assets/images/home/logo-design.png')} style={{ width: hw * 0.235, height: hw * 0.235 * 383 / 754 }} resizeMode="contain" />
           </View>
-          <T w="black" size={Math.max(10, hw * 0.027)} color="#fff" numberOfLines={1} style={{ textAlign: 'center' }}>أهلاً {me.name.split(' ')[0]}</T>
-        </View>
-        {/* the address sits right under the logo, inside the green band: one line, capped width, ellipsis when long */}
-        <View style={{ position: 'absolute', left: 0, right: 0, top: hw * 0.106, alignItems: 'center', zIndex: 6 }}>
-          <Pressable onPress={() => setAddrOpen(true)} hitSlop={8} style={{ maxWidth: hw * 0.64, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 8, paddingVertical: 2 }}>
-            <Icon name="location" size={Math.max(14, hw * 0.035)} color={C.gold} />
-            <T w="semi" size={Math.max(12, hw * 0.034)} color="#fff" numberOfLines={1} ellipsizeMode="tail" style={{ flexShrink: 1, maxWidth: hw * 0.44, overflow: 'hidden' }}>{me.address || 'حدد موقعك'}</T>
-            <Icon name="chevron-down" size={Math.max(13, hw * 0.03)} color={C.gold} />
-          </Pressable>
-        </View>
+        )}
+        {!themed && (
+          <View style={{ position: 'absolute', right: hw * 0.05, bottom: hw * 0.403, width: hw * 0.28, alignItems: 'center', gap: 2 }} pointerEvents="none">
+            <View style={{ width: hw * 0.072, height: hw * 0.072, borderRadius: hw * 0.036, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.75)', alignItems: 'center', justifyContent: 'center' }}>
+              <Icon name="person" size={hw * 0.042} color="#fff" />
+            </View>
+            <T w="black" size={Math.max(10, hw * 0.027)} color="#fff" numberOfLines={1} style={{ textAlign: 'center' }}>أهلاً {me.name.split(' ')[0]}</T>
+          </View>
+        )}
+        {themed ? (
+          <>
+            {/* his art carries the logo, the account circle, the gold lines and the pin; only the name and the address are live text, written on the green where his text was */}
+            <View style={{ position: 'absolute', left: hw * 0.790, top: hh * 0.168, width: hw * 0.158, height: hh * 0.13, alignItems: 'center', justifyContent: 'center' }} pointerEvents="none">
+              <T w="black" size={Math.max(8.5, hw * 0.0255)} color="#fff" numberOfLines={1} style={{ textAlign: 'center' }}>أهلاً {me.name.split(' ')[0]}</T>
+            </View>
+            <Pressable onPress={() => setAddrOpen(true)} hitSlop={8} style={{ position: 'absolute', left: hw * 0.487, top: hh * 0.310, width: hw * 0.158, height: hh * 0.13, alignItems: 'center', justifyContent: 'center' }}>
+              <T w="semi" size={Math.max(6.8, hw * 0.0176)} color="#fff" numberOfLines={1} ellipsizeMode="tail" style={{ textAlign: 'center' }}>{me.address || 'حدد موقعك'}</T>
+            </Pressable>
+          </>
+        ) : (
+          <View style={{ position: 'absolute', left: 0, right: 0, top: hw * 0.106, alignItems: 'center', zIndex: 6 }}>
+            <Pressable onPress={() => setAddrOpen(true)} hitSlop={8} style={{ maxWidth: hw * 0.64, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 8, paddingVertical: 2 }}>
+              <Icon name="location" size={Math.max(14, hw * 0.035)} color={C.gold} />
+              <T w="semi" size={Math.max(12, hw * 0.034)} color="#fff" numberOfLines={1} ellipsizeMode="tail" style={{ flexShrink: 1, maxWidth: hw * 0.44, overflow: 'hidden' }}>{me.address || 'حدد موقعك'}</T>
+              <Icon name="chevron-down" size={Math.max(13, hw * 0.03)} color={C.gold} />
+            </Pressable>
+          </View>
+        )}
       </View>
       {edit && <View style={{ backgroundColor: C.gold, paddingVertical: 6, paddingHorizontal: 12 }}><T w="black" size={12} color={C.dark} align="center">وضع التعديل — دوس على أي قسم عشان تحرّكه أو تخفيه أو تغيّر شكله</T></View>}
       <View pointerEvents={edit ? 'none' : 'auto'} style={{ paddingHorizontal: 20, marginTop: 4 }}>

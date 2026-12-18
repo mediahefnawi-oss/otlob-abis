@@ -18,6 +18,8 @@ const SCALE = PREVIEW_H / 900;
 const MIN_SIZE = 60, MAX_SIZE = 120;
 
 const SPEEDS: [string, string][] = [['بطيء', 'slow'], ['عادي', 'normal'], ['سريع', 'fast']];
+const THEME_LABEL: Record<string, string> = { ramadan: 'رمضان', fitr: 'عيد الفطر', adha: 'عيد الأضحى' };
+const THEME_PLACEHOLDER: Record<string, string> = { ramadan: 'كل عام وانت بخير يا أحمد', fitr: 'عيد سعيد عليك يا أحمد', adha: 'كل سنة وانت طيب يا أحمد' };
 const pose = require('../assets/mascot/pose_1.webp');
 
 const Chip = ({ on, label, onPress }: { on: boolean; label: string; onPress: () => void }) => (
@@ -69,6 +71,12 @@ export function MascotSettings() {
   const [tips, setTips] = useState<string>(Object.entries(m.tips || {}).map(([k, v]) => `${k}: ${v}`).join('\n'));
   const [moves, setMoves] = useState<boolean>(m.moves === true);
   const [theme, setTheme] = useState<string>(typeof m.theme === 'string' ? m.theme : '');
+  const [themeLines, setThemeLines] = useState<Record<string, string>>(() => {
+    const src: any = m.themeLines || {};
+    const out: Record<string, string> = {};
+    Object.keys(src).forEach((k) => { out[k] = Array.isArray(src[k]) ? src[k].join('\n') : String(src[k] || ''); });
+    return out;
+  });
   const [busy, setBusy] = useState(false);
 
   // dragging the character inside the preview sets its spot on the real screen
@@ -105,6 +113,11 @@ export function MascotSettings() {
       tips: tipsObj,
       moves,
       theme,
+      themeLines: Object.fromEntries(
+        Object.entries(themeLines)
+          .map(([k, v]) => [k, String(v).split('\n').map((x) => x.trim()).filter(Boolean)])
+          .filter(([, v]: any) => v.length)
+      ),
     } as any);
     setBusy(false);
     toast(r.ok ? 'تم حفظ إعدادات الشخصية' : (r as any).error || 'تعذر الحفظ', r.ok ? 'ok' : 'err');
@@ -157,6 +170,19 @@ export function MascotSettings() {
           <Chip on={theme === 'adha'} label="عيد الأضحى" onPress={() => setTheme('adha')} />
         </View>
         <T size={11} color={C.sub}>بيغيّر ديكور الأوضة في الهيدر بس: نفس التوزيع واللوجو والحساب، والشخصية بتفضل في مكانها.</T>
+        {theme ? (
+          <>
+            <Field
+              label={`جمل ثيم ${THEME_LABEL[theme] || theme} (كل جملة في سطر — اختياري)`}
+              value={themeLines[theme] || ''}
+              onChangeText={(v) => setThemeLines({ ...themeLines, [theme]: v })}
+              multiline
+              icon="chatbubble-ellipses"
+              placeholder={THEME_PLACEHOLDER[theme] || 'عايز تاكل إيه النهاردة؟'}
+            />
+            <T size={11} color={C.sub} style={{ marginTop: -6 }}>لو سِبته فاضي، الشخصية بتقول الجمل العامة اللي فوق. الكلام نص في الإعدادات — مش متثبت في أي صورة.</T>
+          </>
+        ) : null}
       </View>
 
       {/* where it shows: the home tab only, or every tab that carries the bar */}
