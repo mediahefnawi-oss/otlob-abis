@@ -15,7 +15,7 @@ import { useStore, saveMascot } from '../lib/store';
 const PREVIEW_W = 186;
 const PREVIEW_H = 330;      // the preview stands for a ~420×900 phone screen
 const SCALE = PREVIEW_H / 900;
-const MIN_SIZE = 60, MAX_SIZE = 120;
+const MIN_SIZE = 60, MAX_SIZE = 104;
 
 const SPEEDS: [string, string][] = [['بطيء', 'slow'], ['عادي', 'normal'], ['سريع', 'fast']];
 const pose = require('../assets/mascot/pose_1.webp');
@@ -67,7 +67,15 @@ export function MascotSettings() {
   const [speed, setSpeed] = useState<string>(m.speed || 'normal');
   const [lines, setLines] = useState<string>((Array.isArray(m.lines) && m.lines.length ? m.lines : []).join('\n'));
   const [tips, setTips] = useState<string>(Object.entries(m.tips || {}).map(([k, v]) => `${k}: ${v}`).join('\n'));
-  const [moves, setMoves] = useState<boolean>(m.moves === true);
+  const [placement, setPlacement] = useState<'header' | 'edge' | 'row' | 'dock'>(
+    m.placement === 'edge' || m.placement === 'row' || m.placement === 'dock' ? m.placement : 'header',
+  );
+  const [frame, setFrame] = useState<'none' | 'disc' | 'ring'>(m.frame === 'disc' || m.frame === 'ring' ? m.frame : 'none');
+  const [moves, setMoves] = useState<boolean>(m.moves !== false);
+  const [night, setNight] = useState<boolean>(m.night !== false);
+  const [snow, setSnow] = useState<'off' | 'light' | 'medium' | 'heavy'>(
+    m.snow === 'off' ? 'off' : m.snow === 'light' ? 'light' : m.snow === 'heavy' ? 'heavy' : 'medium',
+  );
   const [busy, setBusy] = useState(false);
 
   // dragging the character inside the preview sets its spot on the real screen
@@ -103,6 +111,10 @@ export function MascotSettings() {
       lines: lines.split('\n').map((x) => x.trim()).filter(Boolean),
       tips: tipsObj,
       moves,
+      night,
+      snow,
+      placement,
+      frame,
     });
     setBusy(false);
     toast(r.ok ? 'تم حفظ إعدادات الشخصية' : (r as any).error || 'تعذر الحفظ', r.ok ? 'ok' : 'err');
@@ -120,13 +132,76 @@ export function MascotSettings() {
         <Toggle value={on} onValueChange={setOn} />
       </View>
 
-      {/* the playful moves: leaning out of the circle, the night look, waking on the first touch */}
+      {/* where she stands. Today's places stay exactly as they were; the header ones are new options beside them */}
+      <View style={{ gap: 6 }}>
+        <T w="bold" size={12.5}>مكان الشخصية</T>
+        <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+          <Chip on={placement === 'header'} label="في الهيدر" onPress={() => setPlacement('header')} />
+          <Chip on={placement === 'edge'} label="على حد الهيدر" onPress={() => setPlacement('edge')} />
+          <Chip on={placement === 'row'} label="جنب البحث" onPress={() => setPlacement('row')} />
+          <Chip on={placement === 'dock'} label="في شريط التابات" onPress={() => setPlacement('dock')} />
+        </View>
+        <T size={11} color={C.sub}>{placement === 'header'
+          ? 'فوق شمال في الهيدر الأخضر، ورجليها على القوس الذهبي. شريط البحث بعرضه الكامل زي ما هو.'
+          : placement === 'edge'
+          ? 'واقفة على حد الهيدر جنب شريط البحث: نصها فوق الأخضر ورجليها على الشريط الفاتح. شريط البحث بعرضه الكامل.'
+          : placement === 'row'
+          ? 'جنب شريط البحث في نفس السطر، والشريط بيقصر شوية عشان تاخد مكانها. عمرها ما بتغطي الكلام المكتوب.'
+          : 'جوه خانة في شريط التابات، والتابات الأربعة بيفضلوا زي ما هم.'}</T>
+        {placement !== 'dock' && (
+          <T size={11} color={C.sub}>الشكل القديم بتاع الشريط (القايمة/الشريط/العايمة) بيتطبق لما تختار «في شريط التابات» بس.</T>
+        )}
+      </View>
+
+      {/* the frame around her: none, a pale disc, or a gold ring */}
+      <View style={{ gap: 6 }}>
+        <T w="bold" size={12.5}>الإطار حواليها</T>
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <Chip on={frame === 'none'} label="من غير" onPress={() => setFrame('none')} />
+          <Chip on={frame === 'disc'} label="دايرة فاتحة" onPress={() => setFrame('disc')} />
+          <Chip on={frame === 'ring'} label="حلقة ذهبية" onPress={() => setFrame('ring')} />
+        </View>
+      </View>
+
+      {/* the truth about the server: the switches are saved, but the phone reads them only after the API is updated */}
+      <View style={{ backgroundColor: '#FFF7E3', borderRadius: 12, padding: 10 }}>
+        <T size={11} color="#7A5B00">المفاتيح دي بتتحفظ على السيرفر. لو الموبايل لسه مش حاسس بيها، محتاج تحديث السيرفر — أمر واحد في Termux، والشاشة هتشتغل بعدها على طول.</T>
+      </View>
+
+      {/* the small moves: a bob inside the bar, waking on the first touch. Everything stays inside the bar's box */}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         <View style={{ flex: 1 }}>
-          <T w="bold" size={12.5}>حركات الشخصية</T>
-          <T size={11} color={C.sub}>تطلع بره الدايرة كل شوية، وتصحى أول لمسة. وضع الليل (تلج وغطا) بيشتغل لوحده من ٩ بالليل لـ٦ الصبح.</T>
+          <T w="bold" size={12.5}>الحركة جوّه الشريط</T>
+          <T size={11} color={C.sub}>بتتحرك جوّه الخانة كل شوية وتصحى أول لمسة. كل حركة مقصوصة على حدود الشريط، مش بتطلع فوقه.</T>
         </View>
         <Toggle value={moves} onValueChange={setMoves} />
+      </View>
+
+      {/* the night mood is his switch now, not a rule of ours */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <View style={{ flex: 1 }}>
+          <T w="bold" size={12.5}>الحركة بالليل</T>
+          <T size={11} color={C.sub}>مفتوحة: تفضل بتتحرك بعد ٩ بالليل. مقفولة: تفضل واقفة من ٩ بالليل لـ٦ الصبح — القرار قرارك.</T>
+        </View>
+        <Toggle value={night} onValueChange={setNight} />
+      </View>
+
+      {/* snow lives inside the bar only */}
+      <View style={{ gap: 6 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <View style={{ flex: 1 }}>
+            <T w="bold" size={12.5}>الثلج جوّه الشريط</T>
+            <T size={11} color={C.sub}>بينزل جوّه الخانة حواليها وبس، مقصوص على حدود الشريط.</T>
+          </View>
+          <Toggle value={snow !== 'off'} onValueChange={(v) => setSnow(v ? 'medium' : 'off')} />
+        </View>
+        {snow !== 'off' && (
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <Chip on={snow === 'light'} label="خفيف" onPress={() => setSnow('light')} />
+            <Chip on={snow === 'medium'} label="متوسط" onPress={() => setSnow('medium')} />
+            <Chip on={snow === 'heavy'} label="كثيف" onPress={() => setSnow('heavy')} />
+          </View>
+        )}
       </View>
 
       {/* how it shows: a small empty strip at the bottom (nothing is ever covered), or floating over the content */}

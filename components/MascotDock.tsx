@@ -112,10 +112,16 @@ export function MascotDock({ onSupport }: { onSupport?: () => void }) {
   const pan = useRef(PanResponder.create({
     onStartShouldSetPanResponder: () => false,
     onStartShouldSetPanResponderCapture: () => false,
-    onMoveShouldSetPanResponder: (_e, g) => Math.abs(g.dx) > 5 || Math.abs(g.dy) > 5,
-    onMoveShouldSetPanResponderCapture: (_e, g) => Math.abs(g.dx) > 5 || Math.abs(g.dy) > 5,
+    // a clear sideways move takes her; anything more vertical stays with the page's own scroll
+    onMoveShouldSetPanResponder: (_e, g) => Math.abs(g.dx) > 9 && Math.abs(g.dx) > Math.abs(g.dy) * 1.2,
+    onMoveShouldSetPanResponderCapture: (_e, g) => Math.abs(g.dx) > 9 && Math.abs(g.dx) > Math.abs(g.dy) * 1.2,
     onPanResponderGrant: () => setLifting(true),
-    onPanResponderMove: (_e, g) => { setLifting(true); drag.setValue({ x: g.dx, y: g.dy }); },
+    onPanResponderMove: (_e, g) => {
+      setLifting(true);
+      // she stays inside the bar's own width: no drag ever carries her past the bar's edges
+      const half = Math.max(0, win.width / 2 - DOCK_BUMP);
+      drag.setValue({ x: Math.max(-half, Math.min(half, g.dx)), y: Math.max(-DOCK_BUMP, Math.min(14, g.dy)) });
+    },
     onPanResponderRelease: () => { back(); },
     onPanResponderTerminate: () => { back(); },
   })).current;
