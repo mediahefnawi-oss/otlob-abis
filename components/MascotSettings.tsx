@@ -60,7 +60,7 @@ export function MascotSettings() {
   // the device's own copy wins: the switches here work the moment the build installs, with no server deploy
   const [, bump] = useState(0);
   useEffect(() => { ensureMascotPrefs(); return subscribeMascotPrefs(() => bump((n) => n + 1)); }, []);
-  const m: any = { ...(db.settings.mascot || {}), ...mascotPrefs() };
+  const m: any = { ...mascotPrefs(), ...(db.settings.mascot || {}) };   // the server's values win; the phone fills the gaps
   const [on, setOn] = useState(m.enabled !== false);
   const [mode, setMode] = useState<'dock' | 'band' | 'float'>(m.mode === 'float' ? 'float' : m.mode === 'band' ? 'band' : 'dock');
   const [place, setPlace] = useState<'home' | 'all'>(m.place === 'all' ? 'all' : 'home');
@@ -120,12 +120,14 @@ export function MascotSettings() {
       frame,
     };
     setBusy(true);
-    // the phone keeps its own copy, so every switch is live at once, with or without the server
+    // the phone keeps a mirror first, so the screen changes on the spot whatever the network does
     await saveMascotPrefs(payload);
+    const r: any = await saveMascot(payload);
     setBusy(false);
-    toast('تم الحفظ، والشكل الجديد شغال على طول', 'ok');
-    // the server copy is a best effort for the website later: a failure here changes nothing on this phone
-    saveMascot(payload).catch(() => undefined);
+    const kept = !!(r && r.ok && r.mascot && Object.prototype.hasOwnProperty.call(r.mascot, 'placement'));
+    if (kept) toast('تم الحفظ على السيرفر — بيظهر على الموقع وأي موبايل', 'ok');
+    else if (r && r.ok) toast('السيرفر لسه مش متحدّث، فاتحفظ على الموبايل. بعد تحديث السيرفر هيتحفظ للكل', 'err');
+    else toast('مفيش اتصال بالسيرفر، اتحفظ على الموبايل لحد ما يرجع', 'err');
   };
 
   const pw = Math.round(size * SCALE);
@@ -173,7 +175,7 @@ export function MascotSettings() {
 
       {/* the truth about the server: the switches are saved, but the phone reads them only after the API is updated */}
       <View style={{ backgroundColor: '#FFF7E3', borderRadius: 12, padding: 10 }}>
-        <T size={11} color="#7A5B00">الإعدادات دي بتتحفظ على الموبايل نفسه، فبتشتغل على طول من غير أي تحديث للسيرفر.</T>
+        <T size={11} color="#7A5B00">الإعدادات بتتحفظ على السيرفر، فالموقع وأي موبايل تاني بيشوفوا نفس الشكل. الموبايل بيحتفظ بنسخة منها كمان لو النت قطع.</T>
       </View>
 
       {/* the small moves: a bob inside the bar, waking on the first touch. Everything stays inside the bar's box */}

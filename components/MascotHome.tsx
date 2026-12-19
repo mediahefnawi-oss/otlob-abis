@@ -42,10 +42,13 @@ export type Frame = 'none' | 'disc' | 'ring';
 /** the owner's settings, already clamped: nothing here can look broken before the server is updated */
 export function useMascotCfg() {
   const { db } = useStore();
-  // the device copy wins over the server's: the switches work the moment the build installs, with no deploy behind them
+  // the server is the shared truth: it is what the website and any other phone read. The phone's own copy only fills
+  // the keys the server does not answer yet (before its update, or when the request failed), so nothing is ever blank.
   const [, bump] = useState(0);
   useEffect(() => { ensureMascotPrefs(); return subscribeMascotPrefs(() => bump((n) => n + 1)); }, []);
-  const m: any = { ...(((db.settings || {}).mascot || {}) as any), ...mascotPrefs() };
+  const server: any = ((db.settings || {}).mascot || {}) as any;
+  const m: any = { ...mascotPrefs() };
+  Object.keys(server).forEach((k) => { if (server[k] !== undefined && server[k] !== null) m[k] = server[k]; });
   const placement: Placement = m.placement === 'edge' || m.placement === 'row' || m.placement === 'dock' ? m.placement : 'header';
   const n = Number(m.size);
   const size = Number.isFinite(n) && n > 0 ? Math.max(60, Math.min(104, Math.round(n))) : 72;
