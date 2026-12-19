@@ -58,6 +58,8 @@ const QUICK: { label: string; type: string }[] = [
  * The character. The owner's own clip, cut to the one calm loop and looped as a transparent webp, so the motion on
  * the bar is his motion. No breathing, tilt or pose swaps on top of it, and no animations left running on the native
  * driver: the file animates itself.
+ * It keeps moving day and night: the clock only changes the mood (the drifting zzz), never freezes him. The one place
+ * a still pose belongs is the sheet, where the character answers instead of walking the bar.
  */
 function Figure({ size, still, force }: { size: number; still?: boolean; force?: 'phone' }) {
   const img = { width: size, height: size * 1.34 };
@@ -234,7 +236,7 @@ export function MascotDock({ onSupport }: { onSupport?: () => void }) {
               ],
             }}>
               <Pressable onPress={() => { if (movesOn && !wokeRef.current) { wake(); return; } setOpen(true); }} accessibilityRole="button" accessibilityLabel="كلم أبيس" style={{ alignItems: 'center' }}>
-                <Figure size={STAND_SIZE} force={nightOn ? 'phone' : undefined} />
+                <Figure size={STAND_SIZE} />
               </Pressable>
             </Animated.View>
           </View>
