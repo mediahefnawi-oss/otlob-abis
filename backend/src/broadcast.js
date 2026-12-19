@@ -38,7 +38,9 @@ function register(app, { pool, auth, roles, asyncRoute, positiveId, pushToUsers 
     const ids = (await pool.query(`SELECT u.id FROM users u WHERE u.status='active' AND ${WHERE[aud]}`)).rows.map(r => Number(r.id));
     const ins = await pool.query('INSERT INTO broadcasts(title, body, audience, sent_to) VALUES($1,$2,$3,$4) RETURNING *', [title, body, aud, ids.length]);
     if (ids.length && typeof pushToUsers === 'function') {
-      const p = pushToUsers(ids, { title, body, tag: `bc-${ins.rows[0].id}`, url: '/' });
+      // One constant tag for every broadcast: a new notification replaces the previous one on the device
+      // instead of stacking (Android uses android.notification.tag, the service worker uses the same tag).
+      const p = pushToUsers(ids, { title, body, tag: 'bc', url: '/' });
       if (p && p.catch) p.catch(() => {});
     }
     res.status(201).json({ broadcast: out(ins.rows[0]), broadcasts: await recent() });
