@@ -445,7 +445,7 @@ function HomeOld({ navigation, edit }: any) {
       <MascotOnHeader headerH={Math.round(hw * 330 / 841)} width={hw} />
       {edit && <View style={{ backgroundColor: C.gold, paddingVertical: 6, paddingHorizontal: 12 }}><T w="black" size={12} color={C.dark} align="center">وضع التعديل — دوس على أي قسم عشان تحرّكه أو تخفيه أو تغيّر شكله</T></View>}
       {/* the field sits centred in the band between the arc and the banner: the space above it equals the space below */}
-      <View pointerEvents={edit ? 'none' : 'auto'} style={{ paddingHorizontal: 20, marginTop: 5 }}>
+      <View pointerEvents={edit ? 'none' : 'auto'} style={{ paddingHorizontal: 20, marginTop: 9 }}>
         <MascotBesideSearch>
           <SearchBar value={q} onChange={setQ} placeholder={voice || 'ابحث عن مطعم أو متجر أو خدمة ...'} />
         </MascotBesideSearch>
@@ -468,7 +468,7 @@ function HomeOld({ navigation, edit }: any) {
       ) : (
         <ScrollView refreshControl={rc} contentContainerStyle={{ paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
           {head}
-          <View style={{ padding: 20, paddingTop: 7 }}>
+          <View style={{ padding: 20, paddingTop: 12 }}>
             {order.map((id) => { const node = sec[id]; return node ? <React.Fragment key={id}>{frame(id, node)}</React.Fragment> : null; })}
             {edit && addSlot(order[order.length - 1] || 'ads', 'أضف إعلان أسفل الصفحة')}
             {edit && <View style={{ height: 90 }} />}
