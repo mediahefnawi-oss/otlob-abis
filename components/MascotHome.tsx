@@ -26,7 +26,7 @@ export const MASCOT_LINES = [
 ];
 // the lines the app shipped with before he asked for service wording: a saved copy of those is not a real choice
 const LEGACY_LINES = ['اطلب من كرم الشام', 'اطلب من بافلو برجر', 'اطلب من بلبن'];
-export const HOLD_LINE = 'سيبني بس!';
+export const HOLD_LINE = 'براحة عليّ!';
 export const BACK_LINE = 'تحت أمرك';
 export const TAP_LINE = 'أيوه؟';
 
