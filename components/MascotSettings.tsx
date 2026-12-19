@@ -183,7 +183,7 @@ export function MascotSettings() {
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         <View style={{ flex: 1 }}>
           <T w="bold" size={12.5}>السحب بالإيد</T>
-          <T size={11} color={C.sub}>مفتوح: تتبع صباعه في أي اتجاه جوّه الهيدر، ومقصوصة على الإطار — مش بتطلع بره الأخضر ولا بتغطي آخر القوس الذهبي.</T>
+          <T size={11} color={C.sub}>مفتوح: بتتبع صباعه في أي اتجاه جوّه الهيدر، ومقصوصة على الإطار: مش بتطلع بره الأخضر ولا بتغطي آخر القوس الذهبي.</T>
         </View>
         <Toggle value={dragOn} onValueChange={setDragOn} />
       </View>
