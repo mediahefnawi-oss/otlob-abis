@@ -9,7 +9,8 @@
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;background:#F3F4EE;font-family:'Cairo',system-ui,sans-serif;color:#0B1F1A}
   .page{max-width:520px;margin:0 auto;background:#F3F4EE;min-height:100vh;padding-bottom:110px}
-  .topbar{position:sticky;top:0;z-index:60;background:#F3F4EE;padding:8px 10px;display:flex;gap:6px;align-items:center}
+  .topbar{position:sticky;top:0;z-index:60;background:#F3F4EE;padding:8px 10px;display:flex;gap:6px;align-items:stretch;flex-wrap:wrap}
+  .topbar button{flex:1 1 44%;}
   .topbar button{flex:1;border:1px solid #E4E8E2;background:#fff;border-radius:13px;padding:9px 4px;font-family:inherit;font-size:11.5px;font-weight:800;color:#6B7A74;line-height:1.25}
   .topbar button.on{background:#00211A;color:#F2B51D;border-color:#00211A}
   .topbar button small{display:block;font-size:9px;font-weight:600;opacity:.8;margin-top:1px}
@@ -100,7 +101,8 @@
 <div class="page">
   <div class="topbar" id="topbar">
     <button data-place="header" class="on">في الهيدر فوق<small>شريط البحث كامل</small></button>
-    <button data-place="band">جنب البحث<small>الشريط زي ما هو</small></button>
+    <button data-place="edge">على حد الهيدر<small>الشريط كامل</small></button>
+    <button data-place="row">جنب البحث<small>الشريط بيضيق</small></button>
     <button data-place="dock">في شريط التابات<small>خانة في النص</small></button>
   </div>
 
@@ -125,7 +127,8 @@
       <input class="search" id="q" type="search" placeholder="ابحث عن مطعم أو متجر أو خدمة ..." autocomplete="off">
       <span class="voice" id="voice"></span>
     </div>
-    <div class="her" id="herBand" data-key="band"><div class="box none" id="boxBand"><div class="sh"></div><img src="https://raw.githubusercontent.com/mediahefnawi-oss/otlob-abis/mascot-loop/assets/mascot/loop.webp" alt="الشخصية"></div></div>
+    <div class="her" id="herEdge" data-key="edge"><div class="box none" id="boxEdge"><div class="sh"></div><img src="https://raw.githubusercontent.com/mediahefnawi-oss/otlob-abis/mascot-loop/assets/mascot/loop.webp" alt="الشخصية"></div></div>
+    <div class="her" id="herRow" data-key="row"><div class="box none" id="boxRow"><div class="sh"></div><img src="https://raw.githubusercontent.com/mediahefnawi-oss/otlob-abis/mascot-loop/assets/mascot/loop.webp" alt="الشخصية"></div></div>
   </div>
 
   <div style="padding:0 16px">
@@ -158,7 +161,7 @@
     <div class="note">معاينة على المتصفح بس. المفاتيح هنا بتغيّر المعاينة على طول، لكن التطبيق مش هيقراها غير لما السيرفر يتحدّث بالمفاتيح الجديدة (المكان، الإطار، الحركة بالليل، الثلج) — والسيرفر لسه ما اتحدّثش.</div>
 
     <div class="row"><div class="rt"><div class="tt">المكان</div><div class="ts">تلات أماكن، كلها شغالة</div></div>
-      <div class="chips"><button class="chip on" data-place="header">الهيدر</button><button class="chip" data-place="band">جنب البحث</button><button class="chip" data-place="dock">شريط التابات</button></div></div>
+      <div class="chips"><button class="chip on" data-place="header">الهيدر</button><button class="chip" data-place="edge">على الحد</button><button class="chip" data-place="row">جنب البحث</button><button class="chip" data-place="dock">شريط التابات</button></div></div>
 
     <div class="row"><div class="rt"><div class="tt">الإطار</div></div>
       <div class="chips"><button class="chip on" data-frame="none">من غير</button><button class="chip" data-frame="disc">دايرة فاتحة</button><button class="chip" data-frame="ring">حلقة ذهبية</button></div></div>
@@ -181,9 +184,10 @@
   var bar = document.getElementById('bar');
   var slot = document.getElementById('slot');
   var herHeader = document.getElementById('herHeader');
-  var herBand = document.getElementById('herBand');
+  var herEdge = document.getElementById('herEdge');
+  var herRow = document.getElementById('herRow');
   var herDock = document.getElementById('herDock');
-  var boxes = { header: document.getElementById('boxHeader'), band: document.getElementById('boxBand'), dock: document.getElementById('boxDock') };
+  var boxes = { header: document.getElementById('boxHeader'), edge: document.getElementById('boxEdge'), row: document.getElementById('boxRow'), dock: document.getElementById('boxDock') };
   var voice = document.getElementById('voice');
   var q = document.getElementById('q');
   var st = { place:'header', frame:'none', size:72, on:true, night:true, snow:true, talk:true, density:'medium' };
@@ -209,7 +213,8 @@
   function frameClass(){
     ['none','disc','ring'].forEach(function(k){
       boxes.header.classList.toggle(k, st.frame === k);
-      boxes.band.classList.toggle(k, st.frame === k);
+      boxes.edge.classList.toggle(k, st.frame === k);
+      boxes.row.classList.toggle(k, st.frame === k);
       boxes.dock.classList.toggle(k, st.frame === k);
     });
   }
@@ -220,7 +225,8 @@
     var size = st.size;
 
     herHeader.classList.toggle('show', st.on && st.place === 'header');
-    herBand.classList.toggle('show', st.on && st.place === 'band');
+    herEdge.classList.toggle('show', st.on && st.place === 'edge');
+    herRow.classList.toggle('show', st.on && st.place === 'row');
     herDock.classList.toggle('show', st.on && st.place === 'dock');
     slot.classList.toggle('show', st.on && st.place === 'dock');
 
@@ -230,12 +236,19 @@
     herHeader.style.left = '16px';
     herHeader.style.top = (150 - size) + 'px';
 
-    // band: she stands at the left end of the pale band, feet just inside it, body over the header's bottom edge.
-    // The search field never moves and never narrows.
-    herBand.style.height = size + 'px';
-    herBand.style.width = (size * 0.72) + 'px';
-    herBand.style.left = '14px';
-    herBand.style.top = (-size + 6) + 'px';
+    // edge: she stands on the header's bottom edge at the left end, feet on the pale band, body over the green.
+    // The search field keeps its full width.
+    herEdge.style.height = size + 'px';
+    herEdge.style.width = (size * 0.72) + 'px';
+    herEdge.style.left = '14px';
+    herEdge.style.top = (-size + 6) + 'px';
+
+    // row: she stands beside the search field on the same row, feet on the band, and the field gets shorter for her
+    herRow.style.height = size + 'px';
+    herRow.style.width = (size * 0.72) + 'px';
+    herRow.style.left = '4px';
+    herRow.style.top = (band.clientHeight - size + 2) + 'px';
+    document.getElementById('searchwrap').style.marginLeft = st.place === 'row' ? (size * 0.72 + 10) + 'px' : '0px';
 
     // dock: inside the tab bar's middle slot
     slot.style.width = (size * 0.72 + 16) + 'px';
@@ -250,7 +263,7 @@
 
   // ---- tap and drag. Tap = a reaction and a line. Drag = she follows the finger, clamped inside the bounds
   // her placement allows, and on release she springs back to her exact home spot.
-  var HERS = { header: herHeader, band: herBand, dock: herDock };
+  var HERS = { header: herHeader, edge: herEdge, row: herRow, dock: herDock };
   var HOLD_LINES = ['سيبني بس!', 'استنى شوية', 'أنا مش لعبة'];
   var TAP_LINES = ['أيوه؟', 'تحت أمرك', 'قولّي أنت عايز إيه'];
   var drag = { id: null, el: null, key: null, sx: 0, sy: 0, dx: 0, dy: 0, lim: null, live: false, done: false };
@@ -258,7 +271,8 @@
   function boundsFor(key){
     var r;
     if (key === 'dock'){ r = bar.getBoundingClientRect(); }
-    else if (key === 'band'){
+    else if (key === 'row'){ r = band.getBoundingClientRect(); }
+    else if (key === 'edge'){
       var a = hdr.getBoundingClientRect(), b = band.getBoundingClientRect();
       r = { left: a.left, right: a.right, top: a.top, bottom: b.bottom };
     } else { r = hdr.getBoundingClientRect(); }
