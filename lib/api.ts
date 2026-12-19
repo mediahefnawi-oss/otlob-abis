@@ -9,7 +9,8 @@ import * as SecureStore from 'expo-secure-store';
  * Do not put secrets in EXPO_PUBLIC_* variables; they are bundled into the client.
  */
 // The web build gets its server address at build time. A Vercel preview has no EXPO_PUBLIC_API_URL of its own, so it falls back to the production API (never on a self-hosted server, which always sets the variable).
-const PREVIEW_FALLBACK = typeof window !== 'undefined' && /\.vercel\.app$/.test(window.location.hostname) ? 'https://api.otlobabis.com' : '';
+// React Native defines `window` (an alias of global) but has no `location`, so the location itself has to be checked, or this line throws on Android before the app can draw anything.
+const PREVIEW_FALLBACK = typeof window !== 'undefined' && typeof (window as any).location !== 'undefined' && /\.vercel\.app$/.test(window.location.hostname) ? 'https://api.otlobabis.com' : '';
 const API_BASE = (process.env.EXPO_PUBLIC_API_URL || PREVIEW_FALLBACK).replace(/\/$/, '');
 // Optional standby server (same code, same database): used automatically while the main one does not answer.
 const API_BACKUP = (process.env.EXPO_PUBLIC_API_URL_BACKUP || '').replace(/\/$/, '');
