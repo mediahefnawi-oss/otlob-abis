@@ -35,7 +35,7 @@ const TAB_BAR = 92;       // the floating tab bar + its padding
 export const MASCOT_BAND = 72;
 const BUBBLE_MS = 4200;   // how long a sentence stays on screen
 const SUGGEST_MS = 5200;  // how often the restaurant suggestion changes
-const NATIVE = Platform.OS !== 'web';
+const NATIVE = false; // the character's motion runs on the JS driver: a native-driven animation that outlives its view can abort the process on Android
 
 // the lines the app shipped with before the owner asked for service wording (a saved copy of them is not a real choice)
 const LEGACY_LINES = ['اطلب من كرم الشام', 'اطلب من بافلو برجر', 'اطلب من بلبن'];
