@@ -6,6 +6,7 @@ import { C, FONT, shadow } from '../lib/theme';
 import { LinearGradient } from 'expo-linear-gradient';
 import { T, Icon, toast } from './ui';
 import { useStore, useMe, isGuestId } from '../lib/store';
+import { useMascotCfg } from './MascotHome';
 import { useActiveTab } from '../lib/wide';
 import { navigationRef } from '../lib/nav';
 
@@ -101,7 +102,7 @@ export function MascotDock({ onSupport }: { onSupport?: () => void }) {
   const me = useMe();
   const tab = useActiveTab();
   const win = useWindowDimensions();
-  const cfg = (db.settings.mascot || {}) as any;
+  const cfg = useMascotCfg().m as any;   // the device's own settings first, the server's behind them
   const lines: string[] = Array.isArray(cfg.lines) && cfg.lines.length ? cfg.lines : [DOCK_LINES.home];
   const homeLine = (lines[0] || DOCK_LINES.home).trim();
   const [msg, setMsg] = useState<string | null>(null);

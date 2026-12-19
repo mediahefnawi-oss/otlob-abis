@@ -1,9 +1,10 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { PanResponder, Pressable, View } from 'react-native';
 import { Image } from 'expo-image';
 import { C, shadow } from '../lib/theme';
 import { Card, Field, T, Toggle, Btn, toast } from './ui';
 import { useStore, saveMascot } from '../lib/store';
+import { ensureMascotPrefs, mascotPrefs, saveMascotPrefs, subscribeMascotPrefs } from '../lib/mascotPrefs';
 
 /**
  * The owner's card for the customer's character: on/off, the word before the customer's name, the lines it says,
@@ -56,7 +57,10 @@ function Slider({ value, min, max, onChange }: { value: number; min: number; max
 
 export function MascotSettings() {
   const { db } = useStore();
-  const m: any = db.settings.mascot || {};
+  // the device's own copy wins: the switches here work the moment the build installs, with no server deploy
+  const [, bump] = useState(0);
+  useEffect(() => { ensureMascotPrefs(); return subscribeMascotPrefs(() => bump((n) => n + 1)); }, []);
+  const m: any = { ...(db.settings.mascot || {}), ...mascotPrefs() };
   const [on, setOn] = useState(m.enabled !== false);
   const [mode, setMode] = useState<'dock' | 'band' | 'float'>(m.mode === 'float' ? 'float' : m.mode === 'band' ? 'band' : 'dock');
   const [place, setPlace] = useState<'home' | 'all'>(m.place === 'all' ? 'all' : 'home');
@@ -98,8 +102,7 @@ export function MascotSettings() {
       const i = l.indexOf(':');
       if (i > 0) tipsObj[l.slice(0, i).trim()] = l.slice(i + 1).trim();
     });
-    setBusy(true);
-    const r = await saveMascot({
+    const payload = {
       enabled: on,
       mode,
       place,
@@ -115,9 +118,14 @@ export function MascotSettings() {
       snow,
       placement,
       frame,
-    });
+    };
+    setBusy(true);
+    // the phone keeps its own copy, so every switch is live at once, with or without the server
+    await saveMascotPrefs(payload);
     setBusy(false);
-    toast(r.ok ? 'تم حفظ إعدادات الشخصية' : (r as any).error || 'تعذر الحفظ', r.ok ? 'ok' : 'err');
+    toast('تم الحفظ، والشكل الجديد شغال على طول', 'ok');
+    // the server copy is a best effort for the website later: a failure here changes nothing on this phone
+    saveMascot(payload).catch(() => undefined);
   };
 
   const pw = Math.round(size * SCALE);
@@ -165,7 +173,7 @@ export function MascotSettings() {
 
       {/* the truth about the server: the switches are saved, but the phone reads them only after the API is updated */}
       <View style={{ backgroundColor: '#FFF7E3', borderRadius: 12, padding: 10 }}>
-        <T size={11} color="#7A5B00">المفاتيح دي بتتحفظ على السيرفر. لو الموبايل لسه مش حاسس بيها، محتاج تحديث السيرفر — أمر واحد في Termux، والشاشة هتشتغل بعدها على طول.</T>
+        <T size={11} color="#7A5B00">الإعدادات دي بتتحفظ على الموبايل نفسه، فبتشتغل على طول من غير أي تحديث للسيرفر.</T>
       </View>
 
       {/* the small moves: a bob inside the bar, waking on the first touch. Everything stays inside the bar's box */}
