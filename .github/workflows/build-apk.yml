@@ -118,7 +118,8 @@ jobs:
       - name: Publish a download link
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: apk-${{ github.run_number }}
+          tag_name: clean-${{ github.run_number }}
           name: أطلب أبيس — نسخة الأندرويد ${{ github.run_number }}
           files: otlob-abis.apk
-          make_latest: true
+          prerelease: true
+          make_latest: false
