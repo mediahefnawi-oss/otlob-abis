@@ -28,7 +28,7 @@ const BUBBLE_MS = 4000;
 const STAND_SIZE = 72;        // MOCK: the character standing on the bar (about 96 points tall)
 const STAND_HALO = false;
 const STAND_HIDE_BUBBLE = false; // the bubble talks above the character
-const NATIVE = Platform.OS !== 'web';
+const NATIVE = false; // the character's motion runs on the JS driver: a native-driven animation that outlives its view can abort the process on Android
 const GREEN = '#0D6233';
 const GOLD = '#F1BD31';
 
@@ -72,16 +72,18 @@ function Figure({ size, still, force }: { size: number; still?: boolean; force?:
     b.start(); t.start();
     // every few seconds it raises its hands or winks, then comes back
     let n = 0;
+    let beatAnim: any = null;
     const beat = setInterval(() => {
       n += 1;
       setPose(n % 2 ? 'wave' : 'wink');
-      Animated.sequence([
+      beatAnim = Animated.sequence([
         Animated.timing(alt, { toValue: 1, duration: 160, useNativeDriver: NATIVE }),
         Animated.delay(n % 2 ? 700 : 260),
         Animated.timing(alt, { toValue: 0, duration: 160, useNativeDriver: NATIVE }),
-      ]).start();
+      ]);
+      beatAnim.start();
     }, 2400);
-    return () => { b.stop(); t.stop(); clearInterval(beat); };
+    return () => { b.stop(); t.stop(); clearInterval(beat); if (beatAnim) beatAnim.stop(); };
   }, [still, force]);
   const scale = breath.interpolate({ inputRange: [0, 1], outputRange: [1, 1.06] });
   const rotate = tilt.interpolate({ inputRange: [0, 1], outputRange: ['-6deg', '6deg'] });
@@ -101,7 +103,7 @@ function Figure({ size, still, force }: { size: number; still?: boolean; force?:
 
 /** the snow that falls inside the circle at night */
 function Snow({ size }: { size: number }) {
-  const vals = useRef(Array.from({ length: 8 }, () => new Animated.Value(0))).current;
+  const vals = useRef(Array.from({ length: 3 }, () => new Animated.Value(0))).current;
   useEffect(() => {
     const loops = vals.map((v, i) => {
       const a = Animated.loop(Animated.sequence([
@@ -170,15 +172,17 @@ export function MascotDock({ onSupport }: { onSupport?: () => void }) {
     if (!movesOn) { peek.setValue(0); return; }
     let stop = false;
     let t: any;
+    let anim: any = null;
     const run = () => {
-      Animated.sequence([
+      anim = Animated.sequence([
         Animated.timing(peek, { toValue: 1, duration: 320, easing: Easing.out(Easing.quad), useNativeDriver: NATIVE }),
         Animated.delay(1100),
         Animated.timing(peek, { toValue: 0, duration: 520, easing: Easing.inOut(Easing.quad), useNativeDriver: NATIVE }),
-      ]).start(() => { if (!stop) t = setTimeout(run, 12000 + Math.random() * 14000); });
+      ]);
+      anim.start(() => { if (!stop) t = setTimeout(run, 12000 + Math.random() * 14000); });
     };
     t = setTimeout(run, 5000 + Math.random() * 5000);
-    return () => { stop = true; clearTimeout(t); peek.setValue(0); };
+    return () => { stop = true; clearTimeout(t); if (anim) anim.stop(); peek.setValue(0); };
   }, [movesOn]);
 
   // night: the zzz drifts up over the sleeping character
