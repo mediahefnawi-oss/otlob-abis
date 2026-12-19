@@ -121,4 +121,8 @@ jobs:
           tag_name: apk-${{ github.run_number }}
           name: أطلب أبيس — نسخة الأندرويد ${{ github.run_number }}
           files: otlob-abis.apk
-          make_latest: true
+          # Every build lands as a pre-release and never becomes the latest release: the public download link
+          # (releases/latest/download/otlob-abis.apk) must keep serving the build we know opens on the owner's
+          # phone until a new one is confirmed there. Promote a verified build by hand in the releases page.
+          prerelease: true
+          make_latest: false
