@@ -36,7 +36,7 @@
   .her .box.disc{background:#F6F5EF;box-shadow:0 3px 10px rgba(0,0,0,.16)}
   .her .box.ring{border:2px solid #F2B51D;background:rgba(0,0,0,.10)}
   .her img{width:100%;height:100%;object-fit:contain;object-position:bottom;display:block;position:relative;z-index:2}
-  .her .sh{position:absolute;left:50%;bottom:-1px;transform:translateX(-50%);width:66%;height:6px;border-radius:50%;background:rgba(0,0,0,.42);filter:blur(1.6px);z-index:1}
+  .her .sh{position:absolute;left:50%;bottom:1px;transform:translateX(-50%);width:60%;height:5px;border-radius:50%;background:rgba(0,0,0,.30);filter:blur(1.8px);z-index:1}
   .her.show{pointer-events:auto;cursor:grab;touch-action:pan-y}
   .her.dragging{cursor:grabbing}
   .her.held .box img{animation:shake .42s ease-in-out infinite;filter:saturate(1.35) brightness(1.04)}
@@ -230,17 +230,17 @@
     herDock.classList.toggle('show', st.on && st.place === 'dock');
     slot.classList.toggle('show', st.on && st.place === 'dock');
 
-    // header: feet on the gold arc
+    // header: her feet rest on the top of the gold arc, well in from the left edge so the line runs to both edges
     herHeader.style.height = size + 'px';
     herHeader.style.width = (size * 0.72) + 'px';
-    herHeader.style.left = '16px';
-    herHeader.style.top = (150 - size) + 'px';
+    herHeader.style.left = Math.round(w * 0.154) + 'px';
+    herHeader.style.top = (Math.round(h * 0.815) - size) + 'px';
 
     // edge: she stands on the header's bottom edge at the left end, feet on the pale band, body over the green.
     // The search field keeps its full width.
     herEdge.style.height = size + 'px';
     herEdge.style.width = (size * 0.72) + 'px';
-    herEdge.style.left = '14px';
+    herEdge.style.left = Math.round(w * 0.154) + 'px';
     herEdge.style.top = (-size + 6) + 'px';
 
     // row: she stands beside the search field on the same row, feet on the band, and the field gets shorter for her
@@ -293,7 +293,10 @@
     var r = el.getBoundingClientRect(), b = boundsFor(key);
     drag.id = e.pointerId; drag.el = el; drag.key = key;
     drag.sx = e.clientX; drag.sy = e.clientY; drag.dx = 0; drag.dy = 0;
-    drag.lim = { x0: b.left - r.left, x1: b.right - r.right, y0: b.top - r.top, y1: b.bottom - r.bottom };
+    // the gold arc's end is never covered: in the header places she can move right, up and down, never left past home
+    var x0 = b.left - r.left;
+    if (key === 'header' || key === 'edge') x0 = 0;
+    drag.lim = { x0: x0, x1: b.right - r.right, y0: b.top - r.top, y1: b.bottom - r.bottom };
     drag.live = false; drag.done = false;
     el.classList.remove('springing');
     try { el.setPointerCapture(e.pointerId); } catch(_){}
