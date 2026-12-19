@@ -93,7 +93,7 @@
 <div class="page">
   <div class="topbar" id="topbar">
     <button data-place="header" class="on">في الهيدر فوق<small>شريط البحث كامل</small></button>
-    <button data-place="band">جنب البحث<small>الشريط بيضيق</small></button>
+    <button data-place="band">جنب البحث<small>الشريط زي ما هو</small></button>
     <button data-place="dock">في شريط التابات<small>خانة في النص</small></button>
   </div>
 
@@ -223,12 +223,12 @@
     herHeader.style.left = '16px';
     herHeader.style.top = (150 - size) + 'px';
 
-    // band: standing on the pale band beside the search field
+    // band: she stands at the left end of the pale band, feet just inside it, body over the header's bottom edge.
+    // The search field never moves and never narrows.
     herBand.style.height = size + 'px';
     herBand.style.width = (size * 0.72) + 'px';
-    herBand.style.left = '10px';
-    herBand.style.top = (band.clientHeight - size + 2) + 'px';
-    document.getElementById('searchwrap').style.marginRight = st.place === 'band' ? (size * 0.72 + 14) + 'px' : '0px';
+    herBand.style.left = '14px';
+    herBand.style.top = (-size + 6) + 'px';
 
     // dock: inside the tab bar's middle slot
     slot.style.width = (size * 0.72 + 16) + 'px';
