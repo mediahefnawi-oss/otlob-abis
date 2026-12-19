@@ -37,6 +37,7 @@ const P = {
   wave: require('../assets/mascot/pose_4.webp'),
   wink: require('../assets/mascot/pose_1.webp'),
   phone: require('../assets/mascot/pose_3.webp'),
+  loop: require('../assets/mascot/loop.webp'),
 };
 
 /** the lines the character says on each screen, exactly as the owner asked */
@@ -53,50 +54,15 @@ const QUICK: { label: string; type: string }[] = [
   { label: 'صيدلية', type: 'pharmacy' },
 ];
 
-/** the breathing / tilting / waving character, shared by the dock and the sheet */
+/**
+ * The character. The owner's own clip, cut to the one calm loop and looped as a transparent webp, so the motion on
+ * the bar is his motion. No breathing, tilt or pose swaps on top of it, and no animations left running on the native
+ * driver: the file animates itself.
+ */
 function Figure({ size, still, force }: { size: number; still?: boolean; force?: 'phone' }) {
-  const breath = useRef(new Animated.Value(0)).current;
-  const tilt = useRef(new Animated.Value(0)).current;
-  const alt = useRef(new Animated.Value(0)).current;
-  const [pose, setPose] = useState<'wave' | 'wink'>('wave');
-  useEffect(() => {
-    if (still || force) return;
-    const b = Animated.loop(Animated.sequence([
-      Animated.timing(breath, { toValue: 1, duration: 700, easing: Easing.inOut(Easing.quad), useNativeDriver: NATIVE }),
-      Animated.timing(breath, { toValue: 0, duration: 700, easing: Easing.inOut(Easing.quad), useNativeDriver: NATIVE }),
-    ]));
-    const t = Animated.loop(Animated.sequence([
-      Animated.timing(tilt, { toValue: 1, duration: 1100, easing: Easing.inOut(Easing.quad), useNativeDriver: NATIVE }),
-      Animated.timing(tilt, { toValue: 0, duration: 1100, easing: Easing.inOut(Easing.quad), useNativeDriver: NATIVE }),
-    ]));
-    b.start(); t.start();
-    // every few seconds it raises its hands or winks, then comes back
-    let n = 0;
-    const beat = setInterval(() => {
-      n += 1;
-      setPose(n % 2 ? 'wave' : 'wink');
-      Animated.sequence([
-        Animated.timing(alt, { toValue: 1, duration: 160, useNativeDriver: NATIVE }),
-        Animated.delay(n % 2 ? 700 : 260),
-        Animated.timing(alt, { toValue: 0, duration: 160, useNativeDriver: NATIVE }),
-      ]).start();
-    }, 2400);
-    return () => { b.stop(); t.stop(); clearInterval(beat); };
-  }, [still, force]);
-  const scale = breath.interpolate({ inputRange: [0, 1], outputRange: [1, 1.06] });
-  const rotate = tilt.interpolate({ inputRange: [0, 1], outputRange: ['-6deg', '6deg'] });
-  const bob = breath.interpolate({ inputRange: [0, 1], outputRange: [0, -2] });
-  const img = { position: 'absolute' as const, width: size, height: size * 1.34, left: 0, top: 0 };
-  return (
-    <Animated.View style={{ width: size, height: size * 1.34, transform: [{ translateY: bob }, { scale }, { rotate }] }}>
-      <Image source={force ? P[force] : P.base} style={img} contentFit="contain" />
-      {!force && (
-        <Animated.View style={{ position: 'absolute', left: 0, top: 0, width: size, height: size * 1.34, opacity: alt }}>
-          <Image source={P[pose]} style={img} contentFit="contain" />
-        </Animated.View>
-      )}
-    </Animated.View>
-  );
+  const img = { width: size, height: size * 1.34 };
+  if (force) return <Image source={P[force]} style={img} contentFit="contain" />;
+  return <Image source={P.loop} style={img} contentFit="contain" />;
 }
 
 /** the snow that falls inside the circle at night */
