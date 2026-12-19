@@ -48,15 +48,23 @@ const MASCOT_PLACES = ['home', 'all'];            // home only, or every tab tha
 const MASCOT_MAX_LINES = 6;
 const MASCOT_MAX_TIPS = 20;
 const TIP_KEY = /^[A-Za-z]{2,24}$/;
+const SNOW_LEVELS = ['off', 'light', 'medium', 'heavy']; // how much snow falls inside the bar around the character
+const MASCOT_PLACEMENTS = ['header', 'edge', 'row', 'dock']; // where she stands: header top-left, on the header's edge, beside the search field, or in the tab bar
+const MASCOT_FRAMES = ['none', 'disc', 'ring'];              // no frame, a pale disc, or a gold ring
 const DEFAULT_MASCOT = {
   enabled: true,
   mode: 'dock',            // 'dock' = the circle inside the tab bar, 'band' = an empty strip, 'float' = over the content
   place: 'home',           // 'home' = the home tab only, 'all' = every tab that shows the bar
   greeting: 'أهلاً',
-  size: 68,
+  size: 72,
   posX: 18,
   posY: 87,
   speed: 'normal',
+  moves: true,             // the small in-bar moves: the bob, waking on the first touch
+  night: true,             // the night mood (dark bar + snow) between 9pm and 6am; false = the owner turned it off
+  snow: 'off',             // off | light | medium | heavy, inside the bar only (the owner turns it on)
+  placement: 'header',     // header = top-left of the green header (default), edge = on the header's bottom edge, row = beside the search field, dock = the tab bar
+  frame: 'none',           // none | disc | ring
   lines: ['عايز تاكل إيه النهاردة؟'],
   tips: {
     'Category:restaurant': 'عايز تاكل إيه النهاردة؟',
@@ -110,6 +118,24 @@ function cleanMascot(raw) {
     if (!MASCOT_MODES.includes(raw.mode)) return null;
     out.mode = raw.mode;
   }
+  for (const k of ['moves', 'night']) {
+    if (raw[k] !== undefined) {
+      if (typeof raw[k] !== 'boolean') return null;
+      out[k] = raw[k];
+    }
+  }
+  if (raw.snow !== undefined) {
+    if (!SNOW_LEVELS.includes(raw.snow)) return null;
+    out.snow = raw.snow;
+  }
+  if (raw.placement !== undefined) {
+    if (!MASCOT_PLACEMENTS.includes(raw.placement)) return null;
+    out.placement = raw.placement;
+  }
+  if (raw.frame !== undefined) {
+    if (!MASCOT_FRAMES.includes(raw.frame)) return null;
+    out.frame = raw.frame;
+  }
   if (raw.place !== undefined) {
     if (!MASCOT_PLACES.includes(raw.place)) return null;
     out.place = raw.place;
@@ -146,6 +172,11 @@ function publicMascot(raw) {
     speed: ['slow', 'normal', 'fast'].includes(m.speed) ? m.speed : DEFAULT_MASCOT.speed,
     mode: MASCOT_MODES.includes(m.mode) ? m.mode : DEFAULT_MASCOT.mode,
     place: MASCOT_PLACES.includes(m.place) ? m.place : DEFAULT_MASCOT.place,
+    moves: m.moves !== false,
+    night: m.night !== false,
+    snow: SNOW_LEVELS.includes(m.snow) ? m.snow : DEFAULT_MASCOT.snow,
+    placement: MASCOT_PLACEMENTS.includes(m.placement) ? m.placement : DEFAULT_MASCOT.placement,
+    frame: MASCOT_FRAMES.includes(m.frame) ? m.frame : DEFAULT_MASCOT.frame,
     lines: lines.length ? lines : DEFAULT_MASCOT.lines,
     tips, // only what the owner wrote; the app writes the default of each screen itself, from what is really on it
   };
@@ -181,4 +212,4 @@ function register(app, { pool, auth, roles, asyncRoute, clearCaches }) {
     res.json({ layout, mascot: publicMascot(mascot) });
   }));
 }
-module.exports = { cleanLayout, cleanMascot, publicMascot, DEFAULT_MASCOT, SECTIONS, SHAPES, MODES, VIEWS, register };
+module.exports = { cleanLayout, cleanMascot, publicMascot, DEFAULT_MASCOT, SECTIONS, SHAPES, MODES, VIEWS, SNOW_LEVELS, MASCOT_PLACEMENTS, MASCOT_FRAMES, register };
