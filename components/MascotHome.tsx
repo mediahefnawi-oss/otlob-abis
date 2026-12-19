@@ -65,7 +65,7 @@ function FrameBox({ frame, w, h }: { frame: Frame; w: number; h: number }) {
 
 /** the shadow she stands on, so she is planted and not floating */
 function Feet({ w }: { w: number }) {
-  return <View pointerEvents="none" style={{ position: 'absolute', bottom: 0, left: w * 0.2, width: w * 0.6, height: 6, borderRadius: 3, backgroundColor: 'rgba(0,0,0,0.30)' }} />;
+  return <View pointerEvents="none" style={{ position: 'absolute', bottom: 1, left: w * 0.2, width: w * 0.6, height: 5, borderRadius: 3, backgroundColor: 'rgba(0,0,0,0.26)' }} />;
 }
 
 /**
@@ -148,11 +148,13 @@ export function MascotOnHeader({ headerH, width }: { headerH: number; width: num
   const show = enabled && headerH > 0 && (placement === 'header' || placement === 'edge');
   if (!show) return null;
   const w = Math.round(size * 0.72);
-  const homeLeft = placement === 'header' ? 16 : 14;
-  const homeTop = placement === 'header' ? Math.round(headerH * 0.888) - size : headerH - size + 6;
+  // the gold arc's end is never covered, at any size: she stands well in from the left edge, and her feet rest on the
+  // top of the arc instead of over it, so the line runs unbroken to both edges.
+  const homeLeft = Math.round(width * 0.154);
+  const homeTop = placement === 'header' ? Math.round(headerH * 0.815) - size : headerH - size + 6;
   const bounds = {
-    minX: 6 - homeLeft,
-    maxX: Math.max(6 - homeLeft, width - w - 6 - homeLeft),
+    minX: 0,                                             // she can move right, up and down, never left over the arc's end
+    maxX: Math.max(0, width - w - 6 - homeLeft),
     minY: 4 - homeTop,
     maxY: Math.max(4 - homeTop, headerH + 6 - (homeTop + size)),
   };
