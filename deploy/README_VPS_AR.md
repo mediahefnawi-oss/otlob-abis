@@ -46,6 +46,7 @@
 
 ## أوامر مفيدة (من Console)
 - **تحديث الكود:** `/opt/otlob/deploy/update.sh`
+- **مهم عند أي تحديث:** إعادة بناء الـ api بتديه عنوان داخلي جديد، وCaddy بيفضل موجّه للعنوان القديم، فالـ API العام بيرد 502/503 لحد ما تعيد تشغيل Caddy. الترتيب الصح: `up -d --build api` وبعدين `restart caddy` وبعدين جرّب `/api/health` من بره. السكربت بقى بيعمل كده لوحده.
 - **نسخة احتياطية الآن:** `/opt/otlob/deploy/backup.sh`
 - **عرض الأخطاء:** `docker compose --env-file /opt/otlob/.env -f /opt/otlob/deploy/docker-compose.vps.yml logs --tail 100 api`
 - **سجل التركيب:** `cat /var/log/otlob-setup.log`
