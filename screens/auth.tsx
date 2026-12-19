@@ -111,8 +111,8 @@ export function LoginScreen({ navigation }: any) {
           </View>
           <Logo width={230} />
         </View>
-        {/* the card runs to the bottom edge of the screen and its fields sit on that edge: no empty band underneath */}
-        <Animated.View entering={Platform.OS === 'web' ? FadeInDown.duration(400) : undefined} style={[styles.sheet, { justifyContent: 'flex-end' }]}>
+        {/* the card keeps its own height and sits on the bottom edge of the screen; the logo above it does not move */}
+        <Animated.View entering={Platform.OS === 'web' ? FadeInDown.duration(400) : undefined} style={[styles.sheet, { flex: 0, marginTop: 'auto' }]}>
           <T w="black" size={22}>تسجيل الدخول</T>
           <T color={C.sub} size={13} style={{ marginTop: -6 }}>سجّل دخولك كعميل أو مقدم خدمة أو مندوب أو مدير</T>
           <Field label="رقم الهاتف" icon="call" value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholder="01xxxxxxxxx" returnKeyType="next" />
