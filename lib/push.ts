@@ -58,6 +58,12 @@ export async function enablePush(): Promise<{ ok: boolean; error?: string }> {
   }
 }
 
+/** Web twin of the phone's first-run step: on the web the permission can only be asked from a tap, so this only reads the state. */
+export async function ensureNotificationPermission(): Promise<PushState> { return pushState(); }
+
+/** Web twin: attach the existing subscription to the signed-in account if the browser already allowed notifications. */
+export async function ensurePushRegistered(): Promise<PushState> { await syncPushSubscription(); return pushState(); }
+
 /** Silent: after a sign-in, attach the device's existing subscription to the account that just signed in. */
 export async function syncPushSubscription() {
   if (!pushSupported() || Notification.permission !== 'granted') return;

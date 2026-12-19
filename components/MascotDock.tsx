@@ -6,6 +6,7 @@ import { C, FONT, shadow } from '../lib/theme';
 import { LinearGradient } from 'expo-linear-gradient';
 import { T, Icon, toast } from './ui';
 import { useStore, useMe, isGuestId } from '../lib/store';
+import { useMascotCfg } from './MascotHome';
 import { useActiveTab } from '../lib/wide';
 import { navigationRef } from '../lib/nav';
 
@@ -37,6 +38,7 @@ const P = {
   wave: require('../assets/mascot/pose_4.webp'),
   wink: require('../assets/mascot/pose_1.webp'),
   phone: require('../assets/mascot/pose_3.webp'),
+  loop: require('../assets/mascot/loop.webp'),
 };
 
 /** the lines the character says on each screen, exactly as the owner asked */
@@ -53,50 +55,17 @@ const QUICK: { label: string; type: string }[] = [
   { label: 'صيدلية', type: 'pharmacy' },
 ];
 
-/** the breathing / tilting / waving character, shared by the dock and the sheet */
+/**
+ * The character. The owner's own clip, cut to the one calm loop and looped as a transparent webp, so the motion on
+ * the bar is his motion. No breathing, tilt or pose swaps on top of it, and no animations left running on the native
+ * driver: the file animates itself.
+ * It keeps moving day and night: the clock only changes the mood (the drifting zzz), never freezes him. The one place
+ * a still pose belongs is the sheet, where the character answers instead of walking the bar.
+ */
 function Figure({ size, still, force }: { size: number; still?: boolean; force?: 'phone' }) {
-  const breath = useRef(new Animated.Value(0)).current;
-  const tilt = useRef(new Animated.Value(0)).current;
-  const alt = useRef(new Animated.Value(0)).current;
-  const [pose, setPose] = useState<'wave' | 'wink'>('wave');
-  useEffect(() => {
-    if (still || force) return;
-    const b = Animated.loop(Animated.sequence([
-      Animated.timing(breath, { toValue: 1, duration: 700, easing: Easing.inOut(Easing.quad), useNativeDriver: NATIVE }),
-      Animated.timing(breath, { toValue: 0, duration: 700, easing: Easing.inOut(Easing.quad), useNativeDriver: NATIVE }),
-    ]));
-    const t = Animated.loop(Animated.sequence([
-      Animated.timing(tilt, { toValue: 1, duration: 1100, easing: Easing.inOut(Easing.quad), useNativeDriver: NATIVE }),
-      Animated.timing(tilt, { toValue: 0, duration: 1100, easing: Easing.inOut(Easing.quad), useNativeDriver: NATIVE }),
-    ]));
-    b.start(); t.start();
-    // every few seconds it raises its hands or winks, then comes back
-    let n = 0;
-    const beat = setInterval(() => {
-      n += 1;
-      setPose(n % 2 ? 'wave' : 'wink');
-      Animated.sequence([
-        Animated.timing(alt, { toValue: 1, duration: 160, useNativeDriver: NATIVE }),
-        Animated.delay(n % 2 ? 700 : 260),
-        Animated.timing(alt, { toValue: 0, duration: 160, useNativeDriver: NATIVE }),
-      ]).start();
-    }, 2400);
-    return () => { b.stop(); t.stop(); clearInterval(beat); };
-  }, [still, force]);
-  const scale = breath.interpolate({ inputRange: [0, 1], outputRange: [1, 1.06] });
-  const rotate = tilt.interpolate({ inputRange: [0, 1], outputRange: ['-6deg', '6deg'] });
-  const bob = breath.interpolate({ inputRange: [0, 1], outputRange: [0, -2] });
-  const img = { position: 'absolute' as const, width: size, height: size * 1.34, left: 0, top: 0 };
-  return (
-    <Animated.View style={{ width: size, height: size * 1.34, transform: [{ translateY: bob }, { scale }, { rotate }] }}>
-      <Image source={force ? P[force] : P.base} style={img} contentFit="contain" />
-      {!force && (
-        <Animated.View style={{ position: 'absolute', left: 0, top: 0, width: size, height: size * 1.34, opacity: alt }}>
-          <Image source={P[pose]} style={img} contentFit="contain" />
-        </Animated.View>
-      )}
-    </Animated.View>
-  );
+  const img = { width: size, height: size * 1.34 };
+  if (force) return <Image source={P[force]} style={img} contentFit="contain" />;
+  return <Image source={P.loop} style={img} contentFit="contain" />;
 }
 
 /** the snow that falls inside the circle at night */
@@ -133,7 +102,7 @@ export function MascotDock({ onSupport }: { onSupport?: () => void }) {
   const me = useMe();
   const tab = useActiveTab();
   const win = useWindowDimensions();
-  const cfg = (db.settings.mascot || {}) as any;
+  const cfg = useMascotCfg().m as any;   // the device's own settings first, the server's behind them
   const lines: string[] = Array.isArray(cfg.lines) && cfg.lines.length ? cfg.lines : [DOCK_LINES.home];
   const homeLine = (lines[0] || DOCK_LINES.home).trim();
   const [msg, setMsg] = useState<string | null>(null);
@@ -144,10 +113,16 @@ export function MascotDock({ onSupport }: { onSupport?: () => void }) {
   const pan = useRef(PanResponder.create({
     onStartShouldSetPanResponder: () => false,
     onStartShouldSetPanResponderCapture: () => false,
-    onMoveShouldSetPanResponder: (_e, g) => Math.abs(g.dx) > 5 || Math.abs(g.dy) > 5,
-    onMoveShouldSetPanResponderCapture: (_e, g) => Math.abs(g.dx) > 5 || Math.abs(g.dy) > 5,
+    // a clear sideways move takes her; anything more vertical stays with the page's own scroll
+    onMoveShouldSetPanResponder: (_e, g) => Math.abs(g.dx) > 9 && Math.abs(g.dx) > Math.abs(g.dy) * 1.2,
+    onMoveShouldSetPanResponderCapture: (_e, g) => Math.abs(g.dx) > 9 && Math.abs(g.dx) > Math.abs(g.dy) * 1.2,
     onPanResponderGrant: () => setLifting(true),
-    onPanResponderMove: (_e, g) => { setLifting(true); drag.setValue({ x: g.dx, y: g.dy }); },
+    onPanResponderMove: (_e, g) => {
+      setLifting(true);
+      // she stays inside the bar's own width: no drag ever carries her past the bar's edges
+      const half = Math.max(0, win.width / 2 - DOCK_BUMP);
+      drag.setValue({ x: Math.max(-half, Math.min(half, g.dx)), y: Math.max(-DOCK_BUMP, Math.min(14, g.dy)) });
+    },
     onPanResponderRelease: () => { back(); },
     onPanResponderTerminate: () => { back(); },
   })).current;
@@ -268,7 +243,7 @@ export function MascotDock({ onSupport }: { onSupport?: () => void }) {
               ],
             }}>
               <Pressable onPress={() => { if (movesOn && !wokeRef.current) { wake(); return; } setOpen(true); }} accessibilityRole="button" accessibilityLabel="كلم أبيس" style={{ alignItems: 'center' }}>
-                <Figure size={STAND_SIZE} force={nightOn ? 'phone' : undefined} />
+                <Figure size={STAND_SIZE} />
               </Pressable>
             </Animated.View>
           </View>

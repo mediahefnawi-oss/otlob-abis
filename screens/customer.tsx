@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { DeliveryPin } from '../components/Location';
+import { MascotOnHeader, MascotBesideSearch, useSearchVoice } from '../components/MascotHome';
 import { VehiclePicker } from '../components/Delivery';
 import { OfferBadge, TodayOffers, ShopOfferTag } from '../components/Offers';
 import { ShopRatingsSheet } from '../components/Ratings';
@@ -179,6 +180,8 @@ function HomeOld({ navigation, edit }: any) {
   const [q, setQ] = useState('');
   const [addrOpen, setAddrOpen] = useState(false);
   const [hw, setHw] = useState(400);
+  // her lines take turns in the search field while it is empty, and her tap talks there
+  const voice = useSearchVoice(!q.trim());
   const addrOn = true; // switch "homeAddress": the address in the header can be tapped and changed
   const insets = useSafeAreaInsets();
   const provs = db.providers.filter((p) => p.status === 'active');
@@ -432,9 +435,12 @@ function HomeOld({ navigation, edit }: any) {
           <Icon name="chevron-down" size={Math.max(14, hw * 0.033)} color={C.gold} />
         </Pressable>
       </View>
+      <MascotOnHeader headerH={Math.round(hw * 330 / 841)} width={hw} />
       {edit && <View style={{ backgroundColor: C.gold, paddingVertical: 6, paddingHorizontal: 12 }}><T w="black" size={12} color={C.dark} align="center">وضع التعديل — دوس على أي قسم عشان تحرّكه أو تخفيه أو تغيّر شكله</T></View>}
       <View pointerEvents={edit ? 'none' : 'auto'} style={{ paddingHorizontal: 20, marginTop: 4 }}>
-        <SearchBar value={q} onChange={setQ} placeholder="ابحث عن مطعم أو متجر أو خدمة ..." />
+        <MascotBesideSearch>
+          <SearchBar value={q} onChange={setQ} placeholder={voice || 'ابحث عن مطعم أو متجر أو خدمة ...'} />
+        </MascotBesideSearch>
       </View>
 
       {q.trim() ? (
