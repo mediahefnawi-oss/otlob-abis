@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>شخصية أطلب أبيس — كل الأماكن</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;background:#F3F4EE;font-family:'Cairo',system-ui,sans-serif;color:#0B1F1A}
+  .page{max-width:520px;margin:0 auto;background:#F3F4EE;min-height:100vh;padding-bottom:110px}
+  .topbar{position:sticky;top:0;z-index:60;background:#F3F4EE;padding:8px 10px;display:flex;gap:6px;align-items:center}
+  .topbar button{flex:1;border:1px solid #E4E8E2;background:#fff;border-radius:13px;padding:9px 4px;font-family:inherit;font-size:11.5px;font-weight:800;color:#6B7A74;line-height:1.25}
+  .topbar button.on{background:#00211A;color:#F2B51D;border-color:#00211A}
+  .topbar button small{display:block;font-size:9px;font-weight:600;opacity:.8;margin-top:1px}
+
+  .hdr{position:relative;width:100%;aspect-ratio:841/330;overflow:hidden;background:#0B4A22}
+  .hdr img.bg{position:absolute;left:0;top:0;width:100%;height:100%;display:block}
+  .logo{position:absolute;left:50%;transform:translateX(-50%);top:4.6%;width:36%}
+  .acct{position:absolute;right:5%;top:7.6%;display:flex;flex-direction:column;align-items:center;gap:3px}
+  .acct .ring{width:9vw;max-width:38px;min-width:30px;aspect-ratio:1;border-radius:50%;border:1.5px solid rgba(255,255,255,.8);background:rgba(255,255,255,.1);display:flex;align-items:center;justify-content:center}
+  .acct .ring svg{width:52%;height:52%}
+  .greet{font-size:11px;font-weight:900;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.28);white-space:nowrap}
+  .addr{position:absolute;left:15%;right:15%;top:58.5%;display:flex;align-items:center;justify-content:center;gap:6px;color:#fff;font-size:12px;font-weight:600}
+  .nightscrim{position:absolute;inset:0;background:radial-gradient(circle at 12% 62%, rgba(0,0,0,.34), rgba(0,0,0,0) 38%);opacity:0;transition:.3s}
+  .hdr.night .nightscrim{opacity:1}
+  .flake{position:absolute;border-radius:50%;background:rgba(255,255,255,.95);opacity:0;transition:.2s;z-index:3}
+  .hdr.snow .flake{opacity:.9;animation:fall linear infinite}
+  @keyframes fall{0%{transform:translateY(-10px)}100%{transform:translateY(150px)}}
+
+  .her{position:absolute;pointer-events:none;transition:left .2s, top .2s, height .2s, width .2s;display:none}
+  .her.show{display:block}
+  .her .box{position:relative;width:100%;height:100%;border-radius:50%;overflow:hidden}
+  .her .box.none{overflow:visible;border-radius:0}
+  .her .box.disc{background:#F6F5EF;box-shadow:0 3px 10px rgba(0,0,0,.16)}
+  .her .box.ring{border:2px solid #F2B51D;background:rgba(0,0,0,.10)}
+  .her img{width:100%;height:100%;object-fit:contain;object-position:bottom;display:block;position:relative;z-index:2}
+  .her .sh{position:absolute;left:50%;bottom:-1px;transform:translateX(-50%);width:66%;height:6px;border-radius:50%;background:rgba(0,0,0,.42);filter:blur(1.6px);z-index:1}
+
+  .band{position:relative;padding:12px 16px 0;min-height:66px}
+  .searchwrap{position:relative;transition:margin .25s}
+  .search{width:100%;background:#fff;border:0;border-radius:14px;padding:11px 14px;font-family:inherit;font-size:12px;color:#0B1F1A;box-shadow:0 2px 8px rgba(0,0,0,.05);outline:none}
+  .search::placeholder{color:#6B7A74}
+  .search.hasvoice::placeholder{color:transparent}
+  .voice{position:absolute;right:14px;left:14px;top:50%;transform:translateY(-50%);font-size:12px;font-weight:700;color:#0E7A4F;opacity:0;transition:opacity .45s ease;pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .voice.on{opacity:1}
+
+  .banner{margin-top:10px;border-radius:16px;background:linear-gradient(90deg,#0E5A33,#00211A);padding:16px;display:flex;align-items:center;gap:10px}
+  .bcircle{width:42px;height:42px;border-radius:21px;border:2px solid #F2B51D;flex:0 0 auto}
+  .btext{color:#fff;font-size:12.5px;font-weight:800}
+  .tiles{display:flex;gap:8px;margin-top:10px}
+  .tile{flex:1;height:64px;border-radius:14px;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;box-shadow:0 2px 8px rgba(0,0,0,.04)}
+  .tic{width:26px;height:26px;border-radius:9px;background:#EDF0E9}
+  .tlb{width:60%;height:6px;border-radius:3px;background:#EDF0E9}
+  .card{margin-top:10px;height:76px;border-radius:16px;background:#fff;display:flex;align-items:center;gap:10px;padding:10px;box-shadow:0 2px 8px rgba(0,0,0,.04)}
+  .thumb{width:54px;height:54px;border-radius:12px;background:#EDF0E9}
+  .lines{flex:1;display:flex;flex-direction:column;gap:7px}
+  .l1{height:8px;width:55%;border-radius:4px;background:#EDF0E9}
+  .l2{height:7px;width:35%;border-radius:4px;background:#F1F3EE}
+
+  .bar{position:fixed;left:0;right:0;bottom:0;max-width:520px;margin:0 auto;height:86px;background:#fff;border-radius:28px 28px 0 0;box-shadow:0 -6px 20px rgba(0,0,0,.12);display:flex;align-items:center;padding:0 8px;gap:2px;z-index:20}
+  .tab{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:10px 0;border-radius:24px;color:#6B7A74}
+  .tab.active{background:#00211A;color:#F2B51D}
+  .tab .lb{font-size:11.5px;font-weight:700}
+  .tab svg{width:22px;height:22px}
+  .slot{flex:0 0 auto;width:0;height:0;position:relative;transition:width .2s;display:none}
+  .slot.show{display:block}
+
+  .gear{position:fixed;left:16px;bottom:102px;width:48px;height:48px;border-radius:24px;background:#00211A;color:#F2B51D;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 18px rgba(0,0,0,.25);z-index:30;border:0;font-size:21px}
+  .sheet{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-end;z-index:80}
+  .sheet.open{display:flex}
+  .panel{width:100%;max-width:520px;margin:0 auto;background:#F3F4EE;border-radius:24px 24px 0 0;padding:16px 16px 22px;max-height:88vh;overflow:auto}
+  .ptitle{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+  .ptitle b{font-size:16px;font-weight:900}
+  .ptitle button{border:0;background:#fff;border-radius:12px;padding:7px 12px;font-family:inherit;font-weight:800;font-size:12px;color:#0B1F1A}
+  .note{background:#FFF3CF;border:1px solid #F0DCA0;border-radius:12px;padding:10px 12px;font-size:11.5px;line-height:1.7;color:#5A4A12;margin-bottom:12px}
+  .row{background:#fff;border-radius:16px;padding:12px 14px;margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;gap:12px;box-shadow:0 2px 10px rgba(0,0,0,.05)}
+  .rt{flex:1}
+  .tt{font-size:13px;font-weight:700}
+  .ts{font-size:11px;color:#6B7A74;margin-top:2px;line-height:1.5}
+  .tg{width:46px;height:26px;border-radius:13px;background:#D9DED7;position:relative;flex:0 0 46px;border:0;transition:.18s}
+  .tg.on{background:#0E7A4F}
+  .tg i{position:absolute;top:3px;right:3px;width:20px;height:20px;border-radius:10px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:.18s}
+  .tg.on i{right:auto;left:3px}
+  .chips{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+  .chip{border:1px solid #E4E8E2;background:#fff;border-radius:10px;padding:6px 11px;font-family:inherit;font-size:11.5px;font-weight:700;color:#6B7A74}
+  .chip.on{background:#00211A;color:#F2B51D;border-color:#00211A}
+  .range{width:100%;accent-color:#0E7A4F}
+  .hint{font-size:10.5px;color:#6B7A74;text-align:center;margin-top:6px}
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="topbar" id="topbar">
+    <button data-place="header" class="on">في الهيدر فوق<small>شريط البحث كامل</small></button>
+    <button data-place="band">جنب البحث<small>الشريط بيضيق</small></button>
+    <button data-place="dock">في شريط التابات<small>خانة في النص</small></button>
+  </div>
+
+  <div class="hdr" id="hdr">
+    <img class="bg" src="https://raw.githubusercontent.com/mediahefnawi-oss/otlob-abis/mascot-loop/assets/images/home/header.webp" alt="">
+    <img class="logo" src="https://raw.githubusercontent.com/mediahefnawi-oss/otlob-abis/mascot-loop/assets/images/home/logo-design.png" alt="أطلب أبيس">
+    <div class="acct">
+      <div class="ring"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.6"/><path d="M4.5 21c1.4-4 4-6 7.5-6s6.1 2 7.5 6"/></svg></div>
+      <div class="greet">أهلاً أحمد</div>
+    </div>
+    <div class="nightscrim"></div>
+    <div class="her" id="herHeader"><div class="box none" id="boxHeader"><div class="sh"></div><img src="https://raw.githubusercontent.com/mediahefnawi-oss/otlob-abis/mascot-loop/assets/mascot/loop.webp" alt="الشخصية"></div></div>
+    <div class="addr">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#F2B51D" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6.3 7-11a7 7 0 1 0-14 0c0 4.7 7 11 7 11z"/><circle cx="12" cy="10" r="2.4"/></svg>
+      <span>أبيس، الإسكندرية</span>
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#F2B51D" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+    </div>
+  </div>
+
+  <div class="band" id="band">
+    <div class="searchwrap" id="searchwrap">
+      <input class="search" id="q" type="search" placeholder="ابحث عن مطعم أو متجر أو خدمة ..." autocomplete="off">
+      <span class="voice" id="voice"></span>
+    </div>
+    <div class="her" id="herBand"><div class="box none" id="boxBand"><div class="sh"></div><img src="https://raw.githubusercontent.com/mediahefnawi-oss/otlob-abis/mascot-loop/assets/mascot/loop.webp" alt="الشخصية"></div></div>
+  </div>
+
+  <div style="padding:0 16px">
+    <div class="banner"><div class="bcircle"></div><div class="btext">كل خدمات أبيس في مكان واحد</div></div>
+    <div class="tiles">
+      <div class="tile"><div class="tic"></div><div class="tlb"></div></div>
+      <div class="tile"><div class="tic"></div><div class="tlb"></div></div>
+      <div class="tile"><div class="tic"></div><div class="tlb"></div></div>
+      <div class="tile"><div class="tic"></div><div class="tlb"></div></div>
+    </div>
+    <div class="card"><div class="thumb"></div><div class="lines"><div class="l1"></div><div class="l2"></div></div></div>
+    <div class="card"><div class="thumb"></div><div class="lines"><div class="l1"></div><div class="l2"></div></div></div>
+    <div class="card"><div class="thumb"></div><div class="lines"><div class="l1"></div><div class="l2"></div></div></div>
+  </div>
+</div>
+
+<div class="bar" id="bar">
+  <div class="tab active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg><span class="lb">الرئيسية</span></div>
+  <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2 3h3l2.5 12h11L21 7H6"/></svg><span class="lb">السوق</span></div>
+  <div class="slot" id="slot"><div class="her show" id="herDock"><div class="box none" id="boxDock"><div class="sh"></div><img src="https://raw.githubusercontent.com/mediahefnawi-oss/otlob-abis/mascot-loop/assets/mascot/loop.webp" alt="الشخصية"></div></div></div>
+  <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><path d="M9 7h6M9 11h6M9 15h4"/></svg><span class="lb">طلباتي</span></div>
+  <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.6"/><path d="M4.5 21c1.4-4 4-6 7.5-6s6.1 2 7.5 6"/></svg><span class="lb">حسابي</span></div>
+</div>
+
+<button class="gear" id="gear" aria-label="إعدادات الشخصية">⚙</button>
+
+<div class="sheet" id="sheet">
+  <div class="panel">
+    <div class="ptitle"><b>إعدادات الشخصية</b><button id="close">تم</button></div>
+    <div class="note">معاينة على المتصفح بس. المفاتيح هنا بتغيّر المعاينة على طول، لكن التطبيق مش هيقراها غير لما السيرفر يتحدّث بالمفاتيح الجديدة (المكان، الإطار، الحركة بالليل، الثلج) — والسيرفر لسه ما اتحدّثش.</div>
+
+    <div class="row"><div class="rt"><div class="tt">المكان</div><div class="ts">تلات أماكن، كلها شغالة</div></div>
+      <div class="chips"><button class="chip on" data-place="header">الهيدر</button><button class="chip" data-place="band">جنب البحث</button><button class="chip" data-place="dock">شريط التابات</button></div></div>
+
+    <div class="row"><div class="rt"><div class="tt">الإطار</div></div>
+      <div class="chips"><button class="chip on" data-frame="none">من غير</button><button class="chip" data-frame="disc">دايرة فاتحة</button><button class="chip" data-frame="ring">حلقة ذهبية</button></div></div>
+
+    <div class="row" style="flex-direction:column;align-items:stretch"><div style="display:flex;justify-content:space-between;align-items:center"><div class="tt">الحجم</div><div class="ts" id="szv">٧٢</div></div><input class="range" id="size" type="range" min="60" max="104" step="4" value="72"></div>
+
+    <div class="row"><div class="rt"><div class="tt">تشغيل الشخصية</div></div><button class="tg on" id="t-on"><i></i></button></div>
+    <div class="row"><div class="rt"><div class="tt">الحركة بالليل</div><div class="ts">مفتوحة: بتفضل بتتحرك بعد ٩ بالليل</div></div><button class="tg on" id="t-night"><i></i></button></div>
+    <div class="row"><div class="rt"><div class="tt">الثلج</div><div class="ts">بينزل حواليها في الهيدر بس</div></div><button class="tg on" id="t-snow"><i></i></button></div>
+    <div class="row"><div class="rt"><div class="tt">كثافة الثلج</div></div><div class="chips"><button class="chip" data-snow="light">خفيف</button><button class="chip on" data-snow="medium">متوسط</button><button class="chip" data-snow="heavy">كثيف</button></div></div>
+    <div class="row"><div class="rt"><div class="tt">الكلام في شريط البحث</div><div class="ts">جملها بتظهر في الشريط وتغيب</div></div><button class="tg on" id="t-talk"><i></i></button></div>
+    <div class="hint">صفحة تجربة بس — مش منشورة على otlobabis.com ومش APK.</div>
+  </div>
+</div>
+
+<script>
+(function(){
+  var hdr = document.getElementById('hdr');
+  var band = document.getElementById('band');
+  var bar = document.getElementById('bar');
+  var slot = document.getElementById('slot');
+  var herHeader = document.getElementById('herHeader');
+  var herBand = document.getElementById('herBand');
+  var herDock = document.getElementById('herDock');
+  var boxes = { header: document.getElementById('boxHeader'), band: document.getElementById('boxBand'), dock: document.getElementById('boxDock') };
+  var voice = document.getElementById('voice');
+  var q = document.getElementById('q');
+  var st = { place:'header', frame:'none', size:72, on:true, night:true, snow:true, talk:true, density:'medium' };
+  var counts = { light:8, medium:16, heavy:26 };
+  var LINES = ['عايز تاكل إيه النهاردة؟','محتاج حاجة من السوق؟','ابعت الروشتة وأنا أوصّلها','تحب تحجز عند دكتور قريب؟'];
+
+  function buildFlakes(){
+    Array.prototype.slice.call(hdr.querySelectorAll('.flake')).forEach(function(f){ f.remove(); });
+    var n = counts[st.density] || 16;
+    for (var i=0;i<n;i++){
+      var f = document.createElement('span');
+      f.className='flake';
+      var s = 2 + Math.random()*3;
+      f.style.width = s+'px'; f.style.height = s+'px';
+      f.style.left = (6 + Math.random()*88)+'%';
+      f.style.top = (6 + Math.random()*74)+'%';
+      f.style.animationDuration = (3.5 + Math.random()*3)+'s';
+      f.style.animationDelay = (-Math.random()*4)+'s';
+      hdr.appendChild(f);
+    }
+  }
+
+  function frameClass(){
+    ['none','disc','ring'].forEach(function(k){
+      boxes.header.classList.toggle(k, st.frame === k);
+      boxes.band.classList.toggle(k, st.frame === k);
+      boxes.dock.classList.toggle(k, st.frame === k);
+    });
+  }
+
+  function place(){
+    var w = hdr.clientWidth || 390;
+    var h = hdr.clientHeight || 153;
+    var size = st.size;
+
+    herHeader.classList.toggle('show', st.on && st.place === 'header');
+    herBand.classList.toggle('show', st.on && st.place === 'band');
+    herDock.classList.toggle('show', st.on && st.place === 'dock');
+    slot.classList.toggle('show', st.on && st.place === 'dock');
+
+    // header: feet on the gold arc
+    herHeader.style.height = size + 'px';
+    herHeader.style.width = (size * 0.72) + 'px';
+    herHeader.style.left = '16px';
+    herHeader.style.top = (150 - size) + 'px';
+
+    // band: standing on the pale band beside the search field
+    herBand.style.height = size + 'px';
+    herBand.style.width = (size * 0.72) + 'px';
+    herBand.style.left = '10px';
+    herBand.style.top = (band.clientHeight - size + 2) + 'px';
+    document.getElementById('searchwrap').style.marginRight = st.place === 'band' ? (size * 0.72 + 14) + 'px' : '0px';
+
+    // dock: inside the tab bar's middle slot
+    slot.style.width = (size * 0.72 + 16) + 'px';
+    slot.style.height = (bar.clientHeight - 10) + 'px';
+    herDock.style.width = (size * 0.72) + 'px';
+    herDock.style.height = Math.min(size, bar.clientHeight - 12) + 'px';
+    herDock.style.left = '8px';
+    herDock.style.top = (bar.clientHeight - 10 - Math.min(size, bar.clientHeight - 12)) / 2 + 'px';
+    frameClass();
+  }
+
+  function apply(){
+    hdr.classList.toggle('night', st.night);
+    hdr.classList.toggle('snow', st.snow && st.night);
+    document.getElementById('szv').textContent = st.size;
+    place();
+  }
+
+  var i = 0;
+  var busy = function(){ return document.activeElement === q || (q.value || '').trim().length > 0; };
+  function talk(){
+    if (!st.on || !st.talk || busy()){ voice.classList.remove('on'); q.classList.remove('hasvoice'); return; }
+    voice.textContent = LINES[i % LINES.length];
+    voice.classList.add('on'); q.classList.add('hasvoice');
+    setTimeout(function(){ voice.classList.remove('on'); q.classList.remove('hasvoice'); }, 3000);
+    i++;
+  }
+  q.addEventListener('focus', function(){ voice.classList.remove('on'); q.classList.remove('hasvoice'); });
+  q.addEventListener('blur', function(){ if (!busy()) setTimeout(talk, 900); });
+  q.addEventListener('input', function(){ if (busy()) { voice.classList.remove('on'); q.classList.remove('hasvoice'); } });
+
+  function bindToggle(id, key){
+    var el = document.getElementById(id);
+    el.addEventListener('click', function(){ st[key] = !st[key]; el.classList.toggle('on', st[key]); apply(); if (key==='talk' && st.talk) talk(); });
+  }
+  bindToggle('t-on','on'); bindToggle('t-night','night'); bindToggle('t-snow','snow'); bindToggle('t-talk','talk');
+
+  document.getElementById('size').addEventListener('input', function(e){ st.size = +e.target.value; apply(); });
+
+  function pick(attr, key, cb){
+    Array.prototype.slice.call(document.querySelectorAll('['+attr+']')).forEach(function(b){
+      b.addEventListener('click', function(){
+        st[key] = b.getAttribute(attr);
+        Array.prototype.slice.call(document.querySelectorAll('['+attr+']')).forEach(function(x){ x.classList.toggle('on', x===b); });
+        if (cb) cb(); apply();
+      });
+    });
+  }
+  pick('data-place','place');
+  pick('data-frame','frame');
+  pick('data-snow','density', buildFlakes);
+
+  document.getElementById('gear').addEventListener('click', function(){ document.getElementById('sheet').classList.add('open'); });
+  document.getElementById('close').addEventListener('click', function(){ document.getElementById('sheet').classList.remove('open'); });
+
+  window.addEventListener('resize', place);
+  buildFlakes(); apply(); talk();
+  setInterval(talk, 5200);
+})();
+</script>
+</body>
+</html>
