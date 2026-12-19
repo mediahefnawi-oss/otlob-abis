@@ -245,9 +245,13 @@ export function MascotBesideSearch({ children }: { children: React.ReactNode }) 
   const w = Math.round(size * 0.72);
   const bounds = { minX: -2, maxX: Math.max(0, 120), minY: -Math.round(size * 0.35), maxY: 4 };
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 6 }}>
-      <View style={{ marginBottom: 2 }}>
-        <Her size={size} frame={frame} bounds={bounds} onSay={say} drag={drag} stay={stay} staySec={staySec} />
+    <View style={{ flexDirection: 'row', alignItems: 'flex-end' }}>
+      {/* her box adds no height to the row: the row stays exactly as tall as the search field, so the field sits right
+          under the arc with no gap, and she stands beside it instead of pushing the page down */}
+      <View style={{ width: w + 8, height: 1 }}>
+        <View style={{ position: 'absolute', left: 0, bottom: -4 }}>
+          <Her size={size} frame={frame} bounds={bounds} onSay={say} drag={drag} stay={stay} staySec={staySec} />
+        </View>
       </View>
       <View style={{ flex: 1 }}>{children}</View>
     </View>
