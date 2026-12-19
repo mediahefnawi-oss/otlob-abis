@@ -1900,7 +1900,8 @@ export async function saveMascot(mascot: { enabled: boolean; mode?: 'dock' | 'ba
   try {
     const r = await apiJson<{ mascot: any }>('/api/admin/home-layout', 'PUT', { mascot });
     mutate((db) => { db.settings = { ...db.settings, mascot: r.mascot }; });
-    return { ok: true };
+    // the echo tells the caller which keys the server really kept (an older API drops the ones it does not know yet)
+    return { ok: true, mascot: r.mascot } as any;
   } catch (e) { return { ok: false, error: errMsg(e) }; }
 }
 /** Owner: the picture of one banner block (the arrangement must be saved first); null removes it. */
