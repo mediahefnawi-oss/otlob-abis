@@ -255,16 +255,26 @@ function closedByHoursNow(role?: string | null) {
 const EMOJI: Record<ProviderType, string> = { restaurant: '🍽️', supermarket: '🛒', pharmacy: '💊', clinic: '🩺', store: '🏬', maker: '🧵' };
 
 // Owner device: bring pending couriers / providers registered from other devices into the review queues.
+// The server list is the truth in both directions: an account it no longer returns was deleted there (the endpoint
+// already filters deleted_at), so it has to disappear from the phone too. Without that, a customer the owner deletes
+// stays on every device that ever cached him and the counter on screen disagrees with the server.
+const USERS_CAP = 500; // the server returns at most this many; a full page means "not the whole list", so never prune then
 async function syncAdminQueues() {
   const { users } = await apiListUsers({});
   const byId = new Map(state.db.users.map((u) => [u.id, u]));
+  const onServer = new Set(users.map((u) => u.id));
   let changed = false;
-  const next = [...state.db.users];
+  let next = [...state.db.users];
   for (const su of users) {
     const old = byId.get(su.id);
     const nu = fromServer(su, old);
     if (!old) { next.push(nu); changed = true; }
     else if (JSON.stringify(old) !== JSON.stringify(nu)) { next[next.indexOf(old)] = nu; changed = true; }
+  }
+  if (users.length < USERS_CAP) {
+    const keep = (u: User) => onServer.has(u.id) || u.id === GUEST_ID || u.id === state.userId || !isServerId(u.id);
+    const pruned = next.filter(keep);
+    if (pruned.length !== next.length) { next = pruned; changed = true; }
   }
   if (changed) mutate((db) => { db.users = next; });
 }
