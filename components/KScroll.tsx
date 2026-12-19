@@ -20,7 +20,10 @@ export const ScrollView = forwardRef<any, any>(function KScrollView(props, fwd) 
   // so the character never sits on a card or a button while he reads
   const me = useMe();
   const mascot = useStore().db.settings.mascot as any;
-  const room = !horizontal && !!me && me.role === 'customer' && mascot && mascot.enabled !== false ? (Number(mascot.size) || 84) + 14 : 0;
+  // room under the content is only for the character that floats over the page. In the dock, the band and the header
+  // she has her own place, so reserving a strip there left an empty band at the bottom of screens like the login card.
+  const floats = !mascot || mascot.mode === 'float' || mascot.mode === undefined;
+  const room = !horizontal && !!me && me.role === 'customer' && mascot && mascot.enabled !== false && floats ? (Number(mascot.size) || 84) + 14 : 0;
   useEffect(() => {
     if (Platform.OS === 'web' || horizontal) return;
     const show = Keyboard.addListener('keyboardDidShow', (e: any) => {
