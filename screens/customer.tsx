@@ -415,8 +415,9 @@ function HomeOld({ navigation, edit }: any) {
   };
   const resetEdit = async () => { setSaving(true); const r = await saveHomeLayout({}); setSaving(false); if (r.ok) { setEo(null); setEh(null); setEv(null); setEs(null); toast('رجع الشكل الأصلي'); } else toast(r.error, 'err'); };
 
-  return (
-    <View style={{ flex: 1, backgroundColor: C.bg }}>
+  // the header and the search row scroll with the page: they are the first thing inside the scroll, not a fixed bar
+  const head = (
+    <View>
       {/* the header: the owner's artwork as the background (green, light-green shape, gold swoosh), the content drawn over it at the same places */}
       {/* the status bar's height is added above the artwork, so the logo and the account icon clear the clock and the
           notch. The artwork keeps its own proportions below it, which keeps the gold arc whole.
@@ -443,16 +444,20 @@ function HomeOld({ navigation, edit }: any) {
       </View>
       <MascotOnHeader headerH={Math.round(hw * 330 / 841)} width={hw} />
       {edit && <View style={{ backgroundColor: C.gold, paddingVertical: 6, paddingHorizontal: 12 }}><T w="black" size={12} color={C.dark} align="center">وضع التعديل — دوس على أي قسم عشان تحرّكه أو تخفيه أو تغيّر شكله</T></View>}
-      <View pointerEvents={edit ? 'none' : 'auto'} style={{ paddingHorizontal: 20, marginTop: 4 }}>
+      <View pointerEvents={edit ? 'none' : 'auto'} style={{ paddingHorizontal: 20, marginTop: 0 }}>
         <MascotBesideSearch>
           <SearchBar value={q} onChange={setQ} placeholder={voice || 'ابحث عن مطعم أو متجر أو خدمة ...'} />
         </MascotBesideSearch>
       </View>
-
+    </View>
+  );
+  return (
+    <View style={{ flex: 1, backgroundColor: C.bg }}>
       {q.trim() ? (
         <FlatList
           data={results}
           keyExtractor={(p) => p.id}
+          ListHeaderComponent={head}
           contentContainerStyle={{ padding: 16, gap: 12 }}
           ListEmptyComponent={<Empty icon="search" title="لا توجد نتائج" text="جرّب كلمات بحث أخرى" />}
           renderItem={({ item, index }) => (
@@ -460,10 +465,13 @@ function HomeOld({ navigation, edit }: any) {
           )}
         />
       ) : (
-        <ScrollView refreshControl={rc} contentContainerStyle={{ padding: 20, paddingTop: 12, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
-          {order.map((id) => { const node = sec[id]; return node ? <React.Fragment key={id}>{frame(id, node)}</React.Fragment> : null; })}
-          {edit && addSlot(order[order.length - 1] || 'ads', 'أضف إعلان أسفل الصفحة')}
-          {edit && <View style={{ height: 90 }} />}
+        <ScrollView refreshControl={rc} contentContainerStyle={{ paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
+          {head}
+          <View style={{ padding: 20, paddingTop: 12 }}>
+            {order.map((id) => { const node = sec[id]; return node ? <React.Fragment key={id}>{frame(id, node)}</React.Fragment> : null; })}
+            {edit && addSlot(order[order.length - 1] || 'ads', 'أضف إعلان أسفل الصفحة')}
+            {edit && <View style={{ height: 90 }} />}
+          </View>
         </ScrollView>
       )}
 
