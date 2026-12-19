@@ -8,6 +8,7 @@ import { useWide, setNav, setActiveTab } from '../lib/wide';
 import { useStore } from '../lib/store';
 import { MASCOT_BAND } from './Mascot';
 import { MascotDock, DOCK_BUMP, DOCK_AIR } from './MascotDock';
+import { useMascotCfg } from './MascotHome';
 
 export interface TabDef {
   key: string;
@@ -28,7 +29,7 @@ export function TabHost({ tabs, initial }: { tabs: TabDef[]; initial?: string })
   const wide = useWide();
   const pill = tabs[0]?.key === 'home'; // the customer's bar: a floating capsule with a green active tab
   // the character stands in an empty strip above the bar, so no screen content is drawn under it
-  const mc = ((useStore().db.settings.mascot || {}) as any);
+  const mc = useMascotCfg().m as any;   // the device's own settings first, the server's behind them
   const mascotOn = !wide && pill && mc.enabled !== false;
   // three ways the owner can show the character: inside the tab bar (a notch around it), an empty strip, or floating
   const mode: string = mc.mode === 'float' || mc.mode === 'band' ? mc.mode : 'dock';

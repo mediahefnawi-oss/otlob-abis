@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, PanResponder, Platform, View } from 'react-native';
 import { Image } from 'expo-image';
 import { useStore } from '../lib/store';
+import { ensureMascotPrefs, mascotPrefs, subscribeMascotPrefs } from '../lib/mascotPrefs';
 
 /**
  * The character on the customer home, in the three places the owner picked:
@@ -41,7 +42,10 @@ export type Frame = 'none' | 'disc' | 'ring';
 /** the owner's settings, already clamped: nothing here can look broken before the server is updated */
 export function useMascotCfg() {
   const { db } = useStore();
-  const m: any = ((db.settings || {}).mascot || {}) as any;
+  // the device copy wins over the server's: the switches work the moment the build installs, with no deploy behind them
+  const [, bump] = useState(0);
+  useEffect(() => { ensureMascotPrefs(); return subscribeMascotPrefs(() => bump((n) => n + 1)); }, []);
+  const m: any = { ...(((db.settings || {}).mascot || {}) as any), ...mascotPrefs() };
   const placement: Placement = m.placement === 'edge' || m.placement === 'row' || m.placement === 'dock' ? m.placement : 'header';
   const n = Number(m.size);
   const size = Number.isFinite(n) && n > 0 ? Math.max(60, Math.min(104, Math.round(n))) : 72;
