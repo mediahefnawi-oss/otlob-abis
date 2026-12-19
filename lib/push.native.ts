@@ -80,25 +80,48 @@ export async function syncPushSubscription() {
   } catch (e) { quiet('push-sync')(e); }
 }
 
-let askedThisRun = false;
+const ASKED = 'otlob_abis_push_asked_v1';
+
 /**
- * Called when the app opens and the person is signed in: asks for the notification permission once per app start
- * (unless he switched notifications off himself) and keeps retrying the registration silently, so nobody has to tap a bar.
+ * The system dialog, asked once, on the very first run of the app.
+ * The permission belongs to the phone, not to an account, so this runs before anybody signs in: a shop that installs
+ * the app and has not signed in yet is still asked, and cannot end up silent by accident.
  */
-export async function autoEnablePush(): Promise<void> {
+export async function ensureNotificationPermission(): Promise<PushState> {
   try {
-    if (await storage.getItem(OPTOUT)) return;
-    if (!(await hasApiToken())) return;   // not signed in (yet): nothing to attach this phone to, try again on the next round
     const n = await setup();
     let p = await n.getPermissionsAsync();
-    if (p.status !== 'granted') {
-      if (p.canAskAgain === false || askedThisRun) return;
-      askedThisRun = true;
-      p = await n.requestPermissionsAsync();
-      if (p.status !== 'granted') return;
-    }
+    if (p.status === 'granted') return 'on';
+    if (p.canAskAgain === false) return 'denied';
+    if (await storage.getItem(ASKED)) return 'off'; // asked in an earlier run: do not nag, the yellow bar does the rest
+    await storage.setItem(ASKED, '1').catch(() => {});
+    p = await n.requestPermissionsAsync();
+    if (p.status === 'granted') return 'on';
+    return p.canAskAgain === false ? 'denied' : 'off';
+  } catch (e) { quiet('push-permission')(e); return 'off'; }
+}
+
+/**
+ * Permission granted and an account signed in: this phone is on that account.
+ * Called on start, right after a sign-in, and every time the app comes back to the foreground, so a phone whose
+ * Firebase token changed (a reinstall, a restore, a Google Play services update) registers the new one by itself.
+ */
+export async function ensurePushRegistered(): Promise<PushState> {
+  try {
+    if (await storage.getItem(OPTOUT)) return 'off';
+    const n = await setup();
+    const p = await n.getPermissionsAsync();
+    if (p.status !== 'granted') return p.canAskAgain === false ? 'denied' : 'off';
+    if (!(await hasApiToken())) return 'off'; // nobody signed in yet: the phone waits, it does not fail
     await register();
-  } catch (e: any) { if (e && e.status === 401) return; quiet('push-enable')(e); }
+    return 'on';
+  } catch (e) { quiet('push-register')(e); return 'off'; }
+}
+
+/** Both steps, in order: kept for callers that only want "make this phone reachable". */
+export async function autoEnablePush(): Promise<void> {
+  await ensureNotificationPermission();
+  await ensurePushRegistered();
 }
 
 /** Opens the phone's own settings page of this app (for a blocked notification permission). */
