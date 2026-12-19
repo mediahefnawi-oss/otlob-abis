@@ -1,0 +1,200 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { Animated, Easing, PanResponder, Platform, View } from 'react-native';
+import { Image } from 'expo-image';
+import { useStore } from '../lib/store';
+
+/**
+ * The character on the customer home, in the three places the owner picked:
+ *   header = top-left of the green header, feet on the gold arc
+ *   edge   = standing on the header's bottom edge beside the search, body over the green, feet on the pale band
+ *   row    = beside the search field on the same row, the field shorter to make room for her
+ * The tab-bar placement stays in MascotDock, untouched.
+ * Her size, frame and on/off all come from the owner's settings, with the defaults he chose when nothing is saved yet.
+ * She reacts to a tap, follows the finger sideways inside her own bounds, and springs back to her exact spot.
+ */
+
+const NATIVE = Platform.OS !== 'web';
+const LOOP = require('../assets/mascot/loop.webp');
+const GOLD = '#F1BD31';
+
+export const MASCOT_LINES = [
+  'عايز تاكل إيه النهاردة؟',
+  'محتاج حاجة من السوق؟',
+  'ابعت الروشتة وأنا أوصّلها',
+  'تحب تحجز عند دكتور قريب؟',
+];
+export const HOLD_LINE = 'سيبني بس!';
+export const BACK_LINE = 'تحت أمرك';
+export const TAP_LINE = 'أيوه؟';
+
+/** one listener: whoever shows the search field hears what she says and puts it there */
+let sayListener: ((t: string) => void) | null = null;
+export function onMascotSay(cb: (t: string) => void) {
+  sayListener = cb;
+  return () => { if (sayListener === cb) sayListener = null; };
+}
+function say(t: string) { try { sayListener?.(t); } catch { /* the screen is gone */ } }
+
+export type Placement = 'header' | 'edge' | 'row' | 'dock';
+export type Frame = 'none' | 'disc' | 'ring';
+
+/** the owner's settings, already clamped: nothing here can look broken before the server is updated */
+export function useMascotCfg() {
+  const { db } = useStore();
+  const m: any = ((db.settings || {}).mascot || {}) as any;
+  const placement: Placement = m.placement === 'edge' || m.placement === 'row' || m.placement === 'dock' ? m.placement : 'header';
+  const n = Number(m.size);
+  const size = Number.isFinite(n) && n > 0 ? Math.max(60, Math.min(104, Math.round(n))) : 72;
+  const frame: Frame = m.frame === 'disc' || m.frame === 'ring' ? m.frame : 'none';
+  const lines: string[] = Array.isArray(m.lines) && m.lines.length ? m.lines.filter((x: any) => typeof x === 'string' && x.trim()) : [];
+  return { m, placement, size, frame, enabled: m.enabled !== false, moves: m.moves !== false, lines: lines.length ? lines : MASCOT_LINES };
+}
+
+/** the frame the owner picked, drawn behind her. None of them adds a box she has to fit in. */
+function FrameBox({ frame, w, h }: { frame: Frame; w: number; h: number }) {
+  if (frame === 'none') return null;
+  const d = Math.round(Math.min(w, h) * 1.06);
+  return (
+    <View pointerEvents="none" style={{
+      position: 'absolute', left: (w - d) / 2, bottom: -2, width: d, height: d, borderRadius: d / 2,
+      backgroundColor: frame === 'disc' ? 'rgba(246,245,239,0.94)' : 'rgba(0,0,0,0.10)',
+      borderWidth: frame === 'ring' ? 2 : 0, borderColor: GOLD,
+    }} />
+  );
+}
+
+/** the shadow she stands on, so she is planted and not floating */
+function Feet({ w }: { w: number }) {
+  return <View pointerEvents="none" style={{ position: 'absolute', bottom: 0, left: w * 0.2, width: w * 0.6, height: 6, borderRadius: 3, backgroundColor: 'rgba(0,0,0,0.30)' }} />;
+}
+
+/**
+ * The character herself: tap = a reaction, a clear sideways drag = she follows the finger inside the bounds handed in,
+ * release = she springs back to her exact home spot. A vertical swipe that starts on her is left to the page.
+ */
+function Her({ size, frame, bounds, onSay }: {
+  size: number; frame: Frame;
+  bounds: { minX: number; maxX: number; minY: number; maxY: number };
+  onSay: (t: string) => void;
+}) {
+  const w = Math.round(size * 0.72);
+  const h = size;
+  const dx = useRef(new Animated.Value(0)).current;
+  const dy = useRef(new Animated.Value(0)).current;
+  const pop = useRef(new Animated.Value(0)).current;
+  const [held, setHeld] = useState(false);
+  const moved = useRef(false);
+  const b = useRef(bounds); b.current = bounds;
+
+  const back = () => {
+    setHeld(false);
+    Animated.parallel([
+      Animated.spring(dx, { toValue: 0, friction: 6, tension: 90, useNativeDriver: NATIVE }),
+      Animated.spring(dy, { toValue: 0, friction: 6, tension: 90, useNativeDriver: NATIVE }),
+    ]).start();
+  };
+  const hop = () => {
+    pop.setValue(0);
+    Animated.sequence([
+      Animated.timing(pop, { toValue: 1, duration: 170, easing: Easing.out(Easing.quad), useNativeDriver: NATIVE }),
+      Animated.spring(pop, { toValue: 0, friction: 4, tension: 120, useNativeDriver: NATIVE }),
+    ]).start();
+  };
+
+  const pan = useRef(PanResponder.create({
+    onStartShouldSetPanResponder: () => true,
+    onMoveShouldSetPanResponder: (_e, g) => Math.abs(g.dx) > 9 && Math.abs(g.dx) > Math.abs(g.dy) * 1.2,
+    onPanResponderTerminationRequest: () => true,     // a vertical swipe belongs to the page
+    onPanResponderGrant: () => { moved.current = false; },
+    onPanResponderMove: (_e, g) => {
+      if (!moved.current) { if (Math.abs(g.dx) <= 9) return; moved.current = true; setHeld(true); onSay(HOLD_LINE); }
+      const k = b.current;
+      dx.setValue(Math.max(k.minX, Math.min(k.maxX, g.dx)));
+      dy.setValue(Math.max(k.minY, Math.min(k.maxY, g.dy)));
+    },
+    onPanResponderRelease: () => {
+      if (moved.current) { back(); onSay(BACK_LINE); return; }
+      hop(); onSay(TAP_LINE);
+    },
+    onPanResponderTerminate: () => { if (moved.current) back(); else setHeld(false); },
+  })).current;
+
+  return (
+    <Animated.View
+      {...pan.panHandlers}
+      style={{
+        width: w, height: h,
+        transform: [
+          { translateX: dx }, { translateY: dy },
+          { scale: pop.interpolate({ inputRange: [0, 1], outputRange: [1, 1.12] }) },
+        ],
+      }}
+    >
+      <FrameBox frame={frame} w={w} h={h} />
+      <Feet w={w} />
+      <Animated.View style={{ width: w, height: h, transform: [{ rotate: held ? '-4deg' : '0deg' }] }}>
+        <Image source={LOOP} style={{ width: w, height: h }} contentFit="contain" />
+      </Animated.View>
+    </Animated.View>
+  );
+}
+
+/**
+ * Mounted once on the home screen, over the header: the 'header' and 'edge' placements.
+ * headerH is the measured height of the header artwork.
+ */
+export function MascotOnHeader({ headerH, width }: { headerH: number; width: number }) {
+  const { placement, size, frame, enabled, lines } = useMascotCfg();
+  const show = enabled && headerH > 0 && (placement === 'header' || placement === 'edge');
+  if (!show) return null;
+  const w = Math.round(size * 0.72);
+  const homeLeft = placement === 'header' ? 16 : 14;
+  const homeTop = placement === 'header' ? Math.round(headerH * 0.888) - size : headerH - size + 6;
+  const bounds = {
+    minX: 6 - homeLeft,
+    maxX: Math.max(6 - homeLeft, width - w - 6 - homeLeft),
+    minY: 4 - homeTop,
+    maxY: Math.max(4 - homeTop, headerH + 6 - (homeTop + size)),
+  };
+  return (
+    <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, top: 0, height: headerH + 8, zIndex: 6 }}>
+      <View style={{ position: 'absolute', left: homeLeft, top: homeTop }}>
+        <Her size={size} frame={frame} bounds={bounds} onSay={say} />
+      </View>
+    </View>
+  );
+}
+
+/**
+ * The 'row' placement: she stands beside the search field on the same row and the field gets shorter for her.
+ * Rendered by the home screen around its own search bar; null in every other placement.
+ */
+export function MascotBesideSearch({ children }: { children: React.ReactNode }) {
+  const { placement, size, frame, enabled } = useMascotCfg();
+  if (!enabled || placement !== 'row') return <>{children}</>;
+  const w = Math.round(size * 0.72);
+  const bounds = { minX: -2, maxX: Math.max(0, 120), minY: -Math.round(size * 0.35), maxY: 4 };
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 6 }}>
+      <View style={{ marginBottom: 2 }}>
+        <Her size={size} frame={frame} bounds={bounds} onSay={say} />
+      </View>
+      <View style={{ flex: 1 }}>{children}</View>
+    </View>
+  );
+}
+
+/** the line that sits in the search field: her own lines take turns while the field is empty, and her tap talks there */
+export function useSearchVoice(active: boolean) {
+  const { lines } = useMascotCfg();
+  const [spoken, setSpoken] = useState<string | null>(null);
+  const [i, setI] = useState(0);
+  useEffect(() => onMascotSay((t) => { setSpoken(t); setTimeout(() => setSpoken(null), 2400); }), []);
+  useEffect(() => {
+    if (!active) return;
+    const t = setInterval(() => setI((n) => (n + 1) % Math.max(1, lines.length)), 5200);
+    return () => clearInterval(t);
+  }, [active, lines.length]);
+  if (spoken) return spoken;
+  return active ? (lines[i % Math.max(1, lines.length)] || '') : '';
+}
