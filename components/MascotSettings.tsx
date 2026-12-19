@@ -76,6 +76,9 @@ export function MascotSettings() {
   );
   const [frame, setFrame] = useState<'none' | 'disc' | 'ring'>(m.frame === 'disc' || m.frame === 'ring' ? m.frame : 'none');
   const [moves, setMoves] = useState<boolean>(m.moves !== false);
+  const [dragOn, setDragOn] = useState<boolean>(m.drag !== false);
+  const [stayOn, setStayOn] = useState<boolean>(m.stay !== false);
+  const [staySec, setStaySec] = useState<number>(Number.isFinite(Number(m.staySec)) ? Math.max(1, Math.min(10, Math.round(Number(m.staySec)))) : 3);
   const [night, setNight] = useState<boolean>(m.night !== false);
   const [snow, setSnow] = useState<'off' | 'light' | 'medium' | 'heavy'>(
     m.snow === 'off' ? 'off' : m.snow === 'light' ? 'light' : m.snow === 'heavy' ? 'heavy' : 'medium',
@@ -118,6 +121,9 @@ export function MascotSettings() {
       snow,
       placement,
       frame,
+      drag: dragOn,
+      stay: stayOn,
+      staySec,
     };
     setBusy(true);
     // the phone keeps a mirror first, so the screen changes on the spot whatever the network does
@@ -172,6 +178,28 @@ export function MascotSettings() {
           <Chip on={frame === 'ring'} label="حلقة ذهبية" onPress={() => setFrame('ring')} />
         </View>
       </View>
+
+      {/* his switches for touching her: she follows the finger, waits where he let go, then goes home */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <View style={{ flex: 1 }}>
+          <T w="bold" size={12.5}>السحب بالإيد</T>
+          <T size={11} color={C.sub}>مفتوح: بتتبع صباعه في أي اتجاه جوّه الهيدر، ومقصوصة على الإطار: مش بتطلع بره الأخضر ولا بتغطي آخر القوس الذهبي.</T>
+        </View>
+        <Toggle value={dragOn} onValueChange={setDragOn} />
+      </View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <View style={{ flex: 1 }}>
+          <T w="bold" size={12.5}>تقف مكانها بعد السحب</T>
+          <T size={11} color={C.sub}>مفتوح: تفضل واقفة مكان ما سابها شوية وبعدين ترجع بزنبرك. مقفول: ترجع على طول.</T>
+        </View>
+        <Toggle value={stayOn} onValueChange={setStayOn} />
+      </View>
+      {stayOn && (
+        <View style={{ gap: 4 }}>
+          <T w="bold" size={12.5}>بتستنى كام ثانية قبل ما ترجع؟ {staySec} ثانية</T>
+          <Slider value={staySec} min={1} max={10} onChange={setStaySec} />
+        </View>
+      )}
 
       {/* the truth about the server: the switches are saved, but the phone reads them only after the API is updated */}
       <View style={{ backgroundColor: '#FFF7E3', borderRadius: 12, padding: 10 }}>

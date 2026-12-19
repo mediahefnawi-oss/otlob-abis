@@ -18,6 +18,9 @@ export type MascotPrefs = {
   greeting?: string;
   lines?: string[];
   speed?: 'slow' | 'normal' | 'fast';
+  drag?: boolean;      // can she be dragged with the finger
+  stay?: boolean;      // does she wait where he let go before going back
+  staySec?: number;    // how many seconds she waits there
 };
 
 const KEY = 'otlob_mascot_prefs_v1';

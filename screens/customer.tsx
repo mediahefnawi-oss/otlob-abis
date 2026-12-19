@@ -4,7 +4,7 @@ import { MascotOnHeader, MascotBesideSearch, useSearchVoice } from '../component
 import { VehiclePicker } from '../components/Delivery';
 import { OfferBadge, TodayOffers, ShopOfferTag } from '../components/Offers';
 import { ShopRatingsSheet } from '../components/Ratings';
-import { View, StyleSheet, FlatList, RefreshControl, Pressable, KeyboardAvoidingView, Platform, Text, Image } from 'react-native';
+import { View, StyleSheet, FlatList, RefreshControl, Pressable, KeyboardAvoidingView, Platform, Text, Image, StatusBar } from 'react-native';
 import { ScrollView } from '../components/KScroll';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -415,9 +415,15 @@ function HomeOld({ navigation, edit }: any) {
   };
   const resetEdit = async () => { setSaving(true); const r = await saveHomeLayout({}); setSaving(false); if (r.ok) { setEo(null); setEh(null); setEv(null); setEs(null); toast('رجع الشكل الأصلي'); } else toast(r.error, 'err'); };
 
-  return (
-    <View style={{ flex: 1, backgroundColor: C.bg }}>
+  // the header and the search row scroll with the page: they are the first thing inside the scroll, not a fixed bar
+  const head = (
+    <View>
       {/* the header: the owner's artwork as the background (green, light-green shape, gold swoosh), the content drawn over it at the same places */}
+      {/* the status bar's height is added above the artwork, so the logo and the account icon clear the clock and the
+          notch. The artwork keeps its own proportions below it, which keeps the gold arc whole.
+          On Android insets.top is 0 (the window is edge to edge), so the real status bar height comes from StatusBar;
+          iOS uses the safe-area inset and the web adds nothing. */}
+      <View style={{ backgroundColor: '#0B4A22', paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 24) : Platform.OS === 'ios' ? insets.top : 0 }}>
       <View style={{ width: '100%', aspectRatio: 841 / 330, backgroundColor: '#0B4A22', overflow: 'hidden' }} onLayout={(e) => setHw(e.nativeEvent.layout.width)}>
         <Image source={require('../assets/images/home/header.webp')} style={{ position: 'absolute', left: 0, top: 0, width: '100%', height: '100%' }} resizeMode="stretch" />
         <View style={{ position: 'absolute', left: 0, right: 0, top: hw * 0.035, alignItems: 'center' }} pointerEvents="none">
@@ -435,18 +441,23 @@ function HomeOld({ navigation, edit }: any) {
           <Icon name="chevron-down" size={Math.max(14, hw * 0.033)} color={C.gold} />
         </Pressable>
       </View>
+      </View>
       <MascotOnHeader headerH={Math.round(hw * 330 / 841)} width={hw} />
       {edit && <View style={{ backgroundColor: C.gold, paddingVertical: 6, paddingHorizontal: 12 }}><T w="black" size={12} color={C.dark} align="center">وضع التعديل — دوس على أي قسم عشان تحرّكه أو تخفيه أو تغيّر شكله</T></View>}
-      <View pointerEvents={edit ? 'none' : 'auto'} style={{ paddingHorizontal: 20, marginTop: 4 }}>
+      <View pointerEvents={edit ? 'none' : 'auto'} style={{ paddingHorizontal: 20, marginTop: 0 }}>
         <MascotBesideSearch>
           <SearchBar value={q} onChange={setQ} placeholder={voice || 'ابحث عن مطعم أو متجر أو خدمة ...'} />
         </MascotBesideSearch>
       </View>
-
+    </View>
+  );
+  return (
+    <View style={{ flex: 1, backgroundColor: C.bg }}>
       {q.trim() ? (
         <FlatList
           data={results}
           keyExtractor={(p) => p.id}
+          ListHeaderComponent={head}
           contentContainerStyle={{ padding: 16, gap: 12 }}
           ListEmptyComponent={<Empty icon="search" title="لا توجد نتائج" text="جرّب كلمات بحث أخرى" />}
           renderItem={({ item, index }) => (
@@ -454,10 +465,13 @@ function HomeOld({ navigation, edit }: any) {
           )}
         />
       ) : (
-        <ScrollView refreshControl={rc} contentContainerStyle={{ padding: 20, paddingTop: 12, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
-          {order.map((id) => { const node = sec[id]; return node ? <React.Fragment key={id}>{frame(id, node)}</React.Fragment> : null; })}
-          {edit && addSlot(order[order.length - 1] || 'ads', 'أضف إعلان أسفل الصفحة')}
-          {edit && <View style={{ height: 90 }} />}
+        <ScrollView refreshControl={rc} contentContainerStyle={{ paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
+          {head}
+          <View style={{ padding: 20, paddingTop: 12 }}>
+            {order.map((id) => { const node = sec[id]; return node ? <React.Fragment key={id}>{frame(id, node)}</React.Fragment> : null; })}
+            {edit && addSlot(order[order.length - 1] || 'ads', 'أضف إعلان أسفل الصفحة')}
+            {edit && <View style={{ height: 90 }} />}
+          </View>
         </ScrollView>
       )}
 

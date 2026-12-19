@@ -62,6 +62,9 @@ const DEFAULT_MASCOT = {
   speed: 'normal',
   moves: true,             // the small in-bar moves: the bob, waking on the first touch
   night: true,             // the night mood (dark bar + snow) between 9pm and 6am; false = the owner turned it off
+  drag: true,              // she follows the finger when he drags her
+  stay: true,              // she waits where he let go before going back
+  staySec: 3,              // how many seconds she waits there (his number, not ours)
   snow: 'off',             // off | light | medium | heavy, inside the bar only (the owner turns it on)
   placement: 'header',     // header = top-left of the green header (default), edge = on the header's bottom edge, row = beside the search field, dock = the tab bar
   frame: 'none',           // none | disc | ring
@@ -118,11 +121,16 @@ function cleanMascot(raw) {
     if (!MASCOT_MODES.includes(raw.mode)) return null;
     out.mode = raw.mode;
   }
-  for (const k of ['moves', 'night']) {
+  for (const k of ['moves', 'night', 'drag', 'stay']) {
     if (raw[k] !== undefined) {
       if (typeof raw[k] !== 'boolean') return null;
       out[k] = raw[k];
     }
+  }
+  if (raw.staySec !== undefined) {
+    const n = Math.round(Number(raw.staySec));
+    if (!Number.isFinite(n) || n < 0 || n > 15) return null;
+    out.staySec = n;
   }
   if (raw.snow !== undefined) {
     if (!SNOW_LEVELS.includes(raw.snow)) return null;
@@ -174,6 +182,9 @@ function publicMascot(raw) {
     place: MASCOT_PLACES.includes(m.place) ? m.place : DEFAULT_MASCOT.place,
     moves: m.moves !== false,
     night: m.night !== false,
+    drag: m.drag !== false,                                        // can she be dragged with the finger
+    stay: m.stay !== false,                                        // does she wait where he let go
+    staySec: Number.isFinite(Number(m.staySec)) && Number(m.staySec) >= 0 && Number(m.staySec) <= 15 ? Math.round(Number(m.staySec)) : 3,
     snow: SNOW_LEVELS.includes(m.snow) ? m.snow : DEFAULT_MASCOT.snow,
     placement: MASCOT_PLACEMENTS.includes(m.placement) ? m.placement : DEFAULT_MASCOT.placement,
     frame: MASCOT_FRAMES.includes(m.frame) ? m.frame : DEFAULT_MASCOT.frame,
