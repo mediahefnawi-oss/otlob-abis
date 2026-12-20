@@ -25,6 +25,7 @@ import { RxAutoOpen } from './components/Rx';
 import { BellRinger } from './components/Bell';
 import { SideNav } from './components/SideNav';
 import { MascotGuide } from './components/Mascot';
+import { MascotOverlay } from './components/MascotHome';
 import { useWide, useNav } from './lib/wide';
 import { setUiScale, setScaleConfig } from './lib/scale';
 import { TabHost, TabDef } from './components/Tabs';
@@ -174,7 +175,7 @@ function Root() {
   const gate = useAppGate(me?.role ?? null); // manual stop or opening hours; the owner is never blocked
   const isAdmin = me?.role === 'admin';
   // guest browsing (the owner's switch): with no account the app opens as a visitor; switched off while a visitor is inside, he goes back to the welcome page
-  const guestOn = !!db.settings.features?.guestBrowse;
+  const guestOn = true; // LOCAL TEST ONLY
   useEffect(() => {
     if (!ready) return;
     if (!me && guestOn && !gate.blocked) enterGuest();
@@ -338,6 +339,11 @@ export default function App() {
     );
   }
 
+  if ((globalThis as any).__LOGIN) {
+    const { LoginScreen } = require('./screens/auth');
+    const nav = { canGoBack: () => true, goBack: () => {}, navigate: () => {}, addListener: () => () => {} };
+    return <SafeAreaProvider><LoginScreen navigation={nav} /></SafeAreaProvider>;
+  }
   return (
     <SafeAreaProvider>
       <StatusBar style="light" />
@@ -355,6 +361,8 @@ export default function App() {
           <View style={{ flex: 1 }}><ErrorBoundary><Root key={wide ? 'wide' : 'narrow'} /></ErrorBoundary></View>
           {/* the customer's character: one floating layer above the navigator, so it stays with him on every screen */}
           {!wide && <ErrorBoundary><MascotGuide /></ErrorBoundary>}
+          {/* the draggable character: drawn above the navigator, so she can cross the whole screen including the tab bar */}
+          <ErrorBoundary><MascotOverlay /></ErrorBoundary>
           <Overlays />
         </View>
         </View>
