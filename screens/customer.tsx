@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { DeliveryPin } from '../components/Location';
-import { MascotOnHeader, MascotBesideSearch, setMascotSpot, setMascotScroll, useSearchVoice } from '../components/MascotHome';
+import { MascotOnHeader, MascotBesideSearch, setMascotSpot, useSearchVoice } from '../components/MascotHome';
 import { VehiclePicker } from '../components/Delivery';
 import { OfferBadge, TodayOffers, ShopOfferTag } from '../components/Offers';
 import { ShopRatingsSheet } from '../components/Ratings';
@@ -463,8 +463,6 @@ function HomeOld({ navigation, edit }: any) {
         data={q.trim() ? results : []}
         keyExtractor={(p) => p.id}
         ListHeaderComponent={head}
-        onScroll={(e) => setMascotScroll(e.nativeEvent.contentOffset.y)}
-        scrollEventThrottle={16}
         refreshControl={rc}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={q.trim() ? { gap: 12, paddingBottom: 16 } : { paddingBottom: 40 }}
