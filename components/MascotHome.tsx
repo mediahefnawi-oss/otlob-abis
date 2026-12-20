@@ -359,6 +359,9 @@ export function MascotLayer({ spot }: { spot: { x: number; y: number } | null })
   // browser that ignores or mis-applies position fixed cannot carry her away.
   const rootRef = useRef<any>(null);
   const corr = useRef({ x: 0, y: 0 });
+  // she belongs to the header: while its slot is on screen she stays in her place, and the moment the slot has left the
+  // screen she goes with it, so she is never left standing over the cards further down the list
+  const [slotOn, setSlotOn] = useState(true);
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof document === 'undefined') return;
     const root: any = rootRef.current;
@@ -370,6 +373,12 @@ export function MascotLayer({ spot }: { spot: { x: number; y: number } | null })
       const vv: any = (window as any).visualViewport;
       const tx = vv ? vv.offsetLeft || 0 : 0;
       const ty = vv ? vv.offsetTop || 0 : 0;
+      const slot: any = document.querySelector('[data-testid="mascot-slot-row"]');
+      if (slot && typeof slot.getBoundingClientRect === 'function') {
+        const sr = slot.getBoundingClientRect();
+        const on = sr.bottom > 0 && sr.top < (window.innerHeight || 0);
+        setSlotOn((v) => (v === on ? v : on));
+      }
       const r = root.getBoundingClientRect();
       const ex = tx - r.left, ey = ty - r.top;
       if (Math.abs(ex) > 0.5 || Math.abs(ey) > 0.5) {
@@ -415,7 +424,7 @@ export function MascotLayer({ spot }: { spot: { x: number; y: number } | null })
   // her.
   const layer = (
     <View ref={rootRef} pointerEvents="box-none" style={{ position: (Platform.OS === 'web' ? 'fixed' : 'absolute') as any, left: 0, right: 0, top: 0, bottom: 0, overflow: 'hidden', zIndex: 40 }}>
-      <View style={{ position: 'absolute', left, top }}>
+      <View pointerEvents={slotOn ? 'auto' : 'none'} style={{ position: 'absolute', left, top, opacity: slotOn ? 1 : 0 }}>
         <Her size={size} frame={frame} bounds={bounds} onSay={say} drag={drag} stay={stay} staySec={staySec} />
       </View>
     </View>
