@@ -719,7 +719,7 @@ export function ProfileScreen({ navigation, extra, title = 'حسابي' }: { nav
         <MyCouponsSheet visible={cpn} onClose={() => setCpn(false)} />
         <View style={{ alignItems: 'center', gap: 4, marginTop: 6 }}>
           <Logo width={120} />
-          <T size={11} color={C.sub} align="center">أطلب أبيس • الإصدار {APP_VERSION}</T>
+          <T size={11} color={C.sub} align="center">أطلب أبيس • الإصدار {APP_VERSION} • نسخة 4</T>
         </View>
       </ScrollView>
 
