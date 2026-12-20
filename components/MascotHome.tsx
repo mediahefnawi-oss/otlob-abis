@@ -212,12 +212,20 @@ function Her({ size, frame, bounds, onSay, drag, stay, staySec }: {
 let spotState: { x: number; y: number } | null = null;
 let scrollState = 0;
 let spotSubs: Array<() => void> = [];
+let scrollSubs: Array<() => void> = [];
 export function setMascotSpot(s: { x: number; y: number } | null) {
   // she keeps the spot she has: a missing or off-screen measurement never takes her away while the home screen is up
   if (!s) return;
   spotState = s; spotSubs.forEach((f) => f());
 }
-export function setMascotScroll(y: number) { if (y !== scrollState) { scrollState = y; spotSubs.forEach((f) => f()); } }
+/**
+ * The home list reports how far it has been scrolled, on the phone and on the web alike. That is what tells the layer
+ * whether her place in the header is still on the screen: one rule for both, not a measurement only the browser can take.
+ */
+export function setMascotScroll(y: number) {
+  if (!Number.isFinite(y) || y === scrollState) return;
+  scrollState = y; scrollSubs.forEach((f) => f());
+}
 
 /**
  * The overlay that lives at the app root, above the navigator, so she can be dragged over the tab bar and stay with
@@ -353,77 +361,50 @@ export function MascotLayer({ spot }: { spot: { x: number; y: number } | null })
     minY: -Math.max(0, top - edge),
     maxY: Math.max(0, winH - (top + h) - edge),
   };
-  // The pin is not left to CSS alone. On the web she is written back to her resting screen position on every scroll and
-  // on every frame while anything scrolls: the window, the document, every scrollable box inside the app, and the visual
-  // viewport when the phone's URL bar collapses or expands. Whatever moved her, the next frame puts her back, so even a
-  // browser that ignores or mis-applies position fixed cannot carry her away.
-  const rootRef = useRef<any>(null);
-  const corr = useRef({ x: 0, y: 0 });
-  // she belongs to the header: while its slot is on screen she stays in her place, and the moment the slot has left the
-  // screen she goes with it, so she is never left standing over the cards further down the list
-  const [slotOn, setSlotOn] = useState(true);
+  // She belongs to the header: while her place in it is on the screen she stays in her spot, and the moment it has left
+  // the screen she goes with it, so she is never left standing over the cards further down the list. Two reports decide
+  // it, and if either says she is gone she is gone: the home list's own scroll offset (the phone and the web alike), and,
+  // on the web, the real box of her slot on the screen.
+  const [listOn, setListOn] = useState(true);
+  const [domOn, setDomOn] = useState(true);
+  useEffect(() => {
+    const read = () => {
+      const at = spot.y - scrollState;                     // where her place sits on the screen right now
+      const on = at + h > 0 && at < winH;
+      setListOn((v) => (v === on ? v : on));
+    };
+    scrollSubs.push(read);
+    read();
+    return () => { scrollSubs = scrollSubs.filter((f) => f !== read); };
+  }, [spot.y, winH, h]);
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof document === 'undefined') return;
-    const root: any = rootRef.current;
-    if (!root || typeof root.getBoundingClientRect !== 'function') return;
-    const hooked = new WeakSet<any>();
-    let raf = 0;
-    const tick = () => {
-      // the box itself belongs at the top-left corner of what he can see: her own spot is added inside it
-      const vv: any = (window as any).visualViewport;
-      const tx = vv ? vv.offsetLeft || 0 : 0;
-      const ty = vv ? vv.offsetTop || 0 : 0;
+    const read = () => {
       const slot: any = document.querySelector('[data-testid="mascot-slot-row"]');
-      if (slot && typeof slot.getBoundingClientRect === 'function') {
-        const sr = slot.getBoundingClientRect();
-        const on = sr.bottom > 0 && sr.top < (window.innerHeight || 0);
-        setSlotOn((v) => (v === on ? v : on));
-      }
-      const r = root.getBoundingClientRect();
-      const ex = tx - r.left, ey = ty - r.top;
-      if (Math.abs(ex) > 0.5 || Math.abs(ey) > 0.5) {
-        corr.current.x += ex; corr.current.y += ey;
-        root.style.transform = `translate(${corr.current.x}px, ${corr.current.y}px)`;
-      }
+      if (!slot || typeof slot.getBoundingClientRect !== 'function') return;
+      const sr = slot.getBoundingClientRect();
+      const on = sr.bottom > 0 && sr.top < (window.innerHeight || 0);
+      setDomOn((v) => (v === on ? v : on));
     };
-    const onScroll = () => {
-      tick();
-      if (raf) cancelAnimationFrame(raf);
-      let n = 0;
-      const loop = () => { tick(); n += 1; raf = n < 40 ? requestAnimationFrame(loop) : 0; };
-      raf = requestAnimationFrame(loop);
-    };
-    const hook = () => {
-      document.querySelectorAll('div').forEach((d: any) => {
-        if (hooked.has(d)) return;
-        if (d.scrollHeight > d.clientHeight + 4) { hooked.add(d); d.addEventListener('scroll', onScroll, { passive: true }); }
-      });
-    };
-    document.addEventListener('scroll', onScroll, true);
-    window.addEventListener('scroll', onScroll, true);
-    window.addEventListener('resize', onScroll);
-    const vv: any = (window as any).visualViewport;
-    if (vv) { vv.addEventListener('scroll', onScroll); vv.addEventListener('resize', onScroll); }
-    hook();
-    let mo: any = null;
-    if (typeof MutationObserver !== 'undefined' && document.body) { mo = new MutationObserver(hook); mo.observe(document.body, { childList: true, subtree: true }); }
-    tick();
+    read();
+    document.addEventListener('scroll', read, true);
+    window.addEventListener('scroll', read, true);
+    window.addEventListener('resize', read);
     return () => {
-      document.removeEventListener('scroll', onScroll, true);
-      window.removeEventListener('scroll', onScroll, true);
-      window.removeEventListener('resize', onScroll);
-      if (vv) { vv.removeEventListener('scroll', onScroll); vv.removeEventListener('resize', onScroll); }
-      if (mo) mo.disconnect();
-      if (raf) cancelAnimationFrame(raf);
+      document.removeEventListener('scroll', read, true);
+      window.removeEventListener('scroll', read, true);
+      window.removeEventListener('resize', read);
     };
   }, [left, top, winW, winH]);
+  const slotOn = listOn && domOn;
 
-  // she is fixed on the screen: scrolling neither moves her nor brings her, only his finger moves her, and only leaving
+  // She is fixed on the screen: scrolling neither moves her nor brings her, only his finger moves her, and only leaving
   // the home screen takes her away (that is decided above, by the active tab). On the web the layer is portalled into
-  // <body> and pinned to the viewport, so no wrapper above her can become her containing block and no scroll can move
-  // her.
+  // <body> and pinned to the viewport, so no wrapper above her can become her containing block. Nothing writes a
+  // transform to it: the browser's own fixed positioning is the only thing that places it, so no correction can build up
+  // and carry her down the page as he scrolls.
   const layer = (
-    <View ref={rootRef} pointerEvents="box-none" style={{ position: (Platform.OS === 'web' ? 'fixed' : 'absolute') as any, left: 0, right: 0, top: 0, bottom: 0, overflow: 'hidden', zIndex: 40 }}>
+    <View pointerEvents="box-none" style={{ position: (Platform.OS === 'web' ? 'fixed' : 'absolute') as any, left: 0, right: 0, top: 0, bottom: 0, overflow: 'hidden', zIndex: 40 }}>
       <View pointerEvents={slotOn ? 'auto' : 'none'} style={{ position: 'absolute', left, top, opacity: slotOn ? 1 : 0 }}>
         <Her size={size} frame={frame} bounds={bounds} onSay={say} drag={drag} stay={stay} staySec={staySec} />
       </View>
