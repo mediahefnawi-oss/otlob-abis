@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { DeliveryPin } from '../components/Location';
-import { MascotOnHeader, MascotBesideSearch, setMascotSpot, useSearchVoice } from '../components/MascotHome';
+import { MascotOnHeader, MascotBesideSearch, setMascotSpot, setMascotScroll, useSearchVoice } from '../components/MascotHome';
 import { VehiclePicker } from '../components/Delivery';
 import { OfferBadge, TodayOffers, ShopOfferTag } from '../components/Offers';
 import { ShopRatingsSheet } from '../components/Ratings';
@@ -182,6 +182,8 @@ function HomeOld({ navigation, edit }: any) {
   const [hw, setHw] = useState(400);
   // her lines take turns in the search field while it is empty, and her tap talks there
   const voice = useSearchVoice(!q.trim());
+  // the list opens at the top: the character's layer must not inherit how far an earlier visit had scrolled it
+  useEffect(() => { setMascotScroll(0); }, []);
   // where she rests: measured here by the slot that holds her place, drawn by the overlay at the app root
   const addrOn = true; // switch "homeAddress": the address in the header can be tapped and changed
   const insets = useSafeAreaInsets();
@@ -465,6 +467,10 @@ function HomeOld({ navigation, edit }: any) {
         ListHeaderComponent={head}
         refreshControl={rc}
         showsVerticalScrollIndicator={false}
+        // the list tells the character's layer how far it has been scrolled, so she goes with her header on the phone
+        // exactly as she does on the web, instead of standing over the cards further down
+        onScroll={(e) => setMascotScroll(e?.nativeEvent?.contentOffset?.y || 0)}
+        scrollEventThrottle={16}
         contentContainerStyle={q.trim() ? { gap: 12, paddingBottom: 16 } : { paddingBottom: 40 }}
         ListEmptyComponent={q.trim() ? (
           <View style={{ paddingHorizontal: 16 }}><Empty icon="search" title="لا توجد نتائج" text="جرّب كلمات بحث أخرى" /></View>
