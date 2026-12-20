@@ -7,6 +7,10 @@ if (typeof document !== 'undefined') {
     el.style.width = '100%';
     el.style.maxWidth = '100%';
     el.style.overflowX = 'hidden';
+    // pulling the page past its end must never make the browser reload it: the app is one screen and the list scrolls
+    // inside it, so an overscroll at the top of the list used to reach the browser's own pull-to-refresh and reload
+    el.style.overscrollBehaviorY = 'none';
+    el.style.overscrollBehaviorX = 'none';
   };
   pin(document.documentElement);
   if (document.body) pin(document.body);
