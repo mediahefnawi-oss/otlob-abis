@@ -327,7 +327,7 @@ export const SearchBar = ({ value, onChange, placeholder }: { value: string; onC
       placeholder={placeholder}
       placeholderTextColor="#5F7168"
       returnKeyType="search"
-      style={[{ flex: 1, fontFamily: FONT.regular, fontSize: fs(14), color: C.text, paddingVertical: 10, textAlign: 'right' }, Platform.OS === 'web' ? ({ outlineStyle: 'none' } as any) : null]}
+      style={[{ flex: 1, fontFamily: FONT.regular, fontSize: Platform.OS === 'web' ? 16 : fs(14), color: C.text, paddingVertical: 10, textAlign: 'right' }, Platform.OS === 'web' ? ({ outlineStyle: 'none', minWidth: 0, width: 0 } as any) : null]}
     />
     {!!value && (
       <Pressable onPress={() => onChange('')}><Icon name="close-circle" size={18} color={C.sub} /></Pressable>
