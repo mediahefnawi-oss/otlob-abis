@@ -3,6 +3,7 @@ import { Animated, Easing, PanResponder, Platform, Pressable, Text, useWindowDim
 import { Image } from 'expo-image';
 import { useStore } from '../lib/store';
 import { ensureMascotPrefs, mascotPrefs, subscribeMascotPrefs } from '../lib/mascotPrefs';
+import { useActiveTab } from '../lib/wide';
 
 /**
  * The character on the customer home, in the three places the owner picked:
@@ -220,8 +221,13 @@ export function setMascotScroll(y: number) { if (y !== scrollState) { scrollStat
  * him on every screen. It reads the spot the home screen measured; sheets and dialogs are modals and stay above her.
  */
 export function MascotOverlay() {
+  const { enabled, placement, m } = useMascotCfg();
+  const tab = useActiveTab();
   const [, bump] = useState(0);
   useEffect(() => { const f = () => bump((n) => n + 1); spotSubs.push(f); return () => { spotSubs = spotSubs.filter((x) => x !== f); }; }, []);
+  // he keeps her on the home screen, so anywhere else she is gone; 'all' is his own setting for every screen.
+  // The dock placement belongs to the tab bar, not to this layer.
+  if (!enabled || placement === 'dock' || (m.place !== 'all' && tab !== 'home')) return null;
   return <MascotLayer spot={spotState} scrollY={scrollState} />;
 }
 
@@ -244,7 +250,12 @@ export function MascotOnHeader({ headerH, width, onSpot }: { headerH: number; wi
   const show = enabled && headerH > 0 && (placement === 'header' || placement === 'edge');
   const holder = useRef<View>(null);
   const place = () => { if (onSpot) spotOf(holder.current, onSpot); };
-  useEffect(() => { if (enabled && (placement === 'header' || placement === 'edge')) place(); }, [enabled, placement, headerH, width, size]);
+  useEffect(() => {
+    if (!(enabled && (placement === 'header' || placement === 'edge'))) return;
+    place();
+    const t1 = setTimeout(place, 250), t2 = setTimeout(place, 800), t3 = setTimeout(place, 1800);
+    return () => { clearTimeout(t1); clearTimeout(t2); clearTimeout(t3); };
+  }, [enabled, placement, headerH, width, size]);
   if (!show) return null;
   // the gold arc's end is never covered, at any size or position: she stands well in from the left edge, and her feet
   // rest on the top of the arc instead of over it, so the line runs unbroken to both edges.
@@ -267,10 +278,19 @@ export function MascotBesideSearch({ children, onSpot }: { children: React.React
   const holder = useRef<View>(null);
   const place = () => {
     if (!onSpot) return;
-    if (Platform.OS === 'web') { const el = document.querySelector('[data-testid="mascot-slot-row"]'); if (el) { const r = el.getBoundingClientRect(); onSpot({ x: Math.round(r.left), y: Math.round(r.top) }); return; } }
-    spotOf(holder.current, onSpot);
+    // the slot can exist before the header has its final size: a measurement taken then puts her in the wrong place,
+    // so a spot is only accepted once it looks like a real row position, and it is re-taken after layout and on resize
+    const take = (s: { x: number; y: number } | null) => { if (s && s.y > 20 && s.x >= 0) onSpot(s); };
+    if (Platform.OS === 'web') { const el = document.querySelector('[data-testid="mascot-slot-row"]'); if (el) { const r = el.getBoundingClientRect(); if (r.width > 0) { take({ x: Math.round(r.left), y: Math.round(r.top) }); return; } } }
+    spotOf(holder.current, take);
   };
-  useEffect(() => { if (enabled && placement === 'row') place(); }, [enabled, placement, size]);
+  const { width: winW } = useWindowDimensions();
+  useEffect(() => {
+    if (!(enabled && placement === 'row')) return;
+    place();
+    const t1 = setTimeout(place, 250), t2 = setTimeout(place, 800), t3 = setTimeout(place, 1800);
+    return () => { clearTimeout(t1); clearTimeout(t2); clearTimeout(t3); };
+  }, [enabled, placement, size, winW]);
   if (!enabled || placement !== 'row') return <>{children}</>;
   const w = Math.round(size * 0.72);
   return (
