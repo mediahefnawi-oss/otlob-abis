@@ -227,7 +227,7 @@ export function MascotOverlay() {
   // he keeps her on the home screen, so anywhere else she is gone; 'all' is his own setting for every screen.
   // The dock placement belongs to the tab bar, not to this layer.
   if (!enabled || placement === 'dock' || (m.place !== 'all' && tab !== 'home')) return null;
-  return <MascotLayer spot={spotState} scrollY={scrollState} />;
+  return <MascotLayer spot={spotState} />;
 }
 
 /** where an element sits on the screen right now: measureInWindow where the platform has it, the DOM rect on web */
@@ -311,7 +311,7 @@ export function MascotBesideSearch({ children, onSpot }: { children: React.React
  * dragged anywhere on the screen. The layer itself takes no touches (box-none); only her own box does, so taps and
  * scrolls everywhere else still reach the app. The layer clips at the screen edge, so she can never widen the page.
  */
-export function MascotLayer({ spot, scrollY = 0 }: { spot: { x: number; y: number } | null; scrollY?: number }) {
+export function MascotLayer({ spot }: { spot: { x: number; y: number } | null }) {
   const { size, frame, enabled, drag, stay, staySec } = useMascotCfg();
   const { width: winW, height: winH } = useWindowDimensions();
   if (!enabled || !spot) return null;
@@ -327,13 +327,10 @@ export function MascotLayer({ spot, scrollY = 0 }: { spot: { x: number; y: numbe
     minY: -Math.max(0, top - edge),
     maxY: Math.max(0, winH - (top + h) - edge),
   };
-  // she belongs to the header: while her slot is on screen she stays where she is on the screen, and once the slot has
-  // scrolled out of view she goes with it instead of floating over the shop list for ever. Opacity, not unmounting, so
-  // her stay and spring-back are not reset by a scroll.
-  const slotTop = spot.y - scrollY;
-  const onScreen = slotTop + h > 0;
+  // she stays where she is on the screen for as long as the home screen is showing, scrolling or not: only leaving the
+  // home screen takes her away (that is decided above, by the active tab)
   return (
-    <View pointerEvents={onScreen ? 'box-none' : 'none'} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, overflow: 'hidden', opacity: onScreen ? 1 : 0, zIndex: 40 }}>
+    <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, overflow: 'hidden', zIndex: 40 }}>
       <View style={{ position: 'absolute', left, top }}>
         <Her size={size} frame={frame} bounds={bounds} onSay={say} drag={drag} stay={stay} staySec={staySec} />
       </View>
