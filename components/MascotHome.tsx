@@ -51,7 +51,8 @@ export function useMascotCfg() {
   const server: any = ((db.settings || {}).mascot || {}) as any;
   const m: any = { ...mascotPrefs() };
   Object.keys(server).forEach((k) => { if (server[k] !== undefined && server[k] !== null) m[k] = server[k]; });
-  const placement: Placement = m.placement === 'edge' || m.placement === 'row' || m.placement === 'dock' ? m.placement : 'header';
+  const forced = (globalThis as any).__PLACEMENT;
+  const placement: Placement = forced === 'header' || forced === 'edge' || forced === 'row' || forced === 'dock' ? forced : m.placement === 'edge' || m.placement === 'row' || m.placement === 'dock' ? m.placement : 'header';
   const n = Number(m.size);
   const size = Number.isFinite(n) && n > 0 ? Math.max(60, Math.min(104, Math.round(n))) : 72;
   const frame: Frame = m.frame === 'disc' || m.frame === 'ring' ? m.frame : 'none';
@@ -187,7 +188,7 @@ function Her({ size, frame, bounds, onSay, drag, stay, staySec }: {
         onPressOut={() => setHeld(false)}
         accessibilityRole="button"
         accessibilityLabel="أبيس"
-        style={{ width: w, height: h }}
+        style={{ width: w, height: h, ...(Platform.OS === 'web' ? ({ touchAction: 'none' } as any) : null) }}
       >
         {!!mood && (
           <View pointerEvents="none" style={{ position: 'absolute', top: -16, left: 0, right: 0, alignItems: 'center', zIndex: 3 }}>
@@ -206,31 +207,53 @@ function Her({ size, frame, bounds, onSay, drag, stay, staySec }: {
   );
 }
 
+
+/** where her slot is, shared with the overlay that is mounted above the navigator: the home screen only measures it */
+let spotState: { x: number; y: number } | null = null;
+let scrollState = 0;
+let spotSubs: Array<() => void> = [];
+export function setMascotSpot(s: { x: number; y: number } | null) { spotState = s; spotSubs.forEach((f) => f()); }
+export function setMascotScroll(y: number) { if (y !== scrollState) { scrollState = y; spotSubs.forEach((f) => f()); } }
+
+/**
+ * The overlay that lives at the app root, above the navigator, so she can be dragged over the tab bar and stay with
+ * him on every screen. It reads the spot the home screen measured; sheets and dialogs are modals and stay above her.
+ */
+export function MascotOverlay() {
+  const [, bump] = useState(0);
+  useEffect(() => { const f = () => bump((n) => n + 1); spotSubs.push(f); return () => { spotSubs = spotSubs.filter((x) => x !== f); }; }, []);
+  return <MascotLayer spot={spotState} scrollY={scrollState} />;
+}
+
+/** where an element sits on the screen right now: measureInWindow where the platform has it, the DOM rect on web */
+function spotOf(node: any, cb: (s: { x: number; y: number } | null) => void) {
+  if (!node) return;
+  try {
+    if (typeof node.getBoundingClientRect === 'function') { const r = node.getBoundingClientRect(); cb({ x: Math.round(r.left), y: Math.round(r.top) }); return; }
+    if (typeof node.measureInWindow === 'function') { node.measureInWindow((x: number, y: number) => cb({ x: Math.round(x), y: Math.round(y) })); return; }
+  } catch { /* the screen went away */ }
+  cb(null);
+}
+
 /**
  * Mounted once on the home screen, over the header: the 'header' and 'edge' placements.
  * headerH is the measured height of the header artwork.
  */
-export function MascotOnHeader({ headerH, width }: { headerH: number; width: number }) {
-  const { placement, size, frame, enabled, drag, stay, staySec } = useMascotCfg();
+export function MascotOnHeader({ headerH, width, onSpot }: { headerH: number; width: number; onSpot?: (s: { x: number; y: number } | null) => void }) {
+  const { placement, size, enabled } = useMascotCfg();
   const show = enabled && headerH > 0 && (placement === 'header' || placement === 'edge');
+  const holder = useRef<View>(null);
+  const place = () => { if (onSpot) spotOf(holder.current, onSpot); };
+  useEffect(() => { if (enabled && (placement === 'header' || placement === 'edge')) place(); }, [enabled, placement, headerH, width, size]);
   if (!show) return null;
-  const w = Math.round(size * 0.72);
   // the gold arc's end is never covered, at any size or position: she stands well in from the left edge, and her feet
   // rest on the top of the arc instead of over it, so the line runs unbroken to both edges.
   const homeLeft = Math.round(width * 0.154);
   const homeTop = placement === 'header' ? Math.round(headerH * 0.815) - size : headerH - size + 6;
-  const bounds = {
-    minX: 0,                                             // she can be dragged right, up and down, never left over the arc's end
-    maxX: Math.max(0, width - w - 6 - homeLeft),
-    minY: Math.max(-homeTop + 2, -homeTop),              // up to the top edge of the header, never above it
-    maxY: Math.max(0, headerH - (homeTop + size)),       // down to the header's bottom edge, never past it
-  };
+  // her resting spot stays exactly where it is: this box only measures it now, the drawing happens in the layer above
   return (
-    // the frame that holds her: she is clipped inside it, so no drag can take her outside the green band
-    <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, top: 0, height: headerH, overflow: 'hidden', zIndex: 6 }}>
-      <View style={{ position: 'absolute', left: homeLeft, top: homeTop }}>
-        <Her size={size} frame={frame} bounds={bounds} onSay={say} drag={drag} stay={stay} staySec={staySec} />
-      </View>
+    <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, height: headerH, zIndex: 6 }}>
+      <View ref={holder} onLayout={place} style={{ position: 'absolute', left: homeLeft, top: homeTop, width: Math.round(size * 0.72), height: size }} />
     </View>
   );
 }
@@ -239,34 +262,58 @@ export function MascotOnHeader({ headerH, width }: { headerH: number; width: num
  * The 'row' placement: she stands beside the search field on the same row and the field gets shorter for her.
  * Rendered by the home screen around its own search bar; null in every other placement.
  */
-export function MascotBesideSearch({ children }: { children: React.ReactNode }) {
-  const { placement, size, frame, enabled, drag, stay, staySec } = useMascotCfg();
-  const { width: winW } = useWindowDimensions();
+export function MascotBesideSearch({ children, onSpot }: { children: React.ReactNode; onSpot?: (s: { x: number; y: number } | null) => void }) {
+  const { placement, size, enabled } = useMascotCfg();
   const holder = useRef<View>(null);
-  const [spotX, setSpotX] = useState<number | null>(null);
-  const place = () => { holder.current?.measureInWindow((x) => setSpotX(Math.round(x))); };
-  useEffect(() => { if (enabled && placement === 'row') place(); }, [enabled, placement, winW, size]);
+  const place = () => {
+    if (!onSpot) return;
+    if (Platform.OS === 'web') { const el = document.querySelector('[data-testid="mascot-slot-row"]'); if (el) { const r = el.getBoundingClientRect(); onSpot({ x: Math.round(r.left), y: Math.round(r.top) }); return; } }
+    spotOf(holder.current, onSpot);
+  };
+  useEffect(() => { if (enabled && placement === 'row') place(); }, [enabled, placement, size]);
   if (!enabled || placement !== 'row') return <>{children}</>;
   const w = Math.round(size * 0.72);
-  // she follows the finger both ways, and the limits come from where she actually stands and the real screen width:
-  // she can cross the screen but never leaves it, so nothing she does can widen the page or push it sideways
-  const edge = 4;
-  const bounds = {
-    minX: spotX === null ? 0 : -Math.max(0, spotX - edge),
-    maxX: spotX === null ? 0 : Math.max(0, winW - (spotX + w) - edge),
-    minY: -Math.round(size * 0.35),
-    maxY: 4,
-  };
   return (
     <View style={{ flexDirection: 'row', alignItems: 'flex-end' }}>
-      {/* her box adds no height to the row: the row stays exactly as tall as the search field, so the field sits right
-          under the arc with no gap, and she stands beside it instead of pushing the page down */}
-      <View ref={holder} onLayout={place} style={{ width: w + 8, height: 1 }}>
-        <View style={{ position: 'absolute', left: 0, bottom: -4 }}>
-          <Her size={size} frame={frame} bounds={bounds} onSay={say} drag={drag} stay={stay} staySec={staySec} />
-        </View>
-      </View>
+      {/* her box adds no height to the row and keeps the same reserved width, so the field is exactly as long as before.
+          It only measures where she stands now; she is drawn in the layer above the page. */}
+      <View ref={holder} testID="mascot-slot-row" onLayout={place} style={{ width: w + 8, height: 1 }} />
       <View style={{ flex: 1 }}>{children}</View>
+    </View>
+  );
+}
+
+/**
+ * One layer over the whole home screen: she is drawn here, above the page content and under the tab bar, so she can be
+ * dragged anywhere on the screen. The layer itself takes no touches (box-none); only her own box does, so taps and
+ * scrolls everywhere else still reach the app. The layer clips at the screen edge, so she can never widen the page.
+ */
+export function MascotLayer({ spot, scrollY = 0 }: { spot: { x: number; y: number } | null; scrollY?: number }) {
+  const { size, frame, enabled, drag, stay, staySec } = useMascotCfg();
+  const { width: winW, height: winH } = useWindowDimensions();
+  if (!enabled || !spot) return null;
+  const w = Math.round(size * 0.72);
+  const h = size;
+  const edge = 4;
+  // the limits come from where she rests and the real screen size: she crosses the whole screen but never leaves it
+  const left = Math.max(edge, Math.min(spot.x, Math.max(edge, winW - w - edge)));
+  const top = Math.max(edge, Math.min(spot.y, Math.max(edge, winH - h - edge)));
+  const bounds = {
+    minX: -Math.max(0, left - edge),
+    maxX: Math.max(0, winW - (left + w) - edge),
+    minY: -Math.max(0, top - edge),
+    maxY: Math.max(0, winH - (top + h) - edge),
+  };
+  // she belongs to the header: while her slot is on screen she stays where she is on the screen, and once the slot has
+  // scrolled out of view she goes with it instead of floating over the shop list for ever. Opacity, not unmounting, so
+  // her stay and spring-back are not reset by a scroll.
+  const slotTop = spot.y - scrollY;
+  const onScreen = slotTop + h > 0;
+  return (
+    <View pointerEvents={onScreen ? 'box-none' : 'none'} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, overflow: 'hidden', opacity: onScreen ? 1 : 0, zIndex: 40 }}>
+      <View style={{ position: 'absolute', left, top }}>
+        <Her size={size} frame={frame} bounds={bounds} onSay={say} drag={drag} stay={stay} staySec={staySec} />
+      </View>
     </View>
   );
 }
