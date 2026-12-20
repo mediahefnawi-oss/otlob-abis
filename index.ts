@@ -15,6 +15,14 @@ if (typeof document !== 'undefined') {
   pin(document.documentElement);
   if (document.body) pin(document.body);
   else document.addEventListener('DOMContentLoaded', () => pin(document.body));
+
+  // Every sheet and dialog is mounted by the framework in a bare <div> it appends to <body>, with no z-index of its own,
+  // while the character's layer sits above the page at 40. Without this they would open underneath her: a dialog would
+  // dim the screen and she would stay bright on top of it. These divs are lifted above her (60) and nothing else changes,
+  // because the box inside them is fixed to the viewport whatever their own position is.
+  const lift = document.createElement('style');
+  lift.textContent = 'body > div:not([style]):not([id]){position:relative;z-index:60}';
+  (document.head || document.documentElement).appendChild(lift);
 }
 import { registerRootComponent } from 'expo';
 
