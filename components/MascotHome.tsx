@@ -366,9 +366,10 @@ export function MascotLayer({ spot }: { spot: { x: number; y: number } | null })
     const hooked = new WeakSet<any>();
     let raf = 0;
     const tick = () => {
+      // the box itself belongs at the top-left corner of what he can see: her own spot is added inside it
       const vv: any = (window as any).visualViewport;
-      const tx = left + (vv ? vv.offsetLeft || 0 : 0);
-      const ty = top + (vv ? vv.offsetTop || 0 : 0);
+      const tx = vv ? vv.offsetLeft || 0 : 0;
+      const ty = vv ? vv.offsetTop || 0 : 0;
       const r = root.getBoundingClientRect();
       const ex = tx - r.left, ey = ty - r.top;
       if (Math.abs(ex) > 0.5 || Math.abs(ey) > 0.5) {
@@ -406,7 +407,7 @@ export function MascotLayer({ spot }: { spot: { x: number; y: number } | null })
       if (mo) mo.disconnect();
       if (raf) cancelAnimationFrame(raf);
     };
-  }, [left, top]);
+  }, [left, top, winW, winH]);
 
   // she is fixed on the screen: scrolling neither moves her nor brings her, only his finger moves her, and only leaving
   // the home screen takes her away (that is decided above, by the active tab). On the web the layer is portalled into
