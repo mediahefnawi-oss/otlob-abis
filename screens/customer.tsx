@@ -455,7 +455,7 @@ function HomeOld({ navigation, edit }: any) {
   return (
     // the page clips anything that would push it wider than the screen: the search field's clear button appears only
     // once he types, and at the field's edge it used to poke past the viewport and make the browser zoom the page out
-    <View style={{ flex: 1, backgroundColor: C.bg, overflow: 'hidden' }}>
+    <View style={{ flex: 1, width: '100%', maxWidth: '100%', backgroundColor: C.bg, overflow: 'hidden' }}>
       {q.trim() ? (
         <FlatList
           data={results}
