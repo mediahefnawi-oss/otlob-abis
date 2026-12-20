@@ -461,10 +461,10 @@ function HomeOld({ navigation, edit }: any) {
           data={results}
           keyExtractor={(p) => p.id}
           ListHeaderComponent={head}
-          contentContainerStyle={{ padding: 16, gap: 12 }}
-          ListEmptyComponent={<Empty icon="search" title="لا توجد نتائج" text="جرّب كلمات بحث أخرى" />}
+          contentContainerStyle={{ gap: 12, paddingBottom: 16 }}
+          ListEmptyComponent={<View style={{ paddingHorizontal: 16 }}><Empty icon="search" title="لا توجد نتائج" text="جرّب كلمات بحث أخرى" /></View>}
           renderItem={({ item, index }) => (
-            <Appear i={index}><ProviderCard p={item} onPress={() => navigation.navigate('Provider', { id: item.id })} /></Appear>
+            <View style={{ paddingHorizontal: 16 }}><Appear i={index}><ProviderCard p={item} onPress={() => navigation.navigate('Provider', { id: item.id })} /></Appear></View>
           )}
         />
       ) : (
