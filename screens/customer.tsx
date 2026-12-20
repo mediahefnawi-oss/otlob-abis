@@ -456,27 +456,28 @@ function HomeOld({ navigation, edit }: any) {
     // the page clips anything that would push it wider than the screen: the search field's clear button appears only
     // once he types, and at the field's edge it used to poke past the viewport and make the browser zoom the page out
     <View style={{ flex: 1, width: '100%', maxWidth: '100%', backgroundColor: C.bg, overflow: 'hidden' }}>
-      {q.trim() ? (
-        <FlatList
-          data={results}
-          keyExtractor={(p) => p.id}
-          ListHeaderComponent={head}
-          contentContainerStyle={{ gap: 12, paddingBottom: 16 }}
-          ListEmptyComponent={<View style={{ paddingHorizontal: 16 }}><Empty icon="search" title="لا توجد نتائج" text="جرّب كلمات بحث أخرى" /></View>}
-          renderItem={({ item, index }) => (
-            <View style={{ paddingHorizontal: 16 }}><Appear i={index}><ProviderCard p={item} onPress={() => navigation.navigate('Provider', { id: item.id })} /></Appear></View>
-          )}
-        />
-      ) : (
-        <ScrollView refreshControl={rc} contentContainerStyle={{ paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
-          {head}
+      {/* one list for both states: the search field lives in the header, and swapping the scroll container rebuilt
+          it, so the field lost the focus and the keyboard closed after the first letter */}
+      <FlatList
+        data={q.trim() ? results : []}
+        keyExtractor={(p) => p.id}
+        ListHeaderComponent={head}
+        refreshControl={rc}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={q.trim() ? { gap: 12, paddingBottom: 16 } : { paddingBottom: 40 }}
+        ListEmptyComponent={q.trim() ? (
+          <View style={{ paddingHorizontal: 16 }}><Empty icon="search" title="لا توجد نتائج" text="جرّب كلمات بحث أخرى" /></View>
+        ) : (
           <View style={{ padding: 20, paddingTop: 12 }}>
             {order.map((id) => { const node = sec[id]; return node ? <React.Fragment key={id}>{frame(id, node)}</React.Fragment> : null; })}
             {edit && addSlot(order[order.length - 1] || 'ads', 'أضف إعلان أسفل الصفحة')}
             {edit && <View style={{ height: 90 }} />}
           </View>
-        </ScrollView>
-      )}
+        )}
+        renderItem={({ item, index }) => (
+          <View style={{ paddingHorizontal: 16 }}><Appear i={index}><ProviderCard p={item} onPress={() => navigation.navigate('Provider', { id: item.id })} /></Appear></View>
+        )}
+      />
 
       {!edit && <PremiumBar navigation={navigation} bottom={cartCount > 0 && !q ? 82 : 12} />}
       {!edit && cartCount > 0 && !q && (
