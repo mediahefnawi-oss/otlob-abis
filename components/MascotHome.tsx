@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, PanResponder, Platform, Pressable, Text, View } from 'react-native';
+import { Animated, Easing, PanResponder, Platform, Pressable, Text, useWindowDimensions, View } from 'react-native';
 import { Image } from 'expo-image';
 import { useStore } from '../lib/store';
 import { ensureMascotPrefs, mascotPrefs, subscribeMascotPrefs } from '../lib/mascotPrefs';
@@ -241,14 +241,27 @@ export function MascotOnHeader({ headerH, width }: { headerH: number; width: num
  */
 export function MascotBesideSearch({ children }: { children: React.ReactNode }) {
   const { placement, size, frame, enabled, drag, stay, staySec } = useMascotCfg();
+  const { width: winW } = useWindowDimensions();
+  const holder = useRef<View>(null);
+  const [spotX, setSpotX] = useState<number | null>(null);
+  const place = () => { holder.current?.measureInWindow((x) => setSpotX(Math.round(x))); };
+  useEffect(() => { if (enabled && placement === 'row') place(); }, [enabled, placement, winW, size]);
   if (!enabled || placement !== 'row') return <>{children}</>;
   const w = Math.round(size * 0.72);
-  const bounds = { minX: -2, maxX: Math.max(0, 120), minY: -Math.round(size * 0.35), maxY: 4 };
+  // she follows the finger both ways, and the limits come from where she actually stands and the real screen width:
+  // she can cross the screen but never leaves it, so nothing she does can widen the page or push it sideways
+  const edge = 4;
+  const bounds = {
+    minX: spotX === null ? 0 : -Math.max(0, spotX - edge),
+    maxX: spotX === null ? 0 : Math.max(0, winW - (spotX + w) - edge),
+    minY: -Math.round(size * 0.35),
+    maxY: 4,
+  };
   return (
     <View style={{ flexDirection: 'row', alignItems: 'flex-end' }}>
       {/* her box adds no height to the row: the row stays exactly as tall as the search field, so the field sits right
           under the arc with no gap, and she stands beside it instead of pushing the page down */}
-      <View style={{ width: w + 8, height: 1 }}>
+      <View ref={holder} onLayout={place} style={{ width: w + 8, height: 1 }}>
         <View style={{ position: 'absolute', left: 0, bottom: -4 }}>
           <Her size={size} frame={frame} bounds={bounds} onSay={say} drag={drag} stay={stay} staySec={staySec} />
         </View>
