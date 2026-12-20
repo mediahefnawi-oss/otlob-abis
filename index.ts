@@ -20,6 +20,9 @@ if (typeof document !== 'undefined') {
   // while the character's layer sits above the page at 40. Without this they would open underneath her: a dialog would
   // dim the screen and she would stay bright on top of it. These divs are lifted above her (60) and nothing else changes,
   // because the box inside them is fixed to the viewport whatever their own position is.
+  // which build the page is running, in one attribute, so a stale tab is told apart from a fresh one without guessing
+  document.documentElement.setAttribute('data-build', 'mascot-4');
+
   const lift = document.createElement('style');
   lift.textContent = 'body > div:not([style]):not([id]){position:relative;z-index:60}';
   (document.head || document.documentElement).appendChild(lift);
