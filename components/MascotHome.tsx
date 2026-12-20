@@ -353,16 +353,21 @@ export function MascotLayer({ spot }: { spot: { x: number; y: number } | null })
     minY: -Math.max(0, top - edge),
     maxY: Math.max(0, winH - (top + h) - edge),
   };
-  // she belongs to the header: the layer rides the document, so she goes up and away with the page as he scrolls down
-  // and comes back with it as he scrolls up. Only a finger drag moves her, and only leaving the home screen takes her
-  // away (that is decided above, by the active tab).
+  // she is fixed on the screen: scrolling neither moves her nor brings her, only his finger moves her, and only leaving
+  // the home screen takes her away (that is decided above, by the active tab). On the web the layer is portalled into
+  // <body> and pinned to the viewport, so no wrapper above her can become her containing block and no scroll can move
+  // her.
   const layer = (
-    <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, overflow: 'hidden', zIndex: 40 }}>
+    <View pointerEvents="box-none" style={{ position: (Platform.OS === 'web' ? 'fixed' : 'absolute') as any, left: 0, right: 0, top: 0, bottom: 0, overflow: 'hidden', zIndex: 40 }}>
       <View style={{ position: 'absolute', left, top }}>
         <Her size={size} frame={frame} bounds={bounds} onSay={say} drag={drag} stay={stay} staySec={staySec} />
       </View>
     </View>
   );
+  if (Platform.OS === 'web' && typeof document !== 'undefined' && document.body) {
+    const { createPortal } = require('react-dom');
+    return createPortal(layer, document.body);
+  }
   return layer;
 }
 
