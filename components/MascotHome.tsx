@@ -212,7 +212,11 @@ function Her({ size, frame, bounds, onSay, drag, stay, staySec }: {
 let spotState: { x: number; y: number } | null = null;
 let scrollState = 0;
 let spotSubs: Array<() => void> = [];
-export function setMascotSpot(s: { x: number; y: number } | null) { spotState = s; spotSubs.forEach((f) => f()); }
+export function setMascotSpot(s: { x: number; y: number } | null) {
+  // she keeps the spot she has: a missing or off-screen measurement never takes her away while the home screen is up
+  if (!s) return;
+  spotState = s; spotSubs.forEach((f) => f());
+}
 export function setMascotScroll(y: number) { if (y !== scrollState) { scrollState = y; spotSubs.forEach((f) => f()); } }
 
 /**
@@ -280,7 +284,22 @@ export function MascotBesideSearch({ children, onSpot }: { children: React.React
     // the slot can exist before the header has its final size: a measurement taken then puts her in the wrong place,
     // so a spot is only accepted once it looks like a real row position, and it is re-taken after layout and on resize
     const take = (s: { x: number; y: number } | null) => { if (s && s.y > 20 && s.x >= 0) onSpot(s); };
-    if (Platform.OS === 'web') { const el = document.querySelector('[data-testid="mascot-slot-row"]'); if (el) { const r = el.getBoundingClientRect(); if (r.width > 0) { take({ x: Math.round(r.left), y: Math.round(r.top) }); return; } } }
+    if (Platform.OS === 'web') {
+      const el = document.querySelector('[data-testid="mascot-slot-row"]');
+      if (el) {
+        const r = el.getBoundingClientRect();
+        if (r.width > 0) {
+          // how far the page and every list above her are scrolled right now: added back, the measurement is the spot
+          // she rests in when everything is at the top, whatever the scroll happens to be at the moment she is measured
+          let scrolled = 0;
+          let n: any = el.parentElement;
+          while (n && n !== document.body) { scrolled += n.scrollTop || 0; n = n.parentElement; }
+          scrolled += window.scrollY || 0;
+          take({ x: Math.round(r.left), y: Math.round(r.top + scrolled) });
+          return;
+        }
+      }
+    }
     spotOf(holder.current, take);
   };
   const { width: winW } = useWindowDimensions();
@@ -288,7 +307,14 @@ export function MascotBesideSearch({ children, onSpot }: { children: React.React
     if (!(enabled && placement === 'row')) return;
     place();
     const t1 = setTimeout(place, 250), t2 = setTimeout(place, 800), t3 = setTimeout(place, 1800);
-    return () => { clearTimeout(t1); clearTimeout(t2); clearTimeout(t3); };
+    // scrolling never hides her: it only gives the slot another chance to be measured if it ever was not
+    let tick: any = null;
+    const onScroll = () => { if (tick) return; tick = setTimeout(() => { tick = null; place(); }, 200); };
+    if (Platform.OS === 'web' && typeof document !== 'undefined') document.addEventListener('scroll', onScroll, true);
+    return () => {
+      clearTimeout(t1); clearTimeout(t2); clearTimeout(t3); if (tick) clearTimeout(tick);
+      if (Platform.OS === 'web' && typeof document !== 'undefined') document.removeEventListener('scroll', onScroll, true);
+    };
   }, [enabled, placement, size, winW]);
   if (!enabled || placement !== 'row') return <>{children}</>;
   const w = Math.round(size * 0.72);
