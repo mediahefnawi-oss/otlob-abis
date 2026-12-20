@@ -52,8 +52,7 @@ export function useMascotCfg() {
   const server: any = ((db.settings || {}).mascot || {}) as any;
   const m: any = { ...mascotPrefs() };
   Object.keys(server).forEach((k) => { if (server[k] !== undefined && server[k] !== null) m[k] = server[k]; });
-  const forced = (globalThis as any).__PLACEMENT;
-  const placement: Placement = forced === 'header' || forced === 'edge' || forced === 'row' || forced === 'dock' ? forced : m.placement === 'edge' || m.placement === 'row' || m.placement === 'dock' ? m.placement : 'header';
+  const placement: Placement = m.placement === 'edge' || m.placement === 'row' || m.placement === 'dock' ? m.placement : 'header';
   const n = Number(m.size);
   const size = Number.isFinite(n) && n > 0 ? Math.max(60, Math.min(104, Math.round(n))) : 72;
   const frame: Frame = m.frame === 'disc' || m.frame === 'ring' ? m.frame : 'none';
@@ -297,7 +296,11 @@ export function MascotBesideSearch({ children, onSpot }: { children: React.React
     <View style={{ flexDirection: 'row', alignItems: 'flex-end' }}>
       {/* her box adds no height to the row and keeps the same reserved width, so the field is exactly as long as before.
           It only measures where she stands now; she is drawn in the layer above the page. */}
-      <View ref={holder} testID="mascot-slot-row" onLayout={place} style={{ width: w + 8, height: 1 }} />
+      <View style={{ width: w + 8, height: 1 }}>
+        {/* her exact box, invisible: the layer draws her, but the header still holds the same space and this is the
+            reference point that is measured, so her resting spot is the one she always had */}
+        <View ref={holder} testID="mascot-slot-row" onLayout={place} pointerEvents="none" style={{ position: 'absolute', left: 0, bottom: -4, width: w, height: size }} />
+      </View>
       <View style={{ flex: 1 }}>{children}</View>
     </View>
   );
