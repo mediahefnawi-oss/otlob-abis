@@ -328,9 +328,10 @@ export function MascotLayer({ spot }: { spot: { x: number; y: number } | null })
     maxY: Math.max(0, winH - (top + h) - edge),
   };
   // she stays where she is on the screen for as long as the home screen is showing, scrolling or not: only leaving the
-  // home screen takes her away (that is decided above, by the active tab)
+  // home screen takes her away (that is decided above, by the active tab). On the web the layer is pinned to the
+  // viewport, not to the page, so no scroll on the document or on any inner list can carry her away with the content.
   return (
-    <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, overflow: 'hidden', zIndex: 40 }}>
+    <View pointerEvents="box-none" style={{ position: (Platform.OS === 'web' ? 'fixed' : 'absolute') as any, left: 0, right: 0, top: 0, bottom: 0, overflow: 'hidden', zIndex: 40 }}>
       <View style={{ position: 'absolute', left, top }}>
         <Her size={size} frame={frame} bounds={bounds} onSay={say} drag={drag} stay={stay} staySec={staySec} />
       </View>
