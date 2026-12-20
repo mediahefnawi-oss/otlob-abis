@@ -212,20 +212,12 @@ function Her({ size, frame, bounds, onSay, drag, stay, staySec }: {
 let spotState: { x: number; y: number } | null = null;
 let scrollState = 0;
 let spotSubs: Array<() => void> = [];
-let scrollSubs: Array<() => void> = [];
 export function setMascotSpot(s: { x: number; y: number } | null) {
   // she keeps the spot she has: a missing or off-screen measurement never takes her away while the home screen is up
   if (!s) return;
   spotState = s; spotSubs.forEach((f) => f());
 }
-/**
- * The home list reports how far it has been scrolled, on the phone and on the web alike. That is what tells the layer
- * whether her place in the header is still on the screen: one rule for both, not a measurement only the browser can take.
- */
-export function setMascotScroll(y: number) {
-  if (!Number.isFinite(y) || y === scrollState) return;
-  scrollState = y; scrollSubs.forEach((f) => f());
-}
+export function setMascotScroll(y: number) { if (y !== scrollState) { scrollState = y; spotSubs.forEach((f) => f()); } }
 
 /**
  * The overlay that lives at the app root, above the navigator, so she can be dragged over the tab bar and stay with
@@ -361,51 +353,14 @@ export function MascotLayer({ spot }: { spot: { x: number; y: number } | null })
     minY: -Math.max(0, top - edge),
     maxY: Math.max(0, winH - (top + h) - edge),
   };
-  // She belongs to the header: while her place in it is on the screen she stays in her spot, and the moment it has left
-  // the screen she goes with it, so she is never left standing over the cards further down the list. Two reports decide
-  // it, and if either says she is gone she is gone: the home list's own scroll offset (the phone and the web alike), and,
-  // on the web, the real box of her slot on the screen.
-  const [listOn, setListOn] = useState(true);
-  const [domOn, setDomOn] = useState(true);
-  useEffect(() => {
-    const read = () => {
-      const at = spot.y - scrollState;                     // where her place sits on the screen right now
-      const on = at + h > 0 && at < winH;
-      setListOn((v) => (v === on ? v : on));
-    };
-    scrollSubs.push(read);
-    read();
-    return () => { scrollSubs = scrollSubs.filter((f) => f !== read); };
-  }, [spot.y, winH, h]);
-  useEffect(() => {
-    if (Platform.OS !== 'web' || typeof document === 'undefined') return;
-    const read = () => {
-      const slot: any = document.querySelector('[data-testid="mascot-slot-row"]');
-      if (!slot || typeof slot.getBoundingClientRect !== 'function') return;
-      const sr = slot.getBoundingClientRect();
-      const on = sr.bottom > 0 && sr.top < (window.innerHeight || 0);
-      setDomOn((v) => (v === on ? v : on));
-    };
-    read();
-    document.addEventListener('scroll', read, true);
-    window.addEventListener('scroll', read, true);
-    window.addEventListener('resize', read);
-    return () => {
-      document.removeEventListener('scroll', read, true);
-      window.removeEventListener('scroll', read, true);
-      window.removeEventListener('resize', read);
-    };
-  }, [left, top, winW, winH]);
-  const slotOn = listOn && domOn;
-
-  // She is fixed on the screen: scrolling neither moves her nor brings her, only his finger moves her, and only leaving
-  // the home screen takes her away (that is decided above, by the active tab). On the web the layer is portalled into
-  // <body> and pinned to the viewport, so no wrapper above her can become her containing block. Nothing writes a
-  // transform to it: the browser's own fixed positioning is the only thing that places it, so no correction can build up
-  // and carry her down the page as he scrolls.
+  // She stays where she is: fixed on the screen for as long as the home is up, never faded out with the header, never
+  // brought back by a scroll, and moved by nothing but his finger (leaving the home screen is decided above, by the
+  // active tab). On the web the layer is portalled into <body> and pinned to the viewport, so no wrapper above her can
+  // become her containing block. Nothing writes a transform to it either: the browser's own fixed positioning is the
+  // only thing that places it, so no correction can build up and carry her down the page as he scrolls.
   const layer = (
     <View pointerEvents="box-none" style={{ position: (Platform.OS === 'web' ? 'fixed' : 'absolute') as any, left: 0, right: 0, top: 0, bottom: 0, overflow: 'hidden', zIndex: 40 }}>
-      <View pointerEvents={slotOn ? 'auto' : 'none'} style={{ position: 'absolute', left, top, opacity: slotOn ? 1 : 0 }}>
+      <View style={{ position: 'absolute', left, top }}>
         <Her size={size} frame={frame} bounds={bounds} onSay={say} drag={drag} stay={stay} staySec={staySec} />
       </View>
     </View>
