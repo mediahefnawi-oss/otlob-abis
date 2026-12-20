@@ -330,13 +330,22 @@ export function MascotLayer({ spot }: { spot: { x: number; y: number } | null })
   // she stays where she is on the screen for as long as the home screen is showing, scrolling or not: only leaving the
   // home screen takes her away (that is decided above, by the active tab). On the web the layer is pinned to the
   // viewport, not to the page, so no scroll on the document or on any inner list can carry her away with the content.
-  return (
+  const layer = (
     <View pointerEvents="box-none" style={{ position: (Platform.OS === 'web' ? 'fixed' : 'absolute') as any, left: 0, right: 0, top: 0, bottom: 0, overflow: 'hidden', zIndex: 40 }}>
       <View style={{ position: 'absolute', left, top }}>
         <Her size={size} frame={frame} bounds={bounds} onSay={say} drag={drag} stay={stay} staySec={staySec} />
       </View>
     </View>
   );
+  // on the web the layer is portalled straight into <body>, outside the app root: nothing between her and the viewport
+  // can become her containing block (a transform, filter, perspective, contain or will-change anywhere above her would
+  // turn the fixed layer back into an absolute one), and she is pinned to the viewport, so no scroll on the document or
+  // on any inner list can carry her away with the content.
+  if (Platform.OS === 'web' && typeof document !== 'undefined' && document.body) {
+    const { createPortal } = require('react-dom');
+    return createPortal(layer, document.body);
+  }
+  return layer;
 }
 
 /** the line that sits in the search field: her own lines take turns while the field is empty, and her tap talks there */
