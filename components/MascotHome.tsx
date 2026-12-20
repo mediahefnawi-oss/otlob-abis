@@ -4,6 +4,7 @@ import { Image } from 'expo-image';
 import { useStore } from '../lib/store';
 import { ensureMascotPrefs, mascotPrefs, subscribeMascotPrefs } from '../lib/mascotPrefs';
 import { useActiveTab } from '../lib/wide';
+import { navigationRef } from '../lib/nav';
 
 /**
  * The character on the customer home, in the three places the owner picked:
@@ -29,7 +30,7 @@ export const MASCOT_LINES = [
 const LEGACY_LINES = ['اطلب من كرم الشام', 'اطلب من بافلو برجر', 'اطلب من بلبن'];
 export const HOLD_LINE = 'براحة عليّ!';
 export const BACK_LINE = 'تحت أمرك';
-export const TAP_LINE = 'أيوه؟';
+export const TAP_LINE = 'أيوه؟ — نسخة 4';
 
 /** one listener: whoever shows the search field hears what she says and puts it there */
 let sayListener: ((t: string) => void) | null = null;
@@ -226,11 +227,24 @@ export function setMascotScroll(y: number) { if (y !== scrollState) { scrollStat
 export function MascotOverlay() {
   const { enabled, placement, m } = useMascotCfg();
   const tab = useActiveTab();
+  const [route, setRoute] = useState<string | null>(null);
   const [, bump] = useState(0);
   useEffect(() => { const f = () => bump((n) => n + 1); spotSubs.push(f); return () => { spotSubs = spotSubs.filter((x) => x !== f); }; }, []);
+  // The screen he is on, not only the tab: the shops list and a shop's own page open inside the home tab, so asking for
+  // the tab alone said "home" on every one of them and she stood on the shops and on the menu too. The home is the
+  // "Main" screen with the home tab picked; any screen opened on top of it is a different route.
+  useEffect(() => {
+    const read = () => { try { setRoute(navigationRef.getCurrentRoute()?.name || null); } catch { setRoute(null); } };
+    read();
+    const t1 = setTimeout(read, 300), t2 = setTimeout(read, 1500);
+    let a: any = null, b: any = null;
+    try { a = navigationRef.addListener('state', read); b = navigationRef.addListener('ready', read); } catch { /* the navigator is not up yet */ }
+    return () => { clearTimeout(t1); clearTimeout(t2); try { a?.(); b?.(); } catch { /* gone */ } };
+  }, []);
   // he keeps her on the home screen, so anywhere else she is gone; 'all' is his own setting for every screen.
   // The dock placement belongs to the tab bar, not to this layer.
-  if (!enabled || placement === 'dock' || (m.place !== 'all' && tab !== 'home')) return null;
+  const onHome = route == null ? tab === 'home' : (route === 'Main' && tab === 'home');
+  if (!enabled || placement === 'dock' || (m.place !== 'all' && !onHome)) return null;
   return <MascotLayer spot={spotState} />;
 }
 
