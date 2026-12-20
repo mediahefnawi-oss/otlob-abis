@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { DeliveryPin } from '../components/Location';
-import { MascotOnHeader, MascotBesideSearch, useSearchVoice } from '../components/MascotHome';
+import { MascotOnHeader, MascotBesideSearch, setMascotSpot, setMascotScroll, useSearchVoice } from '../components/MascotHome';
 import { VehiclePicker } from '../components/Delivery';
 import { OfferBadge, TodayOffers, ShopOfferTag } from '../components/Offers';
 import { ShopRatingsSheet } from '../components/Ratings';
@@ -182,6 +182,7 @@ function HomeOld({ navigation, edit }: any) {
   const [hw, setHw] = useState(400);
   // her lines take turns in the search field while it is empty, and her tap talks there
   const voice = useSearchVoice(!q.trim());
+  // where she rests: measured here by the slot that holds her place, drawn by the overlay at the app root
   const addrOn = true; // switch "homeAddress": the address in the header can be tapped and changed
   const insets = useSafeAreaInsets();
   const provs = db.providers.filter((p) => p.status === 'active');
@@ -423,7 +424,7 @@ function HomeOld({ navigation, edit }: any) {
           notch. The artwork keeps its own proportions below it, which keeps the gold arc whole.
           On Android insets.top is 0 (the window is edge to edge), so the real status bar height comes from StatusBar;
           iOS uses the safe-area inset and the web adds nothing. */}
-      <View style={{ backgroundColor: '#0B4A22', paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 24) : Platform.OS === 'ios' ? insets.top : 0 }}>
+      <View style={{ backgroundColor: '#0B4A22', paddingTop: typeof (globalThis as any).__SBH === 'number' ? (globalThis as any).__SBH : Platform.OS === 'android' ? (StatusBar.currentHeight || 24) : Platform.OS === 'ios' ? insets.top : 0 }}>
       <View style={{ width: '100%', aspectRatio: 841 / 330, backgroundColor: '#0B4A22', overflow: 'hidden' }} onLayout={(e) => setHw(e.nativeEvent.layout.width)}>
         <Image source={require('../assets/images/home/header.webp')} style={{ position: 'absolute', left: 0, top: 0, width: '100%', height: '100%' }} resizeMode="stretch" />
         <View style={{ position: 'absolute', left: 0, right: 0, top: hw * 0.035, alignItems: 'center' }} pointerEvents="none">
@@ -442,11 +443,11 @@ function HomeOld({ navigation, edit }: any) {
         </Pressable>
       </View>
       </View>
-      <MascotOnHeader headerH={Math.round(hw * 330 / 841)} width={hw} />
+      <MascotOnHeader headerH={Math.round(hw * 330 / 841)} width={hw} onSpot={setMascotSpot} />
       {edit && <View style={{ backgroundColor: C.gold, paddingVertical: 6, paddingHorizontal: 12 }}><T w="black" size={12} color={C.dark} align="center">وضع التعديل — دوس على أي قسم عشان تحرّكه أو تخفيه أو تغيّر شكله</T></View>}
       {/* the field sits centred in the band between the arc and the banner: the space above it equals the space below */}
       <View pointerEvents={edit ? 'none' : 'auto'} style={{ paddingHorizontal: 20, marginTop: 9 }}>
-        <MascotBesideSearch>
+        <MascotBesideSearch onSpot={setMascotSpot}>
           <SearchBar value={q} onChange={setQ} placeholder={voice || 'ابحث عن مطعم أو متجر أو خدمة ...'} />
         </MascotBesideSearch>
       </View>
@@ -462,6 +463,8 @@ function HomeOld({ navigation, edit }: any) {
         data={q.trim() ? results : []}
         keyExtractor={(p) => p.id}
         ListHeaderComponent={head}
+        onScroll={(e) => setMascotScroll(e.nativeEvent.contentOffset.y)}
+        scrollEventThrottle={16}
         refreshControl={rc}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={q.trim() ? { gap: 12, paddingBottom: 16 } : { paddingBottom: 40 }}
