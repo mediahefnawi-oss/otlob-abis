@@ -70,8 +70,15 @@ const subs = new Set<() => void>();
 export const subscribeTheme = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };
 export const getThemeId = () => themeId;
 export const themeFlags = () => flags;
+/** A preview build (the «ثيم مارو» test): the theme button and the مارو default show only there, never on otlobabis.com. */
+export const isThemePreview = () =>
+  process.env.EXPO_PUBLIC_THEME_PREVIEW === '1' ||
+  (typeof window !== 'undefined' && !!window.location && /\.vercel\.app$/.test(window.location.hostname));
+const previewChoice = () => { try { return (globalThis as any).localStorage?.getItem('ab_theme_choice') || ''; } catch { return ''; } };
 /** Changes the shared palette in place. Screens read C when they render, so a re-render (the navigator is keyed on the theme) picks it up. */
 export function applyTheme(id?: string) {
+  // the preview opens on مارو so he sees it straight away; the button switches back to الأصلي and that choice sticks
+  if (isThemePreview() && (!id || id === 'default') && !previewChoice()) id = 'maro';
   const t = THEMES.find((x) => x.id === id) || THEMES[0];
   themeId = t.id;
   Object.assign(C, { dark: t.dark, dark2: t.dark2, dark3: t.dark3, gold: t.gold, goldDeep: t.goldDeep, goldSoft: t.goldSoft,

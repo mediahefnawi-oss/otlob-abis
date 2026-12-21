@@ -53,6 +53,9 @@
     "scheme": "otlobabis",
     "plugins": [
       "expo-secure-store"
-    ]
+    ],
+    "experiments": {
+      "baseUrl": "/preview"
+    }
   }
 }
