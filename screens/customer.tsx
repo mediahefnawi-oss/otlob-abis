@@ -12,7 +12,7 @@ import Animated, { FadeInDown } from 'react-native-reanimated';
 import { C, R, shadow } from '../lib/theme';
 import {
   T, Icon, Logo, SearchBar, Card, Chip, Btn, Appear, EmojiBubble, Empty, Segmented, Stepper, Header, Field, SectionTitle,
-  toast, IconBtn, Pill, openWhats, Sheet,
+  toast, IconBtn, Pill, openWhats, Sheet, confirmDialog,
 } from '../components/ui';
 import { ProviderCard, OrderCard, ApptCard } from '../components/Cards';
 import { AreaTag } from '../components/Cards';
@@ -21,7 +21,7 @@ import { ProductPhoto } from '../components/Quote';
 import { CouponBox } from '../components/Coupons';
 import { ProductSheet } from '../components/ProductSheet';
 import {
-  useStore, useMe, placeRequestOrder, labRequest, cartAdd, cartDetails, placeOrder, placeCustomOrder, refresh, slotTaken, bookAppointment, requestClinicSlot, deliveryOpen, feeFor, kmInfoFor, premiumEstimate } from '../lib/store';
+  useStore, useMe, placeRequestOrder, labRequest, cartAdd, cartDetails, placeOrder, placeCustomOrder, refresh, slotTaken, bookAppointment, requestClinicSlot, deliveryOpen, feeFor, kmInfoFor, premiumEstimate, useActingFor, setActingFor, cartClear } from '../lib/store';
 import { pickImage, canPickImage } from '../lib/pickImage';
 import { catIconUrl, providerCoverUrl, homeCoverUrl, apiGates } from '../lib/api';
 import { HomeBlocksView, BlocksManager } from '../components/HomeBlocks';
@@ -155,11 +155,27 @@ function useGates(): Record<string, { message: string; until: number | null }> {
 const rows3 = <X,>(l: X[]): X[][] => { const r: X[][] = []; for (let i = 0; i < l.length; i += 3) r.push(l.slice(i, i + 3)); return r; };
 
 /** The owner's switch "homeNew" picks the new home; switched off, the old one below is shown exactly as before. */
+/** The owner is ordering for a customer: a strip on top so the order can never be mistaken for his own. */
+export function ActingForBanner() {
+  const acting = useActingFor();
+  if (!acting) return null;
+  return (
+    <Pressable onPress={() => confirmDialog({ title: 'إلغاء الطلب باسم العميل؟', message: `هيتم إلغاء الطلب باسم ${acting.name} وتفضل السلة زي ما هي.`, confirmText: 'إلغاء الطلب', onConfirm: () => { setActingFor(null); cartClear(); } })}
+      style={{ backgroundColor: C.gold, paddingHorizontal: 14, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+      <Icon name="person" size={15} color={C.dark} />
+      <T w="bold" size={12.5} color={C.dark} style={{ flex: 1 }}>بتطلب لـ {acting.name} — {acting.phone}</T>
+      <T w="bold" size={11.5} color={C.dark}>إلغاء</T>
+    </Pressable>
+  );
+}
 export function HomeScreen({ navigation }: any) {
-  const { db } = useStore();
-  const rc = useRC();
   // the owner's design is now the only customer home (the "homeNew" layout was removed)
-  return <HomeOld navigation={navigation} />;
+  return (
+    <View style={{ flex: 1 }}>
+      <ActingForBanner />
+      <HomeOld navigation={navigation} />
+    </View>
+  );
 }
 /** The owner edits the home on the real home screen (tap a section: move, hide, change the icons' look, add an ad). */
 export function HomeEditScreen({ navigation }: any) {
@@ -795,9 +811,10 @@ export function CartScreen({ navigation }: any) {
   const { db, cart } = useStore();
   const me = useMe()!;
   const det = cartDetails(db, cart);
-  const [name, setName] = useState(me.name);
-  const [phone, setPhone] = useState(me.phone);
-  const [address, setAddress] = useState(me.address);
+  const acting = useActingFor();
+  const [name, setName] = useState(acting?.name || me.name);
+  const [phone, setPhone] = useState(acting?.phone || me.phone);
+  const [address, setAddress] = useState(acting?.address || me.address);
   const [notes, setNotes] = useState('');
   const [busy, setBusy] = useState(false);
   const [sel, setSel] = useState<Product | null>(null);

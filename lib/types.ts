@@ -287,6 +287,7 @@ export interface Settings {
   autoAssign: boolean;
   supportPhone: string;
   supportPhones?: string[]; // the owner's WhatsApp support lines (the first is supportPhone)
+  supportLines?: { name: string; phone: string }[]; // each line with the name shown next to it
   supportName: string;
   loginImageV?: number; // 0 / missing = the original picture
   appIconV?: number; // 0 / missing = the built-in icon

@@ -62,11 +62,14 @@ export interface State {
   cartVehicle: string; // the delivery means the customer chose for this order ('' = none: the plain route price)
   cartDest: CartDest; // where the order being made goes: the saved spot, or another address (optionally with its own pin)
   syncError: string | null; // shown as a banner when the app could not refresh from the server
+  actingFor: ActingFor | null; // the owner is ordering FOR a customer: never a session as that customer
   ready: boolean;
 }
 
 export type CartDest = { pin?: { lat: number; lng: number } };
-let state: State = { db: buildSeed(), userId: null, cart: [], cartDest: {}, cartVehicle: '', ready: false, syncError: null };
+/** The customer an order is being placed for (the owner only; see setActingFor). */
+export type ActingFor = { id: string; name: string; phone: string; address: string };
+let state: State = { db: buildSeed(), userId: null, cart: [], cartDest: {}, cartVehicle: '', ready: false, syncError: null, actingFor: null };
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 const setState = (p: Partial<State>) => {
@@ -94,6 +97,9 @@ const destBody = () => ({ ...(state.cartVehicle ? { vehicle: state.cartVehicle }
 const pinError = (): string | null => (mapRequired() && !state.cartDest.pin ? 'حدد موقع التوصيل على الخريطة أولاً' : null);
 export const useStore = () => useSyncExternalStore(subscribe, getState, getState);
 
+/** The owner picks a customer and orders for him: the screens use that customer's contact and the server records who placed it. */
+export const setActingFor = (v: ActingFor | null) => setState({ actingFor: v });
+export const useActingFor = (): ActingFor | null => useStore().actingFor || null;
 export const useMe = (): User | null => {
   const s = useStore();
   return s.userId ? s.db.users.find((u) => u.id === s.userId) || null : null;
@@ -192,7 +198,7 @@ function mirrorUser(s: ServerUser) {
 }
 
 const settingsKey = (x: Partial<Settings>) =>
-  JSON.stringify([x.homeLayout || null, x.appEnabled, x.maintenanceMessage, x.announcement, x.autoAssign, x.supportPhone, x.supportPhones || null, x.supportName, x.loginImageV || 0, x.appIconV || 0, x.apkUrl || '', x.update || null, x.catIconV || {}, x.homeCoverV || 0, x.homeBlocks || null, x.premium || null, x.welcomeLogoV || 0, x.credits || null, x.hours || null, x.tzOffsetMin || 0, x.theme || 'default', x.delivery || null, x.map || null, x.ui || null, x.privacy || null, x.features || null]);
+  JSON.stringify([x.homeLayout || null, x.appEnabled, x.maintenanceMessage, x.announcement, x.autoAssign, x.supportPhone, x.supportPhones || null, x.supportLines || null, x.supportName, x.loginImageV || 0, x.appIconV || 0, x.apkUrl || '', x.update || null, x.catIconV || {}, x.homeCoverV || 0, x.homeBlocks || null, x.premium || null, x.welcomeLogoV || 0, x.credits || null, x.hours || null, x.tzOffsetMin || 0, x.theme || 'default', x.delivery || null, x.map || null, x.ui || null, x.privacy || null, x.features || null]);
 
 let clockSkewMs = 0; // server clock minus this phone's clock, so a wrong phone clock cannot open or close the app by itself
 function applySettings(c: CentralSettings) {
@@ -204,6 +210,9 @@ function applySettings(c: CentralSettings) {
     autoAssign: c.autoAssign,
     supportPhone: c.supportPhone,
     supportPhones: Array.isArray(c.supportPhones) && c.supportPhones.length ? c.supportPhones.map(String) : (c.supportPhone ? [c.supportPhone] : []),
+    supportLines: Array.isArray(c.supportLines) && c.supportLines.length
+      ? c.supportLines.map((l) => ({ name: String(l.name || ''), phone: String(l.phone || '') }))
+      : (Array.isArray(c.supportPhones) && c.supportPhones.length ? c.supportPhones.map((p) => ({ name: '', phone: String(p) })) : (c.supportPhone ? [{ name: c.supportName || '', phone: c.supportPhone }] : [])),
     supportName: c.supportName,
     loginImageV: c.loginImageV || 0,
     appIconV: c.appIconV || 0,
@@ -853,7 +862,7 @@ export async function placeOrder(me: User, info: { name: string; phone: string; 
   try {
     const r = await apiCheckout({
       name: info.name.trim(), phone: normPhone(info.phone), address: info.address.trim(), notes: info.notes.trim(),
-      lines: state.cart.map((l) => ({ productId: l.productId, qty: l.qty, ...(l.size ? { size: l.size } : {}), ...((l.opts || []).length ? { opts: l.opts } : {}) })), ...(info.coupon ? { coupon: info.coupon } : {}), ...(info.scheduledFor ? { scheduledFor: info.scheduledFor } : {}), ...(info.pool ? { pool: true } : {}), ...destBody(),
+      lines: state.cart.map((l) => ({ productId: l.productId, qty: l.qty, ...(l.size ? { size: l.size } : {}), ...((l.opts || []).length ? { opts: l.opts } : {}) })), ...(info.coupon ? { coupon: info.coupon } : {}), ...(info.scheduledFor ? { scheduledFor: info.scheduledFor } : {}), ...(info.pool ? { pool: true } : {}), ...(state.actingFor ? { forCustomerId: state.actingFor.id } : {}), ...destBody(),
     });
     mutate((db) => {
       db.orders = upsertById(db.orders, r.orders as Order[]);
@@ -862,6 +871,7 @@ export async function placeOrder(me: User, info: { name: string; phone: string; 
     });
     saveCart([]);
     setCartDest({});
+    if (state.actingFor) setState({ actingFor: null }); // the order is placed: back to the office
     return { ok: true, invoiceId: String(r.invoice.id), orderIds: (r.orders as Order[]).map((x) => String(x.id)) };
   } catch (e) {
     return { ok: false, error: errMsg(e) };

@@ -570,12 +570,27 @@ module.exports = function registerOrderRoutes(app, { pool, auth, authAny, roles,
     res.json({ code: ev.coupon.code, discount: ev.discount, kind: ev.coupon.kind, value: Number(ev.coupon.value) });
   }));
 
-  app.post('/api/orders/checkout', auth, roles('customer'), guard(async (req, res) => {
-    await requireOpen();
-    await regionClose.assertOpen(pool, Number(req.auth.sub), fail); // the customer's area is closed for a while (switch "regionClose")
+  app.post('/api/orders/checkout', auth, roles('customer', 'admin'), guard(async (req, res) => {
     const b = req.body || {};
+    // The office can place an order FOR a customer (a customer who cannot order himself). It is never a session as that
+    // customer: the order is created on his account, the office account is recorded on it, and nothing of his is exposed.
+    let customerId = Number(req.auth.sub);
+    let placedBy = null;
+    if (req.auth.role === 'admin') {
+      // the owner's own account only: a manager or a supervisor, even with «الطلبات», never orders in a customer's name
+      if (req.auth.baseRole !== 'admin') throw fail(403, 'الطلب باسم العميل متاح للمالك فقط');
+      const want = positiveId(b.forCustomerId);
+      if (!want) throw fail(400, 'اختار العميل اللي بتطلب له');
+      const c = await pool.query("SELECT id, status FROM users WHERE id=$1 AND role='customer' AND deleted_at IS NULL", [want]);
+      if (!c.rowCount) throw fail(404, 'حساب العميل غير موجود');
+      if (c.rows[0].status !== 'active') throw fail(409, 'حساب العميل غير مفعّل');
+      customerId = Number(want);
+      placedBy = { id: String(req.auth.sub), at: Date.now() };
+    }
+    await requireOpen();
+    await regionClose.assertOpen(pool, customerId, fail); // the customer's area is closed for a while (switch "regionClose")
     const dest = await destRule(b);
-    await rememberSpot(Number(req.auth.sub), dest);
+    await rememberSpot(customerId, dest);
     const name = String(b.name || '').trim();
     if (name.length < 3) throw fail(400, 'اكتب الاسم بالكامل');
     const { address, phone } = checkContact(b);
@@ -585,20 +600,20 @@ module.exports = function registerOrderRoutes(app, { pool, auth, authAny, roles,
     const wantPool = b.pool === true && !scheduledFor && (await poolLib.on(pool));
     const groups = await buildGroups(lines);
     await gatesLib.assertOpen(pool, [...new Set([...groups.values()].map(g => g.p.ptype))], fail, services.listJson()); // the owner closed new orders (whole app or this service)
-    if ([...groups.values()].some(g => Number(g.p.owner_user_id) === Number(req.auth.sub))) throw fail(409, 'مينفعش تطلب من متجرك إنت. ارجع لحسابك كمقدم خدمة');
+    if (req.auth.role === 'customer' && [...groups.values()].some(g => Number(g.p.owner_user_id) === customerId)) throw fail(409, 'مينفعش تطلب من متجرك إنت. ارجع لحسابك كمقدم خدمة');
     if (String(b.coupon || '').trim() && !(await extrasLib.featureOn(pool, 'coupons'))) throw fail(409, 'الكوبونات متوقفة حاليًا');
     const out = await withTx(async db => {
-      const region = await regionOf(db, Number(req.auth.sub));
+      const region = await regionOf(db, customerId);
       const orders = [];
       // a discount code is checked again here, with its row locked, so two customers cannot both take the last use
       const ev = String(b.coupon || '').trim()
-        ? await couponsLib.evaluate(db, { code: b.coupon, userId: Number(req.auth.sub), forUpdate: true, groups: [...groups.values()].map(g => ({ providerId: g.p.provider_id, subtotal: g.subtotal, hasOffer: g.hasOffer })) })
+        ? await couponsLib.evaluate(db, { code: b.coupon, userId: customerId, forUpdate: true, groups: [...groups.values()].map(g => ({ providerId: g.p.provider_id, subtotal: g.subtotal, hasOffer: g.hasOffer })) })
         : null;
       const discounts = [];
-      const ben = await premiumLib.benefits(db, Number(req.auth.sub)); // "أبيس بريميم": a subscriber's free delivery / percent off, decided here and nowhere else
+      const ben = await premiumLib.benefits(db, customerId); // "أبيس بريميم": a subscriber's free delivery / percent off, decided here and nowhere else
       for (const g of groups.values()) {
         const disc = ev ? (ev.perGroup.get(String(g.p.provider_id)) || 0) : 0;
-        const normalFee = await deliveryFeeFor(db, { id: g.p.provider_id, type: g.p.ptype, name: g.p.pname }, region, g.p.pfee, Number(req.auth.sub), dest, vehicle);
+        const normalFee = await deliveryFeeFor(db, { id: g.p.provider_id, type: g.p.ptype, name: g.p.pname }, region, g.p.pfee, customerId, dest, vehicle);
         const byCourier = await courierPriced(db, { type: g.p.ptype });
         const px = premiumLib.priceGroup({ subtotal: g.subtotal, couponDisc: disc, hasOffer: g.hasOffer, fee: normalFee, pooled: wantPool && !scheduledFor }, ben);
         const fee = px.fee;
@@ -607,12 +622,12 @@ module.exports = function registerOrderRoutes(app, { pool, auth, authAny, roles,
           customerName: name, phone, address, notes: String(b.notes || '').slice(0, 500), providerName: g.p.pname, providerType: g.p.ptype,
           ...(scheduledFor ? { scheduledFor } : {}),
           ...(wantPool && fee > 0 && region && services.tplOf(g.p.ptype) !== 'booking' ? { pool: { want: true, fullFee: fee } } : {}),
-          providerOwnerId: String(g.p.owner_user_id), items: g.items, subtotal: g.subtotal, ...(allDisc > 0 ? { discount: allDisc, couponCode: disc > 0 ? ev.coupon.code : 'PREMIUM' } : {}), ...(ben.priority ? { premium: true } : {}), ...(px.free ? { premiumFree: true, normalFee } : {}), deliveryFee: fee, ...(vehicle ? { vehicle } : {}), ...(byCourier ? { feeByCourier: true, feeState: 'open' } : {}), regionName: region ? region.name : undefined, providerRegionName: await providerRegionName(db, g.p.provider_id), ...(await flagData(db, Number(req.auth.sub), dest)),
+          providerOwnerId: String(g.p.owner_user_id), ...(placedBy ? { placedBy } : {}), items: g.items, subtotal: g.subtotal, ...(allDisc > 0 ? { discount: allDisc, couponCode: disc > 0 ? ev.coupon.code : 'PREMIUM' } : {}), ...(ben.priority ? { premium: true } : {}), ...(px.free ? { premiumFree: true, normalFee } : {}), deliveryFee: fee, ...(vehicle ? { vehicle } : {}), ...(byCourier ? { feeByCourier: true, feeState: 'open' } : {}), regionName: region ? region.name : undefined, providerRegionName: await providerRegionName(db, g.p.provider_id), ...(await flagData(db, customerId, dest)),
           // every shop decides first: it must press accept or reject (a maker also picks the ready day and hour); nothing starts by itself
           history: [{ status: 'pending', at: Date.now() }],
         };
         const r = await db.query('INSERT INTO orders(customer_user_id, provider_id, status, total, region_id, data) VALUES($1,$2,$3,$4,$5,$6) RETURNING *',
-          [Number(req.auth.sub), g.p.provider_id, 'pending', Math.round((g.subtotal - allDisc + fee) * 100) / 100, region ? region.id : null, JSON.stringify(d)]);
+          [customerId, g.p.provider_id, 'pending', Math.round((g.subtotal - allDisc + fee) * 100) / 100, region ? region.id : null, JSON.stringify(d)]);
         orders.push(r.rows[0]);
         discounts.push(disc);
       }
@@ -622,7 +637,7 @@ module.exports = function registerOrderRoutes(app, { pool, auth, authAny, roles,
         items: o.data.items, subtotal: o.data.subtotal, deliveryFee: o.data.deliveryFee, ...(o.data.discount > 0 ? { discount: o.data.discount, couponCode: o.data.couponCode } : {}),
       }));
       const inv = await db.query('INSERT INTO invoices(customer_user_id, order_id, kind, total, data) VALUES($1,$2,\'delivery\',$3,$4) RETURNING *', [
-        Number(req.auth.sub), orders[0].id, total,
+        customerId, orders[0].id, total,
         JSON.stringify({ number: `INV-${orders[0].order_number}`, customerName: name, phone, address, parts }),
       ]);
       const finalOrders = [];
@@ -632,15 +647,15 @@ module.exports = function registerOrderRoutes(app, { pool, auth, authAny, roles,
         await sysMsg(db, row.id, services.tplOf((o.data || {}).providerType) === 'maker' ? 'تم إرسال طلبك للصانع، وسيقبله ويحدد موعد جاهزيته أو يعتذر عنه 🧵' : 'تم إرسال طلبك للمتجر ✅');
         finalOrders.push(row);
       }
-      if (ev) await couponsLib.record(db, { coupon: ev.coupon, userId: Number(req.auth.sub), groupRef: inv.rows[0].id, orders: finalOrders.map((o, i) => ({ id: o.id, discount: discounts[i] })) });
-      const u = await db.query('UPDATE users SET address=$1 WHERE id=$2 RETURNING *', [address, Number(req.auth.sub)]);
+      if (ev) await couponsLib.record(db, { coupon: ev.coupon, userId: customerId, groupRef: inv.rows[0].id, orders: finalOrders.map((o, i) => ({ id: o.id, discount: discounts[i] })) });
+      const u = await db.query('UPDATE users SET address=$1 WHERE id=$2 RETURNING *', [address, customerId]);
       // "شير اللقمة": join an open group of neighbours (price changes are told to the earlier members, anonymously)
       const poolChanges = [];
       if (wantPool) {
         for (const o of finalOrders) {
           if (!(o.data || {}).pool) continue;
           const ch = await poolLib.join(db, o);
-          poolChanges.push(...ch.filter(c => Number(c.row.customer_user_id) !== Number(req.auth.sub)));
+          poolChanges.push(...ch.filter(c => Number(c.row.customer_user_id) !== customerId));
         }
         for (let i = 0; i < finalOrders.length; i++) finalOrders[i] = (await db.query('SELECT * FROM orders WHERE id=$1', [finalOrders[i].id])).rows[0];
         inv.rows[0] = (await db.query('SELECT * FROM invoices WHERE id=$1', [inv.rows[0].id])).rows[0];

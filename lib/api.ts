@@ -143,6 +143,7 @@ export type CentralSettings = {
   autoAssign: boolean;
   supportPhone: string;
   supportPhones?: string[]; // the owner's support lines: the first one is supportPhone
+  supportLines?: { name: string; phone: string }[]; // the same lines with the name that goes with each number
   supportName: string;
   loginImageV?: number;
   appIconV?: number;
@@ -307,7 +308,7 @@ export type SyncPayload = { unchanged?: boolean; tag?: string; warnings?: string
 export async function apiSync(tag?: string | null) {
   return apiRequest<SyncPayload>(tag ? `/api/sync?tag=${encodeURIComponent(tag)}` : '/api/sync');
 }
-export async function apiCheckout(input: { name: string; phone: string; address: string; notes: string; lines: { productId: string; qty: number; size?: string; opts?: string[] }[]; coupon?: string; scheduledFor?: number; pool?: boolean; destMode?: string; destLat?: number; destLng?: number }) {
+export async function apiCheckout(input: { name: string; phone: string; address: string; notes: string; lines: { productId: string; qty: number; size?: string; opts?: string[] }[]; coupon?: string; scheduledFor?: number; pool?: boolean; destMode?: string; destLat?: number; destLng?: number; forCustomerId?: string }) {
   return apiRequest<{ invoice: any; orders: any[]; address: string }>('/api/orders/checkout', { method: 'POST', body: JSON.stringify(input) });
 }
 export async function apiCustomOrder(input: { text: string; voice?: { audio: string; seconds: number } | null; phone: string; address: string; destMode?: string; destLat?: number; destLng?: number }) {

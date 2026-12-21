@@ -239,6 +239,7 @@ function Root() {
         <Stack.Screen name="AdminSupportBroadcast" component={AdminSupportBroadcastScreen} />
         <Stack.Screen name="Provider" component={ProviderScreen} />
         <Stack.Screen name="Cart" component={CartScreen} />
+        <Stack.Screen name="OrderForCustomer">{(p: any) => <HomeScreen {...p} />}</Stack.Screen>
         <Stack.Screen name="CustomOrder" component={isGuestId(me.id) ? GuestBlockScreen : CustomOrderScreen} />
         <Stack.Screen name="RequestOrder" component={isGuestId(me.id) ? GuestBlockScreen : RequestOrderScreen} />
         <Stack.Screen name="LabRequest" component={isGuestId(me.id) ? GuestBlockScreen : LabRequestScreen} />

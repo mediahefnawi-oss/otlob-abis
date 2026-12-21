@@ -626,13 +626,13 @@ export function SupportScreen({ navigation }: any) {
             <Icon name="logo-whatsapp" size={44} color="#fff" />
           </View>
           <T w="black" size={18} align="center">الدعم عبر واتساب</T>
-          {db.settings.supportName ? <T w="bold" size={15} color={C.dark3} align="center">{db.settings.supportName}</T> : null}
-          {(db.settings.supportPhones?.length ? db.settings.supportPhones : [db.settings.supportPhone || '01004379508']).filter(Boolean).map((num: string, i: number) => (
-            <View key={num} style={{ alignSelf: 'stretch', alignItems: 'center', gap: 8, paddingTop: i ? 10 : 0, borderTopWidth: i ? 1 : 0, borderTopColor: C.line }}>
-              {i > 0 && <T w="bold" size={13} color={C.dark3} align="center">رقم إضافي</T>}
-              <T w="black" size={24} color={C.goldDeep} align="center">{num}</T>
-              <Btn title="ابدأ محادثة واتساب" icon="logo-whatsapp" variant="green" full onPress={() => openWhats(num, `مرحباً، أحتاج مساعدة في تطبيق أطلب أبيس${me ? ` (${me.name})` : ''}`)} />
-              <Btn title="اتصال هاتفي" icon="call" variant="soft" full onPress={() => callPhone(num)} />
+          {db.settings.supportName && !(db.settings.supportLines || []).some((l) => l.name) ? <T w="bold" size={15} color={C.dark3} align="center">{db.settings.supportName}</T> : null}
+          {((db.settings.supportLines?.length ? db.settings.supportLines : (db.settings.supportPhones?.length ? db.settings.supportPhones.map((p: string) => ({ name: '', phone: p })) : [{ name: db.settings.supportName || '', phone: db.settings.supportPhone || '01004379508' }])) as { name: string; phone: string }[]).filter((l) => l.phone).map((l, i) => (
+            <View key={l.phone} style={{ alignSelf: 'stretch', alignItems: 'center', gap: 8, paddingTop: i ? 10 : 0, borderTopWidth: i ? 1 : 0, borderTopColor: C.line }}>
+              {!!l.name && <T w="bold" size={14} color={C.dark3} align="center">{l.name}</T>}
+              <T w="black" size={24} color={C.goldDeep} align="center">{l.phone}</T>
+              <Btn title="ابدأ محادثة واتساب" icon="logo-whatsapp" variant="green" full onPress={() => openWhats(l.phone, `مرحباً، أحتاج مساعدة في تطبيق أطلب أبيس${me ? ` (${me.name})` : ''}`)} />
+              <Btn title="اتصال هاتفي" icon="call" variant="soft" full onPress={() => callPhone(l.phone)} />
             </View>
           ))}
         </Card>
@@ -671,7 +671,8 @@ export function ProfileScreen({ navigation, extra, title = 'حسابي' }: { nav
   const [pw, setPw] = useState(false);
   const [cpn, setCpn] = useState(false);
   const [sup, setSup] = useState(false);
-  const supportNums: string[] = ((db.settings.supportPhones?.length ? db.settings.supportPhones : [db.settings.supportPhone || '01004379508']) as string[]).filter(Boolean);
+  const supportLines: { name: string; phone: string }[] = (db.settings.supportLines?.length ? db.settings.supportLines : (db.settings.supportPhones?.length ? db.settings.supportPhones.map((p) => ({ name: '', phone: p })) : [{ name: db.settings.supportName || '', phone: db.settings.supportPhone || '01004379508' }])).filter((l) => l.phone);
+  const supportNums: string[] = supportLines.map((l) => l.phone);
   const [name, setName] = useState(me.name);
   const [address, setAddress] = useState(me.address);
   const [regionId, setRegionId] = useState(me.regionId || '');
@@ -726,8 +727,8 @@ export function ProfileScreen({ navigation, extra, title = 'حسابي' }: { nav
         <MyCouponsSheet visible={cpn} onClose={() => setCpn(false)} />
         <Sheet visible={sup} onClose={() => setSup(false)} title="الدعم الفني">
           <T size={12.5} color={C.sub}>اختار الرقم اللي تحب تكلم منه الدعم على واتساب.</T>
-          {supportNums.map((num) => (
-            <Btn key={num} title={num} icon="logo-whatsapp" variant="green" full onPress={() => { setSup(false); openWhats(num, `مرحباً، أنا ${me.name}`); }} />
+          {supportLines.map((l) => (
+            <Btn key={l.phone} title={l.name ? `${l.name} — ${l.phone}` : l.phone} icon="logo-whatsapp" variant="green" full onPress={() => { setSup(false); openWhats(l.phone, `مرحباً، أنا ${me.name}`); }} />
           ))}
         </Sheet>
         <View style={{ alignItems: 'center', gap: 4, marginTop: 6 }}>

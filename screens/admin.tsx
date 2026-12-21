@@ -14,7 +14,7 @@ import { useRC } from './customer';
 import { ProfileScreen } from './shared';
 import { ProviderFormSheet, CatalogEditor } from '../components/OwnerTools';
 import {
-  useStore, useMe, updateSettings, setProviderStatus, setUserStatus, resetAll, availableCouriers, adminDeleteProvider, adminDeleteCourier, adminDeleteCustomer, adminMoveProvider, adminSetOrderMode, adminSetChatOff, adminPinProvider, adminResetPassword, setProviderFeatured, setProviderRegion, setCustomerFlag, createSupervisor, updateSupervisor, deleteSupervisor, createManager, updateManager, deleteManager, setUserRole,
+  useStore, useMe, updateSettings, setProviderStatus, setUserStatus, resetAll, availableCouriers, adminDeleteProvider, adminDeleteCourier, adminDeleteCustomer, adminMoveProvider, adminSetOrderMode, adminSetChatOff, adminPinProvider, adminResetPassword, setProviderFeatured, setProviderRegion, setCustomerFlag, setActingFor, createSupervisor, updateSupervisor, deleteSupervisor, createManager, updateManager, deleteManager, setUserRole,
 } from '../lib/store';
 import { TYPES, money, fmtDateTime, fmtDate, DAYS, isoDay, ORDER_STATUS, FLAGS, inStaffQueue, isBooking, hasProducts, typeKeys } from '../lib/format';
 import { RegionsManager, RegionPicker, RoutePricesManager } from '../components/Regions';
@@ -997,6 +997,8 @@ export function AdminCustomerScreen({ navigation, route }: any) {
             <Btn small variant="green" icon="call" title="اتصال" style={{ flex: 1 }} onPress={() => callPhone(user.phone)} />
             <Btn small variant="green" icon="logo-whatsapp" title="واتساب" style={{ flex: 1 }} onPress={() => openWhats(user.phone)} />
           </View>
+          <Btn variant="green" icon="cart" title="اطلب له" onPress={() => { setActingFor({ id: user.id, name: user.name, phone: user.phone, address: user.address || '' }); navigation.navigate('OrderForCustomer'); }} />
+          <T size={11.5} color={C.sub}>تطلب مكانه من غير ما تدخل حسابه: الطلب ينزل على حسابه، واسمك محفوظ في الطلب للسجل.</T>
         </Card>
 
         <CustomerLocationCard lat={user.homeLat} lng={user.homeLng} />

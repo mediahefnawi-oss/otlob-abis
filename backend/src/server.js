@@ -793,10 +793,14 @@ async function loadSettingsBase() {
   try { const wl = await pool.query("SELECT (EXTRACT(EPOCH FROM updated_at)*1000)::bigint AS v FROM site_images WHERE key='welcome_logo'"); if (wl.rowCount) welcomeLogoV = Number(wl.rows[0].v); } catch { /* table not migrated yet */ }
   let credits = null;
   try { const c = JSON.parse(x.credits || 'null'); if (c && typeof c === 'object') credits = { a: String(c.a || ''), b: String(c.b || ''), c: String(c.c || ''), d: String(c.d || '') }; } catch { credits = null; }
-  // The owner's support lines: one or more WhatsApp numbers (the first is the one older app builds show).
-  let supportPhones = [];
-  try { const arr = JSON.parse(x.support_phones || '[]'); if (Array.isArray(arr)) supportPhones = arr.map(v => String(v || '').trim()).filter(Boolean); } catch { supportPhones = []; }
-  if (!supportPhones.length && x.support_phone) supportPhones = [String(x.support_phone)];
+  // The owner's support lines: each one is a WhatsApp number with the name that goes with it (the first is the one older app builds show).
+  let supportLines = [];
+  try {
+    const arr = JSON.parse(x.support_phones || '[]');
+    if (Array.isArray(arr)) supportLines = arr.map(v => (typeof v === 'string' ? { name: '', phone: v.trim() } : { name: String((v && v.name) || '').trim(), phone: String((v && v.phone) || '').trim() })).filter(l => l.phone);
+  } catch { supportLines = []; }
+  if (!supportLines.length && x.support_phone) supportLines = [{ name: x.support_name || '', phone: String(x.support_phone) }];
+  const supportPhones = supportLines.map(l => l.phone);
   let loginImageV = 0;
   try { const li = await pool.query("SELECT (EXTRACT(EPOCH FROM updated_at)*1000)::bigint AS v FROM site_images WHERE key='login'"); if (li.rowCount) loginImageV = Number(li.rows[0].v); } catch { /* table not migrated yet */ }
   let appIconV = 0;
@@ -813,7 +817,7 @@ async function loadSettingsBase() {
   } catch { /* column not migrated yet */ }
   let homeCoverV = 0;
   try { const hc = await pool.query("SELECT (EXTRACT(EPOCH FROM updated_at)*1000)::bigint AS v FROM site_images WHERE key='home_cover'"); if (hc.rowCount) homeCoverV = Number(hc.rows[0].v); } catch { /* table not migrated yet */ }
-  return settingsMemo.set('s', { hours: hours.fromRow(x), welcomeLogoV, homeCoverV, homeBlocks, homeLayout: x.home_layout && typeof x.home_layout === 'object' ? x.home_layout : {}, mascot: require('./homelayout').publicMascot(x.home_layout && x.home_layout.mascot), premium: premiumPub, credits, loginImageV, appIconV, catIconV, apkUrl: x.apk_url || '', update: { version: x.update_version || '', message: x.update_message || '', required: !!x.update_required }, appEnabled: x.app_enabled, maintenanceMessage: x.maintenance_message, announcement: x.announcement, theme: x.theme || 'default', features: extrasLib.mergeFeatures(x.features), privacy: { on: x.privacy_hide !== false, minutes: x.privacy_minutes != null ? Number(x.privacy_minutes) : 1 }, ui: { phone: x.ui_phone_scale != null ? Number(x.ui_phone_scale) : 1, desktop: x.ui_desktop_scale != null ? Number(x.ui_desktop_scale) : 0.9 }, map: { enabled: x.map_enabled !== false, required: x.map_required !== false }, delivery: require('./kmfee').cfgFromRow(x), autoAssign: x.auto_assign, supportPhone: supportPhones[0] || x.support_phone || '', supportPhones, supportName: x.support_name, updatedAt: x.updated_at });
+  return settingsMemo.set('s', { hours: hours.fromRow(x), welcomeLogoV, homeCoverV, homeBlocks, homeLayout: x.home_layout && typeof x.home_layout === 'object' ? x.home_layout : {}, mascot: require('./homelayout').publicMascot(x.home_layout && x.home_layout.mascot), premium: premiumPub, credits, loginImageV, appIconV, catIconV, apkUrl: x.apk_url || '', update: { version: x.update_version || '', message: x.update_message || '', required: !!x.update_required }, appEnabled: x.app_enabled, maintenanceMessage: x.maintenance_message, announcement: x.announcement, theme: x.theme || 'default', features: extrasLib.mergeFeatures(x.features), privacy: { on: x.privacy_hide !== false, minutes: x.privacy_minutes != null ? Number(x.privacy_minutes) : 1 }, ui: { phone: x.ui_phone_scale != null ? Number(x.ui_phone_scale) : 1, desktop: x.ui_desktop_scale != null ? Number(x.ui_desktop_scale) : 0.9 }, map: { enabled: x.map_enabled !== false, required: x.map_required !== false }, delivery: require('./kmfee').cfgFromRow(x), autoAssign: x.auto_assign, supportPhone: supportPhones[0] || x.support_phone || '', supportPhones, supportLines, supportName: x.support_name, updatedAt: x.updated_at });
 }
 // the clock part is never cached: the app uses it to know when to open / close without asking again
 async function loadSettings() {
@@ -836,7 +840,7 @@ app.patch('/api/admin/settings', auth, roles('admin'), asyncRoute(async (req, re
     if (b.appEnabled !== undefined || b.maintenanceMessage !== undefined || b.apkUrl !== undefined || b.autoAssign !== undefined) needs.push(['settings_app', 'إعدادات التطبيق']);
     if (b.announcement !== undefined) needs.push(['settings_home', 'الصفحة الرئيسية']);
     if (Object.keys(hp.value).length) needs.push(['settings_map', 'مواعيد التشغيل']);
-    if (b.supportPhone !== undefined || b.supportPhones !== undefined || b.supportName !== undefined || b.credits !== undefined) needs.push(['', 'بيانات الدعم والكريدت']);
+    if (b.supportPhone !== undefined || b.supportPhones !== undefined || b.supportLines !== undefined || b.supportName !== undefined || b.credits !== undefined) needs.push(['', 'بيانات الدعم والكريدت']);
     const missing = needs.find(([k]) => !k || !have(k));
     if (missing) return res.status(403).json({ error: `ليس لديك صلاحية: ${missing[1]}` });
   }
@@ -850,21 +854,25 @@ app.patch('/api/admin/settings', auth, roles('admin'), asyncRoute(async (req, re
   }
   const boolField = (v, old) => typeof v === 'boolean' ? v : old;
   const textField = (v, old, max=500) => typeof v === 'string' ? v.trim().slice(0,max) : old;
-  // The support lines: a WhatsApp number as the owner types it (spaces and dashes dropped), at most 6, no duplicates.
+  // The support lines: a WhatsApp number as the owner types it (spaces and dashes dropped) with its name, at most 6, no duplicates.
+  const cleanNum = v => String(v == null ? '' : v).replace(/[^\d+]/g, '').slice(0, 20);
   const phoneList = (v, old) => {
     if (v === undefined || v === null) return old;
-    const list = (Array.isArray(v) ? v : [v]).map(x => String(x == null ? '' : x).replace(/[^\d+]/g, '').slice(0, 20)).filter(x => /^\+?\d{8,15}$/.test(x));
-    return JSON.stringify([...new Set(list)].slice(0, 6));
+    const raw = (Array.isArray(v) ? v : [v]).map(x => (x && typeof x === 'object') ? { name: String(x.name || '').trim().slice(0, 60), phone: cleanNum(x.phone) } : { name: '', phone: cleanNum(x) });
+    const seen = new Set(); const list = [];
+    for (const l of raw) { if (!/^\+?\d{8,15}$/.test(l.phone) || seen.has(l.phone)) continue; seen.add(l.phone); list.push(l); }
+    return JSON.stringify(list.slice(0, 6));
   };
-  const nextPhones = phoneList(b.supportPhones, current.support_phones || '');
+  const nextPhones = phoneList(b.supportLines !== undefined ? b.supportLines : b.supportPhones, current.support_phones || '');
   let firstPhone = current.support_phone;
+  let firstName = current.support_name;
   try {
     const arr = JSON.parse(nextPhones || '[]');
-    if (Array.isArray(arr) && arr.length) firstPhone = arr[0];
-    else if (b.supportPhones !== undefined) firstPhone = ''; // the owner removed every number: no primary either
+    if (Array.isArray(arr) && arr.length) { firstPhone = (arr[0] && (arr[0].phone || arr[0])) || ''; firstName = (arr[0] && arr[0].name) || current.support_name; }
+    else if (b.supportLines !== undefined || b.supportPhones !== undefined) firstPhone = ''; // the owner removed every number: no primary either
   } catch {}
   const r = await pool.query(`UPDATE app_settings SET app_enabled=$1,maintenance_message=$2,announcement=$3,auto_assign=$4,support_phone=$5,support_name=$6,apk_url=$7,credits=$8,support_phones=$9,updated_at=NOW() WHERE id=1 RETURNING *`, [
-    boolField(b.appEnabled,current.app_enabled), textField(b.maintenanceMessage,current.maintenance_message), textField(b.announcement,current.announcement), boolField(b.autoAssign,current.auto_assign), (b.supportPhones !== undefined ? textField(firstPhone,current.support_phone,40) : textField(b.supportPhone,current.support_phone,40)), textField(b.supportName,current.support_name,100), (() => { const u = textField(b.apkUrl, current.apk_url, 500); return u === '' || /^https:\/\/[^\s]+$/i.test(u) ? u : current.apk_url; })(),
+    boolField(b.appEnabled,current.app_enabled), textField(b.maintenanceMessage,current.maintenance_message), textField(b.announcement,current.announcement), boolField(b.autoAssign,current.auto_assign), (b.supportPhones !== undefined ? textField(firstPhone,current.support_phone,40) : textField(b.supportPhone,current.support_phone,40)), (b.supportLines !== undefined ? textField(firstName,current.support_name,100) : textField(b.supportName,current.support_name,100)), (() => { const u = textField(b.apkUrl, current.apk_url, 500); return u === '' || /^https:\/\/[^\s]+$/i.test(u) ? u : current.apk_url; })(),
     (() => { if (b.credits === null) return ''; if (!b.credits || typeof b.credits !== 'object') return current.credits || ''; const f = (v) => String(v == null ? '' : v).trim().slice(0, 120); return JSON.stringify({ a: f(b.credits.a), b: f(b.credits.b), c: f(b.credits.c), d: f(b.credits.d) }); })(),
     nextPhones
   ]);
