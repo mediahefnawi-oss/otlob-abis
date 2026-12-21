@@ -647,15 +647,24 @@ export function SupportScreen({ navigation }: any) {
           <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: '#25D366', alignItems: 'center', justifyContent: 'center' }}>
             <Icon name="logo-whatsapp" size={30} color="#fff" />
           </View>
-          {supportCardLines.map((l, i) => (
-            <View key={l.phone} style={{ alignSelf: 'stretch', alignItems: 'center', gap: 5, paddingTop: i ? 8 : 2, borderTopWidth: i ? 1 : 0, borderTopColor: C.line }}>
-              {!!l.name && (i === 0
-                ? <T w="black" size={12.5} color={C.goldDeep} align="center" style={{ letterSpacing: 1.2 }}>{l.name}</T>
-                : <T w="bold" size={14} color={C.dark} align="center">{l.name}</T>)}
+          {supportCardLines.map((l, i) => (i === 0 ? (
+            <View key={l.phone} style={{ alignSelf: 'stretch', alignItems: 'center', gap: 6, paddingTop: 2 }}>
+              {!!l.name && <T w="black" size={12.5} color={C.goldDeep} align="center" style={{ letterSpacing: 1.2 }}>{l.name}</T>}
               <T w="black" size={18} color={C.goldDeep} align="center">{l.phone}</T>
-              <Btn title="ابدأ محادثة واتساب" icon="logo-whatsapp" variant="green" full style={{ paddingVertical: 16, borderRadius: 16 }} onPress={() => openWhats(l.phone, `مرحباً، أحتاج مساعدة في تطبيق أطلب أبيس${me ? ` (${me.name})` : ''}`)} />
+              <Btn title="ابدأ محادثة واتساب" icon="logo-whatsapp" variant="green" full style={{ paddingVertical: 14, borderRadius: 14 }} onPress={() => openWhats(l.phone, `مرحباً، أحتاج مساعدة في تطبيق أطلب أبيس${me ? ` (${me.name})` : ''}`)} />
             </View>
-          ))}
+          ) : (
+            /* an extra number is one compact row: its name and number, and a small WhatsApp action */
+            <View key={l.phone} style={{ alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: 8, marginTop: 8, borderTopWidth: 1, borderTopColor: C.line }}>
+              <View style={{ flex: 1 }}>
+                {!!l.name && <T w="bold" size={12} color={C.dark}>{l.name}</T>}
+                <T w="black" size={13.5} color={C.goldDeep}>{l.phone}</T>
+              </View>
+              <Pressable onPress={() => openWhats(l.phone, `مرحباً، أحتاج مساعدة في تطبيق أطلب أبيس${me ? ` (${me.name})` : ''}`)} style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: '#25D366', alignItems: 'center', justifyContent: 'center' }}>
+                <Icon name="logo-whatsapp" size={19} color="#fff" />
+              </Pressable>
+            </View>
+          )))}
           {/* his credit line, in his own words and styling: part of the card, after a hairline */}
           <View style={{ alignSelf: 'stretch', alignItems: 'center', gap: 3, marginTop: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: C.line }}>
             <T size={9} color={C.sub} align="center" style={{ letterSpacing: 1.6 }}>{DEV.by}</T>
