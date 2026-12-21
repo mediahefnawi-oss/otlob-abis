@@ -606,6 +606,13 @@ export function ChatScreen({ navigation, route }: any) {
 }
 
 /* ---------------- Support ---------------- */
+/** The developer's identity, written once: the name above the number and the credit block both read it. */
+const DEV = {
+  name: 'ENG. AHMED EL-HEFNAWY',
+  by: 'DESIGNED & DEVELOPED BY',
+  ar: 'تصميم وتطوير وبرمجة المهندس أحمد الحفناوي',
+  rights: 'All Rights Reserved 2026 ©',
+};
 const FAQ = [
   { q: 'كيف أتابع طلبي؟', a: 'من تبويب "طلباتي" اضغط على الطلب لمشاهدة حالته لحظة بلحظة، وتواصل مع المندوب عبر الشات الداخلي.' },
   { q: 'ما طرق الدفع المتاحة؟', a: 'الدفع كاش عند الاستلام للطلبات، وتُدفع رسوم الكشف في العيادة عند الزيارة.' },
@@ -616,25 +623,47 @@ export function SupportScreen({ navigation }: any) {
   const me = useMe();
   const { db } = useStore();
   const [open, setOpen] = useState(0);
+  // the developer's identity, written once and read in both places on the card (the name above the number and the
+  // credit block), so the two can never say different things
+  // every support number shows its own name ONCE, then the number, then the buttons. The main number falls back to the
+  // name saved for the line (the old support name), so the card never prints a name twice.
+  const supportCardLines: { name: string; phone: string }[] = ((db.settings.supportLines?.length
+    ? db.settings.supportLines
+    : (db.settings.supportPhones?.length
+      ? db.settings.supportPhones.map((p: string) => ({ name: '', phone: p }))
+      : [{ name: '', phone: db.settings.supportPhone || '01004379508' }])) as { name: string; phone: string }[])
+    .filter((l) => l.phone)
+    .map((l, i) => {
+      const saved = l.name || (i === 0 ? db.settings.supportName || '' : '');
+      const generic = !saved || saved.trim() === 'الدعم الفني';
+      return { phone: l.phone, name: i === 0 && generic ? DEV.name : saved };
+    });
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       <Header title="الدعم الفني" subtitle="نحن هنا لمساعدتك على مدار الساعة" onBack={navigation?.canGoBack?.() && navigation.getState?.().routes?.length > 1 ? () => navigation.goBack() : undefined} />
       <ScrollView contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
         {me && ['customer', 'provider', 'courier'].includes(me.role) && db.settings.features?.support !== false && <SupportChatCard />}
-        <Card style={{ alignItems: 'center', gap: 10, paddingVertical: 22 }}>
-          <View style={{ width: 76, height: 76, borderRadius: 38, backgroundColor: '#25D366', alignItems: 'center', justifyContent: 'center' }}>
-            <Icon name="logo-whatsapp" size={44} color="#fff" />
+        <Card style={{ alignItems: 'center', gap: 6, paddingVertical: 14, paddingHorizontal: 14 }}>
+          <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: '#25D366', alignItems: 'center', justifyContent: 'center' }}>
+            <Icon name="logo-whatsapp" size={30} color="#fff" />
           </View>
-          <T w="black" size={18} align="center">الدعم عبر واتساب</T>
-          {db.settings.supportName && !(db.settings.supportLines || []).some((l) => l.name) ? <T w="bold" size={15} color={C.dark3} align="center">{db.settings.supportName}</T> : null}
-          {((db.settings.supportLines?.length ? db.settings.supportLines : (db.settings.supportPhones?.length ? db.settings.supportPhones.map((p: string) => ({ name: '', phone: p })) : [{ name: db.settings.supportName || '', phone: db.settings.supportPhone || '01004379508' }])) as { name: string; phone: string }[]).filter((l) => l.phone).map((l, i) => (
-            <View key={l.phone} style={{ alignSelf: 'stretch', alignItems: 'center', gap: 8, paddingTop: i ? 10 : 0, borderTopWidth: i ? 1 : 0, borderTopColor: C.line }}>
-              {!!l.name && <T w="bold" size={14} color={C.dark3} align="center">{l.name}</T>}
-              <T w="black" size={24} color={C.goldDeep} align="center">{l.phone}</T>
-              <Btn title="ابدأ محادثة واتساب" icon="logo-whatsapp" variant="green" full onPress={() => openWhats(l.phone, `مرحباً، أحتاج مساعدة في تطبيق أطلب أبيس${me ? ` (${me.name})` : ''}`)} />
-              <Btn title="اتصال هاتفي" icon="call" variant="soft" full onPress={() => callPhone(l.phone)} />
+          {supportCardLines.map((l, i) => (
+            <View key={l.phone} style={{ alignSelf: 'stretch', alignItems: 'center', gap: 5, paddingTop: i ? 8 : 2, borderTopWidth: i ? 1 : 0, borderTopColor: C.line }}>
+              {!!l.name && (i === 0
+                ? <T w="black" size={12.5} color={C.goldDeep} align="center" style={{ letterSpacing: 1.2 }}>{l.name}</T>
+                : <T w="bold" size={14} color={C.dark} align="center">{l.name}</T>)}
+              <T w="black" size={18} color={C.goldDeep} align="center">{l.phone}</T>
+              <Btn small title="ابدأ محادثة واتساب" icon="logo-whatsapp" variant="green" full onPress={() => openWhats(l.phone, `مرحباً، أحتاج مساعدة في تطبيق أطلب أبيس${me ? ` (${me.name})` : ''}`)} />
+              <Btn small title="اتصال هاتفي" icon="call" variant="soft" full onPress={() => callPhone(l.phone)} />
             </View>
           ))}
+          {/* his credit line, in his own words and styling: part of the card, after a hairline */}
+          <View style={{ alignSelf: 'stretch', alignItems: 'center', gap: 3, marginTop: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: C.line }}>
+            <T size={9} color={C.sub} align="center" style={{ letterSpacing: 1.6 }}>{DEV.by}</T>
+            <T w="black" size={12.5} color={C.goldDeep} align="center" style={{ letterSpacing: 1.2 }}>{DEV.name}</T>
+            <T size={11.5} color={C.sub} align="center">{DEV.ar}</T>
+            <T size={9} color={C.sub} align="center">{DEV.rights}</T>
+          </View>
         </Card>
         <View style={{ flexDirection: 'row', gap: 10 }}>
           {[{ i: 'cash', t: 'دفع كاش عند الاستلام' }, { i: 'flash', t: 'توصيل سريع' }, { i: 'location', t: 'متابعة لحظية' }, { i: 'headset', t: 'دعم على مدار الساعة' }].map((f) => (
