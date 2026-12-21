@@ -191,7 +191,7 @@ function mirrorUser(s: ServerUser) {
 }
 
 const settingsKey = (x: Partial<Settings>) =>
-  JSON.stringify([x.homeLayout || null, x.appEnabled, x.maintenanceMessage, x.announcement, x.autoAssign, x.supportPhone, x.supportName, x.loginImageV || 0, x.appIconV || 0, x.apkUrl || '', x.update || null, x.catIconV || {}, x.homeCoverV || 0, x.homeBlocks || null, x.premium || null, x.welcomeLogoV || 0, x.credits || null, x.hours || null, x.tzOffsetMin || 0, x.theme || 'default', x.delivery || null, x.map || null, x.ui || null, x.privacy || null, x.features || null]);
+  JSON.stringify([x.homeLayout || null, x.appEnabled, x.maintenanceMessage, x.announcement, x.autoAssign, x.supportPhone, x.supportPhones || null, x.supportName, x.loginImageV || 0, x.appIconV || 0, x.apkUrl || '', x.update || null, x.catIconV || {}, x.homeCoverV || 0, x.homeBlocks || null, x.premium || null, x.welcomeLogoV || 0, x.credits || null, x.hours || null, x.tzOffsetMin || 0, x.theme || 'default', x.delivery || null, x.map || null, x.ui || null, x.privacy || null, x.features || null]);
 
 let clockSkewMs = 0; // server clock minus this phone's clock, so a wrong phone clock cannot open or close the app by itself
 function applySettings(c: CentralSettings) {
@@ -202,6 +202,7 @@ function applySettings(c: CentralSettings) {
     announcement: c.announcement,
     autoAssign: c.autoAssign,
     supportPhone: c.supportPhone,
+    supportPhones: Array.isArray(c.supportPhones) && c.supportPhones.length ? c.supportPhones.map(String) : (c.supportPhone ? [c.supportPhone] : []),
     supportName: c.supportName,
     loginImageV: c.loginImageV || 0,
     appIconV: c.appIconV || 0,

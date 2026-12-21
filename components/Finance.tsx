@@ -855,7 +855,10 @@ export function WelcomeScreenManager() {
   const s = db.settings;
   const v = s.welcomeLogoV || 0;
   const [busy, setBusy] = useState(false);
-  const [phone, setPhone] = useState(s.supportPhone || '');
+  // more than one support line: the owner adds them here, the first one is the "main" number the app shows first
+  const [phones, setPhones] = useState<string[]>(s.supportPhones?.length ? s.supportPhones : (s.supportPhone ? [s.supportPhone] : []));
+  const [newPhone, setNewPhone] = useState('');
+  const [savingPhones, setSavingPhones] = useState(false);
   const cr = s.credits || DEFAULT_CREDITS;
   const [a, setA] = useState(cr.a);
   const [b, setB] = useState(cr.b);
@@ -870,11 +873,26 @@ export function WelcomeScreenManager() {
     toast(r.ok ? 'تم تغيير اللوجو ويظهر للجميع الآن' : r.error, r.ok ? 'ok' : 'err');
   };
   const remove = () => confirmDialog({ title: 'حذف اللوجو؟', message: 'سيعود اللوجو الأصلي للتطبيق.', danger: true, confirmText: 'حذف', onConfirm: async () => { const r = await setWelcomeLogo(null); toast(r.ok ? 'عاد اللوجو الأصلي' : r.error, r.ok ? 'ok' : 'err'); } });
-  const savePhone = async () => {
-    const p = phone.replace(/[^\d+]/g, '');
-    if (p.length < 8) return toast('اكتب رقم صحيح', 'err');
-    const r = await updateSettings({ supportPhone: p });
-    toast(r.ok ? 'تم حفظ رقم الدعم' : r.error, r.ok ? 'ok' : 'err');
+  const savePhones = async (list: string[]) => {
+    setSavingPhones(true);
+    const r = await updateSettings({ supportPhones: list, supportPhone: list[0] || '' });
+    setSavingPhones(false);
+    toast(r.ok ? 'تم حفظ أرقام الدعم' : r.error, r.ok ? 'ok' : 'err');
+    return r.ok;
+  };
+  const addPhone = () => {
+    const p = newPhone.replace(/[^\d+]/g, '');
+    if (!/^\+?\d{8,15}$/.test(p)) return toast('اكتب رقم صحيح', 'err');
+    if (phones.includes(p)) return toast('الرقم مضاف بالفعل', 'err');
+    if (phones.length >= 6) return toast('الحد الأقصى 6 أرقام', 'err');
+    setPhones([...phones, p]);
+    setNewPhone('');
+  };
+  const removePhone = async (p: string) => {
+    const next = phones.filter((x) => x !== p);
+    setPhones(next);
+    const ok = await savePhones(next);
+    if (!ok) setPhones(phones); // the server refused: put the number back so the screen matches what is saved
   };
   const saveCredits = async () => { const r = await updateSettings({ credits: { a, b, c, d } }); toast(r.ok ? 'تم حفظ البيانات' : r.error, r.ok ? 'ok' : 'err'); };
   const resetCredits = async () => { const r = await updateSettings({ credits: null }); if (r.ok) { setA(DEFAULT_CREDITS.a); setB(DEFAULT_CREDITS.b); setC(DEFAULT_CREDITS.c); setD(DEFAULT_CREDITS.d); } toast(r.ok ? 'عادت البيانات الأصلية' : r.error, r.ok ? 'ok' : 'err'); };
@@ -892,8 +910,24 @@ export function WelcomeScreenManager() {
         </View>
       )}
       <View style={{ height: 1, backgroundColor: C.line }} />
-      <Field label="رقم الدعم (واتساب)" icon="logo-whatsapp" value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholder="01xxxxxxxxx" />
-      <Btn title="حفظ رقم الدعم" icon="checkmark" onPress={savePhone} />
+      <T w="bold" size={13}>أرقام الدعم (واتساب)</T>
+      <T size={11.5} color={C.sub}>تقدر تضيف أكتر من رقم. أول رقم هو اللي يفتح في الأماكن السريعة، وكل الأرقام تظهر للعميل في شاشة الدعم الفني.</T>
+      {phones.length === 0 && <T size={12} color={C.sub}>لا يوجد رقم دعم بعد.</T>}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        {phones.map((p, i) => (
+          <View key={p} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: C.goldSoft, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 6 }}>
+            <Icon name="logo-whatsapp" size={15} color={C.green} />
+            <T w="bold" size={13} color={C.dark3}>{p}</T>
+            {i === 0 && <T size={10.5} color={C.sub}>الأساسي</T>}
+            <Pressable onPress={() => removePhone(p)} hitSlop={8}><Icon name="close-circle" size={17} color={C.red} /></Pressable>
+          </View>
+        ))}
+      </View>
+      <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end' }}>
+        <View style={{ flex: 1 }}><Field label="رقم جديد" icon="call" value={newPhone} onChangeText={setNewPhone} keyboardType="phone-pad" placeholder="01xxxxxxxxx" /></View>
+        <Btn title="إضافة" icon="add" variant="soft" style={{ flex: 0.55 }} onPress={addPhone} />
+      </View>
+      <Btn title="حفظ أرقام الدعم" icon="checkmark" loading={savingPhones} onPress={() => savePhones(phones)} />
       <View style={{ height: 1, backgroundColor: C.line }} />
       <T w="bold" size={13}>البيانات أسفل الصفحة</T>
       <Field label="السطر الأول (إنجليزي صغير)" value={a} onChangeText={setA} autoCapitalize="none" />

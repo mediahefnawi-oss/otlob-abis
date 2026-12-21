@@ -142,6 +142,7 @@ export type CentralSettings = {
   announcement: string;
   autoAssign: boolean;
   supportPhone: string;
+  supportPhones?: string[]; // the owner's support lines: the first one is supportPhone
   supportName: string;
   loginImageV?: number;
   appIconV?: number;

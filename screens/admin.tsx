@@ -239,7 +239,7 @@ export function AdminManagersScreen({ navigation }: any) {
             <>
               <View style={{ height: 1, backgroundColor: C.line }} />
               <Field label="كلمة مرور جديدة" icon="key" value={newPw} onChangeText={setNewPw} secureTextEntry autoCapitalize="none" />
-              <Btn variant="outline" title="تعيين كلمة المرور" disabled={busy || newPw.length < 8} onPress={savePw} />
+              <Btn variant="outline" title="تعيين كلمة المرور" loading={busy} disabled={busy || newPw.length < 8} onPress={savePw} />
               <Btn variant={editing.status === 'suspended' ? 'green' : 'danger'} icon={editing.status === 'suspended' ? 'play' : 'ban'} title={editing.status === 'suspended' ? 'إعادة تفعيل' : 'إيقاف الحساب'} onPress={toggle} />
               <RoleButton user={editing} onDone={() => setSheet(false)} />
               <Btn variant="ghost" icon="trash" title="حذف المدير" onPress={remove} />
@@ -678,6 +678,18 @@ export function AdminDetailScreen({ navigation, route }: any) {
   const [editing, setEditing] = useState(false);
   const [pwSheet, setPwSheet] = useState(false);
   const [newPw, setNewPw] = useState('');
+  const [pwBusy, setPwBusy] = useState(false);
+  const meStaff = useMe();
+  const ownerOnly = !meStaff?.manager; // changing a password is the owner's alone (managers are refused by the server)
+  const savePwHere = async () => {
+    setPwBusy(true);
+    const r = await adminResetPassword(user.id, newPw);
+    setPwBusy(false);
+    if (!r.ok) return toast(r.error || 'تعذر تعيين كلمة المرور', 'err');
+    setPwSheet(false);
+    setNewPw('');
+    toast('تم تعيين كلمة المرور ✅ أبلغها لصاحب الحساب');
+  };
   const delivered = orders.filter((o) => o.status === 'delivered');
   const revenue = delivered.reduce((s, o) => s + (prov ? o.subtotal : o.deliveryFee), 0);
   const counters = useCounters('admin');
@@ -725,7 +737,7 @@ export function AdminDetailScreen({ navigation, route }: any) {
           <T w="black" size={15}>تحكم المالك</T>
           <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
             {prov && <Btn small variant="dark" icon="create" title="تعديل بيانات الخدمة" style={{ flexGrow: 1 }} onPress={() => setEditing(true)} />}
-            <Btn small variant="soft" icon="key" title="تعيين كلمة مرور" style={{ flexGrow: 1 }} onPress={() => { setNewPw(''); setPwSheet(true); }} />
+            {ownerOnly && <Btn small variant="soft" icon="key" title="تعيين كلمة مرور" style={{ flexGrow: 1 }} onPress={() => { setNewPw(''); setPwSheet(true); }} />}
             <Btn small variant="danger" icon="trash" title={prov ? 'حذف الخدمة' : 'حذف المندوب'} style={{ flexGrow: 1 }} onPress={() => confirmDialog({
               title: prov ? 'حذف الخدمة نهائياً؟' : 'حذف المندوب نهائياً؟',
               message: prov ? `سيتم حذف "${prov.name}" وجميع منتجاتها وحساب مسؤولها. سجل الطلبات السابقة يبقى محفوظاً.` : `سيتم حذف حساب ${user.name}.`,
@@ -755,8 +767,8 @@ export function AdminDetailScreen({ navigation, route }: any) {
         {prov && <ProviderFormSheet visible={editing} onClose={() => setEditing(false)} provider={prov} />}
         <Sheet visible={pwSheet} onClose={() => setPwSheet(false)} title="تعيين كلمة مرور جديدة">
           <T size={12.5} color={C.sub}>سيتم تعيين كلمة مرور جديدة للحساب {user.phone}. كلمات المرور مشفّرة ولا يمكن عرضها.</T>
-          <Field label="كلمة المرور الجديدة" icon="key" value={newPw} onChangeText={setNewPw} secureTextEntry />
-          <Btn title="حفظ" icon="checkmark" onPress={() => { adminResetPassword(user.id, newPw).then((r) => { if (!r.ok) return toast(r.error, 'err'); setPwSheet(false); toast('تم تعيين كلمة المرور'); }); }} />
+          <Field label="كلمة المرور الجديدة" icon="key" value={newPw} onChangeText={setNewPw} secureTextEntry autoCapitalize="none" />
+          <Btn title="حفظ" icon="checkmark" loading={pwBusy} disabled={pwBusy || newPw.length < 8} onPress={savePwHere} />
         </Sheet>
         {isBooking(prov?.type) && appts.length > 0 && (
           <View style={{ gap: 10 }}>
@@ -942,6 +954,7 @@ export function AdminCustomersScreen({ navigation }: any) {
 
 export function AdminCustomerScreen({ navigation, route }: any) {
   const { db } = useStore();
+  const me = useMe();
   const user = db.users.find((u) => u.id === route.params.id);
   const [flag, setFlag] = useState(user?.accountFlag || '');
   const [note, setNote] = useState(user?.flagNote || '');
@@ -999,8 +1012,8 @@ export function AdminCustomerScreen({ navigation, route }: any) {
           <Btn title="حفظ العلامة" icon="checkmark" disabled={busy || !dirty} onPress={save} />
         </Card>
 
-        <RoleButton user={user} onDone={() => navigation.goBack()} />
-        <Btn variant="outline" icon="key" title="تعيين كلمة مرور جديدة للعميل" onPress={() => setPwSheet(true)} />
+        {!me?.manager && <RoleButton user={user} onDone={() => navigation.goBack()} />}
+        {!me?.manager && <Btn variant="outline" icon="key" title="تعيين كلمة مرور جديدة للعميل" onPress={() => setPwSheet(true)} />}
         <Sheet visible={pwSheet} onClose={() => setPwSheet(false)} title="كلمة مرور جديدة">
           <T size={12.5} color={C.sub}>كلمات المرور مشفّرة ولا يمكن لأحد (حتى الإدارة) معرفة القديمة. اكتب كلمة جديدة (8 أحرف على الأقل) وأبلغها للعميل على {user.phone}.</T>
           <Field label="كلمة المرور الجديدة" icon="key" value={newPw} onChangeText={setNewPw} secureTextEntry autoCapitalize="none" />
@@ -1198,7 +1211,7 @@ export function AdminSupervisorsScreen({ navigation }: any) {
             <>
               <View style={{ height: 1, backgroundColor: C.line }} />
               <Field label="كلمة مرور جديدة" icon="key" value={newPw} onChangeText={setNewPw} secureTextEntry autoCapitalize="none" />
-              <Btn variant="outline" title="تعيين كلمة المرور" disabled={busy || newPw.length < 8} onPress={savePw} />
+              <Btn variant="outline" title="تعيين كلمة المرور" loading={busy} disabled={busy || newPw.length < 8} onPress={savePw} />
               <Btn variant={editing.status === 'suspended' ? 'green' : 'danger'} icon={editing.status === 'suspended' ? 'play' : 'ban'} title={editing.status === 'suspended' ? 'إعادة تفعيل' : 'إيقاف الحساب'} onPress={toggle} />
               <RoleButton user={editing} onDone={() => setSheet(false)} />
               <Btn variant="ghost" icon="trash" title="حذف المشرف" onPress={remove} />

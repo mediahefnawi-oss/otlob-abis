@@ -95,6 +95,7 @@ CREATE TABLE IF NOT EXISTS app_settings (
   announcement TEXT NOT NULL DEFAULT '',
   auto_assign BOOLEAN NOT NULL DEFAULT FALSE,
   support_phone TEXT NOT NULL DEFAULT '',
+  support_phones TEXT NOT NULL DEFAULT '',  -- JSON array: the WhatsApp support lines the owner adds (one or more)
   support_name TEXT NOT NULL DEFAULT 'الدعم الفني',
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -118,6 +119,8 @@ ALTER TABLE regions ADD COLUMN IF NOT EXISTS closed_message TEXT NOT NULL DEFAUL
 ALTER TABLE regions ADD COLUMN IF NOT EXISTS closed_until TIMESTAMPTZ;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS region_id BIGINT REFERENCES regions(id) ON DELETE SET NULL;
 ALTER TABLE app_settings ADD COLUMN IF NOT EXISTS regions_seeded BOOLEAN NOT NULL DEFAULT FALSE;
+-- The owner adds more than one WhatsApp support number; the first one stays in support_phone for older app builds.
+ALTER TABLE app_settings ADD COLUMN IF NOT EXISTS support_phones TEXT NOT NULL DEFAULT '';
 
 -- Phase 4 (part B): central orders, chat and bookings.
 ALTER TABLE users ADD COLUMN IF NOT EXISTS vehicle TEXT NOT NULL DEFAULT '';

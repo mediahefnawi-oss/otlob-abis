@@ -4,6 +4,10 @@ const helmet = require('helmet');
 const cors = require('cors');
 const rateLimit = require('express-rate-limit');
 const bcrypt = require('bcryptjs');
+// Password hashing cost. bcryptjs is pure JavaScript: one hash at cost 12 held the single Node thread for ~0.5s on
+// the production server, so every password an owner sets (and every login) waited that long. Cost 10 is still a
+// deliberate cost (~0.1s) and existing hashes keep working: each stored hash carries its own cost.
+const HASH_ROUNDS = Number(process.env.BCRYPT_ROUNDS) > 0 ? Number(process.env.BCRYPT_ROUNDS) : 10;
 const jwt = require('jsonwebtoken');
 const { Pool } = require('pg');
 const fs = require('fs');
@@ -188,7 +192,7 @@ const ratingsLib = require('./ratings');
 const extrasLib = require('./extras');
 const marketLib = require('./market');
 const regionClose = require('./regionclose');
-const SCHEMA_VERSION = 20261241;
+const SCHEMA_VERSION = 20261242;
 let schemaState = 'pending';
 async function ensureSchema() {
   const schema = fs.readFileSync(path.join(__dirname, '..', 'sql', 'schema.sql'), 'utf8');
@@ -222,7 +226,7 @@ async function ensureSchema() {
   const phone = process.env.OWNER_PHONE || '01000000000';
   const existing = await pool.query("SELECT id FROM users WHERE role='admin' AND phone=$1", [phone]);
   if (!existing.rowCount) {
-    const passwordHash = await bcrypt.hash(process.env.OWNER_PASSWORD, 12);
+    const passwordHash = await bcrypt.hash(process.env.OWNER_PASSWORD, HASH_ROUNDS);
     await pool.query("INSERT INTO users(name, phone, password_hash, role, address, status) VALUES($1,$2,$3,'admin','إدارة التطبيق','active')", [username, phone, passwordHash]);
     console.log('Initial owner account created from environment settings.');
   }
@@ -321,7 +325,7 @@ app.post('/api/auth/register', asyncRoute(async (req, res) => {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    const hash = await bcrypt.hash(password, 12);
+    const hash = await bcrypt.hash(password, HASH_ROUNDS);
     // a number that was deleted before always waits for the owner's approval (even a customer); a brand-new customer number is active at once
     const wasDeleted = await client.query('SAVEPOINT wd').then(() => client.query('SELECT 1 FROM users WHERE orig_phone=$1 AND deleted_at IS NOT NULL LIMIT 1', [normalizedPhone])).then(r => r.rowCount > 0, async () => { await client.query('ROLLBACK TO SAVEPOINT wd'); return false; });
     const status = role === 'customer' && !wasDeleted ? 'active' : 'pending';
@@ -446,7 +450,7 @@ app.patch('/api/me/password', auth, asyncRoute(async (req, res) => {
   if (typeof newPassword !== 'string' || newPassword.length < 8) return res.status(400).json({ error: 'كلمة المرور الجديدة يجب ألا تقل عن 8 أحرف' });
   const r = await pool.query('SELECT password_hash FROM users WHERE id=$1', [Number(req.auth.sub)]);
   if (!r.rowCount || !(await bcrypt.compare(String(oldPassword || ''), r.rows[0].password_hash))) return res.status(400).json({ error: 'كلمة المرور الحالية غير صحيحة' });
-  await pool.query('UPDATE users SET password_hash=$1 WHERE id=$2', [await bcrypt.hash(newPassword, 12), Number(req.auth.sub)]);
+  await pool.query('UPDATE users SET password_hash=$1 WHERE id=$2', [await bcrypt.hash(newPassword, HASH_ROUNDS), Number(req.auth.sub)]);
   res.json({ ok: true });
 }));
 
@@ -530,7 +534,7 @@ app.post('/api/admin/supervisors', auth, roles('admin'), asyncRoute(async (req, 
   if (typeof password !== 'string' || password.length < 8) return res.status(400).json({ error: 'كلمة المرور يجب ألا تقل عن 8 أحرف' });
   const regions = await cleanRegionIds(regionIds);
   try {
-    const r = await pool.query("INSERT INTO users(name,phone,password_hash,role,address,status,sup_regions) VALUES($1,$2,$3,'supervisor','مشرف','active',$4) RETURNING *", [String(name).trim(), p, await bcrypt.hash(password, 12), regions]);
+    const r = await pool.query("INSERT INTO users(name,phone,password_hash,role,address,status,sup_regions) VALUES($1,$2,$3,'supervisor','مشرف','active',$4) RETURNING *", [String(name).trim(), p, await bcrypt.hash(password, HASH_ROUNDS), regions]);
     res.status(201).json({ user: { ...cleanUser(r.rows[0]), accountFlag: '', flagNote: '' } });
   } catch (e) {
     if (e.code === '23505') return res.status(409).json({ error: 'رقم الهاتف مسجل بالفعل' });
@@ -593,7 +597,7 @@ app.patch('/api/admin/users/:id/password', auth, roles('admin'), asyncRoute(asyn
   const id = positiveId(req.params.id); const pw = req.body && req.body.password;
   if (!id) return res.status(400).json({ error: 'معرّف الحساب غير صالح' });
   if (typeof pw !== 'string' || pw.length < 8) return res.status(400).json({ error: 'كلمة المرور يجب ألا تقل عن 8 أحرف' });
-  const r = await pool.query('UPDATE users SET password_hash=$1 WHERE id=$2 RETURNING id', [await bcrypt.hash(pw, 12), id]);
+  const r = await pool.query('UPDATE users SET password_hash=$1 WHERE id=$2 RETURNING id', [await bcrypt.hash(pw, HASH_ROUNDS), id]);
   if (!r.rowCount) return res.status(404).json({ error: 'الحساب غير موجود' });
   res.json({ ok: true });
 }));
@@ -609,7 +613,7 @@ app.post('/api/admin/providers', auth, roles('admin'), asyncRoute(async (req, re
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    const u = await client.query("INSERT INTO users(name,phone,password_hash,role,address,status) VALUES($1,$2,$3,'provider',$4,'active') RETURNING *", [String(b.managerName || b.name).trim(), mPhone, await bcrypt.hash(b.managerPass, 12), String(b.address || '').trim()]);
+    const u = await client.query("INSERT INTO users(name,phone,password_hash,role,address,status) VALUES($1,$2,$3,'provider',$4,'active') RETURNING *", [String(b.managerName || b.name).trim(), mPhone, await bcrypt.hash(b.managerPass, HASH_ROUNDS), String(b.address || '').trim()]);
     const p = await client.query("INSERT INTO providers(owner_user_id,type,name,description,address,phone,delivery_fee,status,is_open,metadata) VALUES($1,$2,$3,$4,$5,$6,$7,'active',TRUE,$8) RETURNING *", [u.rows[0].id, type, String(b.name).trim(), String(b.desc || ''), String(b.address || '').trim(), String(b.phone || mPhone).replace(/\s+/g, ''), type === 'clinic' ? 0 : Math.max(0, Number(b.deliveryFee) || 0), JSON.stringify({ specialty: b.specialty || '', emoji: b.emoji || '' })]);
     await client.query('COMMIT');
     res.status(201).json({ user: cleanUser(u.rows[0]), providerId: String(p.rows[0].id) });
@@ -784,6 +788,10 @@ async function loadSettingsBase() {
   try { const wl = await pool.query("SELECT (EXTRACT(EPOCH FROM updated_at)*1000)::bigint AS v FROM site_images WHERE key='welcome_logo'"); if (wl.rowCount) welcomeLogoV = Number(wl.rows[0].v); } catch { /* table not migrated yet */ }
   let credits = null;
   try { const c = JSON.parse(x.credits || 'null'); if (c && typeof c === 'object') credits = { a: String(c.a || ''), b: String(c.b || ''), c: String(c.c || ''), d: String(c.d || '') }; } catch { credits = null; }
+  // The owner's support lines: one or more WhatsApp numbers (the first is the one older app builds show).
+  let supportPhones = [];
+  try { const arr = JSON.parse(x.support_phones || '[]'); if (Array.isArray(arr)) supportPhones = arr.map(v => String(v || '').trim()).filter(Boolean); } catch { supportPhones = []; }
+  if (!supportPhones.length && x.support_phone) supportPhones = [String(x.support_phone)];
   let loginImageV = 0;
   try { const li = await pool.query("SELECT (EXTRACT(EPOCH FROM updated_at)*1000)::bigint AS v FROM site_images WHERE key='login'"); if (li.rowCount) loginImageV = Number(li.rows[0].v); } catch { /* table not migrated yet */ }
   let appIconV = 0;
@@ -800,7 +808,7 @@ async function loadSettingsBase() {
   } catch { /* column not migrated yet */ }
   let homeCoverV = 0;
   try { const hc = await pool.query("SELECT (EXTRACT(EPOCH FROM updated_at)*1000)::bigint AS v FROM site_images WHERE key='home_cover'"); if (hc.rowCount) homeCoverV = Number(hc.rows[0].v); } catch { /* table not migrated yet */ }
-  return settingsMemo.set('s', { hours: hours.fromRow(x), welcomeLogoV, homeCoverV, homeBlocks, homeLayout: x.home_layout && typeof x.home_layout === 'object' ? x.home_layout : {}, mascot: require('./homelayout').publicMascot(x.home_layout && x.home_layout.mascot), premium: premiumPub, credits, loginImageV, appIconV, catIconV, apkUrl: x.apk_url || '', update: { version: x.update_version || '', message: x.update_message || '', required: !!x.update_required }, appEnabled: x.app_enabled, maintenanceMessage: x.maintenance_message, announcement: x.announcement, theme: x.theme || 'default', features: extrasLib.mergeFeatures(x.features), privacy: { on: x.privacy_hide !== false, minutes: x.privacy_minutes != null ? Number(x.privacy_minutes) : 1 }, ui: { phone: x.ui_phone_scale != null ? Number(x.ui_phone_scale) : 1, desktop: x.ui_desktop_scale != null ? Number(x.ui_desktop_scale) : 0.9 }, map: { enabled: x.map_enabled !== false, required: x.map_required !== false }, delivery: require('./kmfee').cfgFromRow(x), autoAssign: x.auto_assign, supportPhone: x.support_phone, supportName: x.support_name, updatedAt: x.updated_at });
+  return settingsMemo.set('s', { hours: hours.fromRow(x), welcomeLogoV, homeCoverV, homeBlocks, homeLayout: x.home_layout && typeof x.home_layout === 'object' ? x.home_layout : {}, mascot: require('./homelayout').publicMascot(x.home_layout && x.home_layout.mascot), premium: premiumPub, credits, loginImageV, appIconV, catIconV, apkUrl: x.apk_url || '', update: { version: x.update_version || '', message: x.update_message || '', required: !!x.update_required }, appEnabled: x.app_enabled, maintenanceMessage: x.maintenance_message, announcement: x.announcement, theme: x.theme || 'default', features: extrasLib.mergeFeatures(x.features), privacy: { on: x.privacy_hide !== false, minutes: x.privacy_minutes != null ? Number(x.privacy_minutes) : 1 }, ui: { phone: x.ui_phone_scale != null ? Number(x.ui_phone_scale) : 1, desktop: x.ui_desktop_scale != null ? Number(x.ui_desktop_scale) : 0.9 }, map: { enabled: x.map_enabled !== false, required: x.map_required !== false }, delivery: require('./kmfee').cfgFromRow(x), autoAssign: x.auto_assign, supportPhone: supportPhones[0] || x.support_phone || '', supportPhones, supportName: x.support_name, updatedAt: x.updated_at });
 }
 // the clock part is never cached: the app uses it to know when to open / close without asking again
 async function loadSettings() {
@@ -823,7 +831,7 @@ app.patch('/api/admin/settings', auth, roles('admin'), asyncRoute(async (req, re
     if (b.appEnabled !== undefined || b.maintenanceMessage !== undefined || b.apkUrl !== undefined || b.autoAssign !== undefined) needs.push(['settings_app', 'إعدادات التطبيق']);
     if (b.announcement !== undefined) needs.push(['settings_home', 'الصفحة الرئيسية']);
     if (Object.keys(hp.value).length) needs.push(['settings_map', 'مواعيد التشغيل']);
-    if (b.supportPhone !== undefined || b.supportName !== undefined || b.credits !== undefined) needs.push(['', 'بيانات الدعم والكريدت']);
+    if (b.supportPhone !== undefined || b.supportPhones !== undefined || b.supportName !== undefined || b.credits !== undefined) needs.push(['', 'بيانات الدعم والكريدت']);
     const missing = needs.find(([k]) => !k || !have(k));
     if (missing) return res.status(403).json({ error: `ليس لديك صلاحية: ${missing[1]}` });
   }
@@ -837,9 +845,23 @@ app.patch('/api/admin/settings', auth, roles('admin'), asyncRoute(async (req, re
   }
   const boolField = (v, old) => typeof v === 'boolean' ? v : old;
   const textField = (v, old, max=500) => typeof v === 'string' ? v.trim().slice(0,max) : old;
-  const r = await pool.query(`UPDATE app_settings SET app_enabled=$1,maintenance_message=$2,announcement=$3,auto_assign=$4,support_phone=$5,support_name=$6,apk_url=$7,credits=$8,updated_at=NOW() WHERE id=1 RETURNING *`, [
-    boolField(b.appEnabled,current.app_enabled), textField(b.maintenanceMessage,current.maintenance_message), textField(b.announcement,current.announcement), boolField(b.autoAssign,current.auto_assign), textField(b.supportPhone,current.support_phone,40), textField(b.supportName,current.support_name,100), (() => { const u = textField(b.apkUrl, current.apk_url, 500); return u === '' || /^https:\/\/[^\s]+$/i.test(u) ? u : current.apk_url; })(),
-    (() => { if (b.credits === null) return ''; if (!b.credits || typeof b.credits !== 'object') return current.credits || ''; const f = (v) => String(v == null ? '' : v).trim().slice(0, 120); return JSON.stringify({ a: f(b.credits.a), b: f(b.credits.b), c: f(b.credits.c), d: f(b.credits.d) }); })()
+  // The support lines: a WhatsApp number as the owner types it (spaces and dashes dropped), at most 6, no duplicates.
+  const phoneList = (v, old) => {
+    if (v === undefined || v === null) return old;
+    const list = (Array.isArray(v) ? v : [v]).map(x => String(x == null ? '' : x).replace(/[^\d+]/g, '').slice(0, 20)).filter(x => /^\+?\d{8,15}$/.test(x));
+    return JSON.stringify([...new Set(list)].slice(0, 6));
+  };
+  const nextPhones = phoneList(b.supportPhones, current.support_phones || '');
+  let firstPhone = current.support_phone;
+  try {
+    const arr = JSON.parse(nextPhones || '[]');
+    if (Array.isArray(arr) && arr.length) firstPhone = arr[0];
+    else if (b.supportPhones !== undefined) firstPhone = ''; // the owner removed every number: no primary either
+  } catch {}
+  const r = await pool.query(`UPDATE app_settings SET app_enabled=$1,maintenance_message=$2,announcement=$3,auto_assign=$4,support_phone=$5,support_name=$6,apk_url=$7,credits=$8,support_phones=$9,updated_at=NOW() WHERE id=1 RETURNING *`, [
+    boolField(b.appEnabled,current.app_enabled), textField(b.maintenanceMessage,current.maintenance_message), textField(b.announcement,current.announcement), boolField(b.autoAssign,current.auto_assign), (b.supportPhones !== undefined ? textField(firstPhone,current.support_phone,40) : textField(b.supportPhone,current.support_phone,40)), textField(b.supportName,current.support_name,100), (() => { const u = textField(b.apkUrl, current.apk_url, 500); return u === '' || /^https:\/\/[^\s]+$/i.test(u) ? u : current.apk_url; })(),
+    (() => { if (b.credits === null) return ''; if (!b.credits || typeof b.credits !== 'object') return current.credits || ''; const f = (v) => String(v == null ? '' : v).trim().slice(0, 120); return JSON.stringify({ a: f(b.credits.a), b: f(b.credits.b), c: f(b.credits.c), d: f(b.credits.d) }); })(),
+    nextPhones
   ]);
   const hcols = Object.keys(hp.value);
   if (hcols.length) {
@@ -1177,8 +1199,8 @@ require('./premium').register(app, { pool, auth, roles, asyncRoute, clearCaches:
 require('./coupons').registerCouponRoutes(app, { pool, auth, roles, asyncRoute, positiveId });
 require('./rides').register(app, { pool, auth, roles, asyncRoute, positiveId, extrasLib, clearCaches: () => { settingsMemo.clear(); catalogMemo.clear(); } });
 app.bells = require('./bells').register(app, { pool, auth, roles, asyncRoute, positiveId, pushToUsers });
-require('./rides2').register(app, { pool, auth, roles, asyncRoute, positiveId, extrasLib, pushToUsers, hashPassword: (p) => bcrypt.hash(p, 12) });
-require('./billing').register(app, { pool, auth, roles, asyncRoute, positiveId, hashPassword: (p) => bcrypt.hash(p, 12) });
+require('./rides2').register(app, { pool, auth, roles, asyncRoute, positiveId, extrasLib, pushToUsers, hashPassword: (p) => bcrypt.hash(p, HASH_ROUNDS) });
+require('./billing').register(app, { pool, auth, roles, asyncRoute, positiveId, hashPassword: (p) => bcrypt.hash(p, HASH_ROUNDS) });
 require('./geo').register(app, { asyncRoute });
 require('./gates').register(app, { pool, auth, roles, asyncRoute, services });
 require('./live').register(app, { auth });
@@ -1186,7 +1208,7 @@ require('./clienterrors').register(app, { pool, auth, roles, asyncRoute });
 require('./courierVehicles').register(app, { pool, auth, roles, asyncRoute, positiveId });
 require('./trips').register(app, { pool, auth, roles, asyncRoute, positiveId, extrasLib, pushToUsers });
 require('./homelayout').register(app, { pool, auth, roles, asyncRoute, clearCaches: () => { settingsMemo.clear(); catalogMemo.clear(); } });
-managersLib.register(app, { pool, auth, roles, asyncRoute, positiveId, hashPassword: p => bcrypt.hash(p, 12), clearAuth: () => authMemo.clear(), freePhone, cleanUser });
+managersLib.register(app, { pool, auth, roles, asyncRoute, positiveId, hashPassword: p => bcrypt.hash(p, HASH_ROUNDS), clearAuth: () => authMemo.clear(), freePhone, cleanUser });
 require('./broadcast').register(app, { pool, auth, roles, asyncRoute, positiveId, pushToUsers });
 require('./group').register(app, { pool, auth, roles, asyncRoute, positiveId, extrasLib });
 marketLib.register(app, { pool, auth, roles, asyncRoute, positiveId, extrasLib });

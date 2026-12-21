@@ -626,10 +626,15 @@ export function SupportScreen({ navigation }: any) {
             <Icon name="logo-whatsapp" size={44} color="#fff" />
           </View>
           <T w="black" size={18} align="center">الدعم عبر واتساب</T>
-          <T w="bold" size={15} color={C.dark3} align="center">Eng/Ahmed El-hefnawi — أحمد حفناوي</T>
-          <T w="black" size={24} color={C.goldDeep} align="center">01004379508</T>
-          <Btn title="ابدأ محادثة واتساب" icon="logo-whatsapp" variant="green" full onPress={() => openWhats('01004379508', `مرحباً، أحتاج مساعدة في تطبيق أطلب أبيس${me ? ` (${me.name})` : ''}`)} />
-          <Btn title="اتصال هاتفي" icon="call" variant="soft" full onPress={() => callPhone('01004379508')} />
+          {db.settings.supportName ? <T w="bold" size={15} color={C.dark3} align="center">{db.settings.supportName}</T> : null}
+          {(db.settings.supportPhones?.length ? db.settings.supportPhones : [db.settings.supportPhone || '01004379508']).filter(Boolean).map((num: string, i: number) => (
+            <View key={num} style={{ alignSelf: 'stretch', alignItems: 'center', gap: 8, paddingTop: i ? 10 : 0, borderTopWidth: i ? 1 : 0, borderTopColor: C.line }}>
+              {i > 0 && <T w="bold" size={13} color={C.dark3} align="center">رقم إضافي</T>}
+              <T w="black" size={24} color={C.goldDeep} align="center">{num}</T>
+              <Btn title="ابدأ محادثة واتساب" icon="logo-whatsapp" variant="green" full onPress={() => openWhats(num, `مرحباً، أحتاج مساعدة في تطبيق أطلب أبيس${me ? ` (${me.name})` : ''}`)} />
+              <Btn title="اتصال هاتفي" icon="call" variant="soft" full onPress={() => callPhone(num)} />
+            </View>
+          ))}
         </Card>
         <View style={{ flexDirection: 'row', gap: 10 }}>
           {[{ i: 'cash', t: 'دفع كاش عند الاستلام' }, { i: 'flash', t: 'توصيل سريع' }, { i: 'location', t: 'متابعة لحظية' }, { i: 'headset', t: 'دعم على مدار الساعة' }].map((f) => (
@@ -665,6 +670,8 @@ export function ProfileScreen({ navigation, extra, title = 'حسابي' }: { nav
   const [edit, setEdit] = useState(false);
   const [pw, setPw] = useState(false);
   const [cpn, setCpn] = useState(false);
+  const [sup, setSup] = useState(false);
+  const supportNums: string[] = ((db.settings.supportPhones?.length ? db.settings.supportPhones : [db.settings.supportPhone || '01004379508']) as string[]).filter(Boolean);
   const [name, setName] = useState(me.name);
   const [address, setAddress] = useState(me.address);
   const [regionId, setRegionId] = useState(me.regionId || '');
@@ -712,11 +719,17 @@ export function ProfileScreen({ navigation, extra, title = 'حسابي' }: { nav
           {(me.role === 'provider' || me.role === 'courier') && <><Item icon="swap-horizontal" label="اتحول لعميل" sub="اطلب من أي متجر بنفس حسابك" onPress={async () => { const r = await switchMode('customer'); if (!r.ok) toast(r.error, 'err'); }} /><View style={{ height: 1, backgroundColor: C.line }} /></>}
           {me.role === 'customer' && !!me.baseRole && <><Item icon="swap-horizontal" label={me.baseRole === 'courier' ? 'ارجع لحسابي كمندوب' : 'ارجع لحسابي كمقدم خدمة'} sub={me.baseRole === 'courier' ? 'ارجع لشغل التوصيل' : 'متجرك وطلباته زي ما هي'} onPress={async () => { const r = await switchMode('main'); if (!r.ok) toast(r.error, 'err'); }} /><View style={{ height: 1, backgroundColor: C.line }} /></>}
           {installVisible && <><Item icon="phone-portrait" label="تثبيت على الشاشة الرئيسية" sub="يفتح زي التطبيق وخفيف (للويب فقط)" onPress={install.press} /><View style={{ height: 1, backgroundColor: C.line }} />{install.sheet}</>}
-          <Item icon="logo-whatsapp" label="الدعم الفني واتساب" sub="01004379508 — أحمد حفناوي" onPress={() => openWhats('01004379508', `مرحباً، أنا ${me.name}`)} />
+          <Item icon="logo-whatsapp" label="الدعم الفني واتساب" sub={supportNums.join(' • ')} onPress={() => supportNums.length > 1 ? setSup(true) : openWhats(supportNums[0] || '01004379508', `مرحباً، أنا ${me.name}`)} />
           <View style={{ height: 1, backgroundColor: C.line }} />
           <Item icon="log-out" label="تسجيل الخروج" danger onPress={() => confirmDialog({ title: 'تسجيل الخروج', message: 'هل تريد تسجيل الخروج من حسابك؟', confirmText: 'خروج', danger: true, onConfirm: logout })} />
         </Card>
         <MyCouponsSheet visible={cpn} onClose={() => setCpn(false)} />
+        <Sheet visible={sup} onClose={() => setSup(false)} title="الدعم الفني">
+          <T size={12.5} color={C.sub}>اختار الرقم اللي تحب تكلم منه الدعم على واتساب.</T>
+          {supportNums.map((num) => (
+            <Btn key={num} title={num} icon="logo-whatsapp" variant="green" full onPress={() => { setSup(false); openWhats(num, `مرحباً، أنا ${me.name}`); }} />
+          ))}
+        </Sheet>
         <View style={{ alignItems: 'center', gap: 4, marginTop: 6 }}>
           <Logo width={120} />
           <T size={11} color={C.sub} align="center">أطلب أبيس • الإصدار {APP_VERSION} • نسخة 4</T>

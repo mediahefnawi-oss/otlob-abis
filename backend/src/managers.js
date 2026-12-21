@@ -31,9 +31,11 @@ const ADMIN_RULES = [
   [/^(update-notice|privacy)$/, ['settings_app']],   // both live inside the app card, next to the stop switch
   [/^settings$/, ['settings_app', 'settings_home', 'settings_map']],  // the fields inside are checked one by one in server.js
   [/^rides(\/|$)/, 'orders'],
+  // التوصيلة والكباتن: the same screens the «orders» tab opens, so a manager who runs orders runs them
+  [/^(ride-types|ride-captains|captain-requests)(\/|$)/, ['orders', 'couriers']],
   [/^(gates|trips)(\/|$)/, 'orders'],        // open / close of new orders and the intercity trips
   [/^chat-reports(\/|$)/, 'support'],
-  [/^(providers|market-products|offers|coupons|provider-cover)(\/|$)/, 'providers'],
+  [/^(providers|market-products|market-settings|offers|coupons|provider-cover)(\/|$)/, 'providers'],
   [/^captains\/[^/]+\/balance$/, 'finance_edit'],
   [/^(couriers|captains|courier-photos)(\/|$)/, 'couriers'],
   [/^orders\/[^/]+\/bells?$/, 'bell'],        // the bell on a courier / shop
@@ -43,6 +45,7 @@ const ADMIN_RULES = [
   [/^billing\/(design|stamps)(\/|$)/, 'block', ['PUT', 'POST', 'PATCH', 'DELETE']],  // the invoice look and stamps are the owner's alone
   [/^billing(\/|$)/, 'invoices'],
   [/^broadcasts(\/|$)/, 'notify'],
+  [/^support-broadcasts(\/|$)/, 'notify'],   // «إرسال رسالة للمستخدمين»: the same notify key the notifications card uses
   [/^log\/[^/]+\/undo$/, 'block'],
   [/^(log|audit)$/, 'any', ['GET']],
 ];
