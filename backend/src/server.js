@@ -111,7 +111,7 @@ async function maintenanceState(role) {
   return { enabled: false, message: hours.renderMessage(h, next), phase };
 }
 const asyncRoute = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
-const cleanUser = row => ({ premiumUntil: row.premium_until ? new Date(row.premium_until).getTime() : 0, id: String(row.id), name: row.name, phone: row.phone, phone2: row.phone2 || '', role: row.role === 'manager' ? 'admin' : row.role, ...(row.role === 'manager' ? { manager: true, mgrPerms: managersLib.parsePerms(row.mgr_perms) } : {}), address: row.address, ...(row.home_lat != null && row.home_lng != null ? { homeLat: Number(row.home_lat), homeLng: Number(row.home_lng) } : {}), status: row.status, createdAt: row.created_at, regionId: row.region_id ? String(row.region_id) : null, vehicle: row.vehicle || '', available: !!row.available, availableSince: row.available_since ? new Date(row.available_since).getTime() : undefined, supportChat: row.role === 'supervisor' ? !!row.support_chat : undefined, supRegions: row.role === 'supervisor' ? String(row.sup_regions || '').split(',').filter(Boolean) : undefined });
+const cleanUser = row => { const sp = row.role === 'supervisor' ? managersLib.parsePerms(row.sup_perms) : []; const asManager = row.role === 'manager' || sp.length > 0; const perms = row.role === 'manager' ? managersLib.parsePerms(row.mgr_perms) : sp; return ({ premiumUntil: row.premium_until ? new Date(row.premium_until).getTime() : 0, id: String(row.id), name: row.name, phone: row.phone, phone2: row.phone2 || '', role: asManager ? 'admin' : row.role, ...(asManager ? { manager: true, mgrPerms: perms } : {}), ...(row.role === 'supervisor' ? { supervisor: true } : {}), address: row.address, ...(row.home_lat != null && row.home_lng != null ? { homeLat: Number(row.home_lat), homeLng: Number(row.home_lng) } : {}), status: row.status, createdAt: row.created_at, regionId: row.region_id ? String(row.region_id) : null, vehicle: row.vehicle || '', available: !!row.available, availableSince: row.available_since ? new Date(row.available_since).getTime() : undefined, supportChat: row.role === 'supervisor' ? !!row.support_chat : undefined, supRegions: row.role === 'supervisor' ? String(row.sup_regions || '').split(',').filter(Boolean) : undefined }); };
 const positiveId = value => {
   const n = Number(value);
   return Number.isSafeInteger(n) && n > 0 ? n : null;
@@ -141,7 +141,7 @@ async function authCore(req, res, next, allowInactive) {
     // changes must take effect immediately for every protected API request.
     let user = authMemo.get(String(claims.sub));
     if (!user) {
-      const result = await pool.query('SELECT id, role, status, deleted_at, mgr_perms FROM users WHERE id=$1', [claims.sub]);
+      const result = await pool.query('SELECT id, role, status, deleted_at, mgr_perms, sup_perms FROM users WHERE id=$1', [claims.sub]);
       if (!result.rowCount || result.rows[0].deleted_at) return res.status(401).json({ error: 'الحساب غير موجود' });
       user = authMemo.set(String(claims.sub), result.rows[0]);
     }
@@ -149,10 +149,12 @@ async function authCore(req, res, next, allowInactive) {
     // a shop owner can use the app as a customer: the token carries as:'customer', honoured ONLY for a provider account (never admin / staff)
     const asCustomer = claims.as === 'customer' && (user.role === 'provider' || user.role === 'courier');
     req.auth = { ...claims, sub: String(user.id), role: asCustomer ? 'customer' : user.role, baseRole: user.role, status: user.status };
-    if (user.role === 'manager') {
-      // a manager runs as the admin, but only inside the permissions the owner gave him (see managers.js)
-      const perms = managersLib.parsePerms(user.mgr_perms);
-      req.auth = { ...req.auth, role: 'admin', baseRole: 'manager', mgrPerms: perms };
+    // a supervisor the owner gave permissions to works exactly like a manager (same gate, same screens);
+    // a supervisor with no permissions keeps his area job as before.
+    const supPerms = user.role === 'supervisor' ? managersLib.parsePerms(user.sup_perms) : [];
+    if (user.role === 'manager' || supPerms.length) {
+      const perms = user.role === 'manager' ? managersLib.parsePerms(user.mgr_perms) : supPerms;
+      req.auth = { ...req.auth, role: 'admin', baseRole: user.role, mgrPerms: perms };
       const denied = await managersLib.gate(pool, req.method, req.originalUrl, perms);
       if (denied) return res.status(403).json({ error: denied });
     }
@@ -192,7 +194,7 @@ const ratingsLib = require('./ratings');
 const extrasLib = require('./extras');
 const marketLib = require('./market');
 const regionClose = require('./regionclose');
-const SCHEMA_VERSION = 20261242;
+const SCHEMA_VERSION = 20261243;
 let schemaState = 'pending';
 async function ensureSchema() {
   const schema = fs.readFileSync(path.join(__dirname, '..', 'sql', 'schema.sql'), 'utf8');
@@ -527,14 +529,16 @@ async function cleanRegionIds(list) {
   return ok.rows.map(r => r.id).join(',');
 }
 app.post('/api/admin/supervisors', auth, roles('admin'), asyncRoute(async (req, res) => {
-  const { name, phone, password, regionIds } = req.body || {};
+  const { name, phone, password, regionIds, perms: wantPerms } = req.body || {};
   const p = String(phone || '').replace(/\s+/g, '');
   if (!name || String(name).trim().length < 3) return res.status(400).json({ error: 'اكتب اسم المشرف بالكامل' });
   if (!/^01[0-9]{9}$/.test(p)) return res.status(400).json({ error: 'رقم الهاتف غير صحيح' });
   if (typeof password !== 'string' || password.length < 8) return res.status(400).json({ error: 'كلمة المرور يجب ألا تقل عن 8 أحرف' });
   const regions = await cleanRegionIds(regionIds);
+  const supPerms = managersLib.parsePerms(wantPerms).join(',');
+  if (!regions && !supPerms) return res.status(400).json({ error: 'اختار منطقة أو صلاحية واحدة على الأقل للمشرف' });
   try {
-    const r = await pool.query("INSERT INTO users(name,phone,password_hash,role,address,status,sup_regions) VALUES($1,$2,$3,'supervisor','مشرف','active',$4) RETURNING *", [String(name).trim(), p, await bcrypt.hash(password, HASH_ROUNDS), regions]);
+    const r = await pool.query("INSERT INTO users(name,phone,password_hash,role,address,status,sup_regions,sup_perms) VALUES($1,$2,$3,'supervisor','مشرف','active',$4,$5) RETURNING *", [String(name).trim(), p, await bcrypt.hash(password, HASH_ROUNDS), regions, supPerms]);
     res.status(201).json({ user: { ...cleanUser(r.rows[0]), accountFlag: '', flagNote: '' } });
   } catch (e) {
     if (e.code === '23505') return res.status(409).json({ error: 'رقم الهاتف مسجل بالفعل' });
@@ -549,7 +553,8 @@ app.patch('/api/admin/supervisors/:id', auth, roles('admin'), asyncRoute(async (
   if (!cur.rowCount) return res.status(404).json({ error: 'المشرف غير موجود' });
   const name = typeof b.name === 'string' && b.name.trim().length >= 3 ? b.name.trim().slice(0, 100) : cur.rows[0].name;
   const regions = Array.isArray(b.regionIds) ? await cleanRegionIds(b.regionIds) : cur.rows[0].sup_regions;
-  const r = await pool.query('UPDATE users SET name=$1, sup_regions=$2 WHERE id=$3 RETURNING *', [name, regions, id]);
+  const supPerms = Array.isArray(b.perms) ? managersLib.parsePerms(b.perms).join(',') : (cur.rows[0].sup_perms || '');
+  const r = await pool.query('UPDATE users SET name=$1, sup_regions=$2, sup_perms=$3 WHERE id=$4 RETURNING *', [name, regions, supPerms, id]);
   authMemo.clear();
   res.json({ user: { ...cleanUser(r.rows[0]), accountFlag: '', flagNote: '' } });
 }));
@@ -825,7 +830,7 @@ app.patch('/api/admin/settings', auth, roles('admin'), asyncRoute(async (req, re
   if (!hp.ok) return res.status(400).json({ error: hp.error });
   const current = (await pool.query('SELECT * FROM app_settings WHERE id=1')).rows[0];
   // one endpoint carries three of the owner's cards, so a manager is allowed only the fields his own keys cover
-  if (req.auth && req.auth.baseRole === 'manager') {
+  if (req.auth && (req.auth.baseRole === 'manager' || req.auth.baseRole === 'supervisor')) {
     const have = k => (req.auth.mgrPerms || []).includes(k);
     const needs = [];
     if (b.appEnabled !== undefined || b.maintenanceMessage !== undefined || b.apkUrl !== undefined || b.autoAssign !== undefined) needs.push(['settings_app', 'إعدادات التطبيق']);

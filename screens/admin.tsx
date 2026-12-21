@@ -135,7 +135,7 @@ export function useCan() {
 export function AdminManagersScreen({ navigation }: any) {
   const rc = useRC();
   const { db } = useStore();
-  const list = db.users.filter((u) => u.manager);
+  const list = db.users.filter((u) => u.manager && !u.supervisor);
   const [sheet, setSheet] = useState(false);
   const [editId, setEditId] = useState<string | null>(null);
   const [name, setName] = useState('');
@@ -1125,7 +1125,7 @@ export function AdminSupportScreen({ navigation }: any) {
 export function AdminSupervisorsScreen({ navigation }: any) {
   const rc = useRC();
   const { db } = useStore();
-  const list = db.users.filter((u) => u.role === 'supervisor');
+  const list = db.users.filter((u) => u.supervisor || u.role === 'supervisor');
   const [sheet, setSheet] = useState(false);
   const [editId, setEditId] = useState<string | null>(null);
   const [name, setName] = useState('');
@@ -1133,21 +1133,30 @@ export function AdminSupervisorsScreen({ navigation }: any) {
   const [pw, setPw] = useState('');
   const [regions, setRegions] = useState<string[]>([]);
   const [newPw, setNewPw] = useState('');
+  const [perms, setPerms] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const editing = editId ? list.find((u) => u.id === editId) : undefined;
   const [supOn, setSupOn] = useState<Record<string, boolean>>({});
+  const flipPerm = (k: string) => setPerms((p) => {
+    const on = p.includes(k);
+    let n = on ? p.filter((x) => x !== k) : [...p, k];
+    if (k === 'finance_edit' && !on && !n.includes('finance_view')) n = [...n, 'finance_view'];
+    if (k === 'finance_view' && on) n = n.filter((x) => x !== 'finance_edit');
+    return n;
+  });
   const chatOn = editing ? (editing.id in supOn ? supOn[editing.id] : !!editing.supportChat) : false;
   const setChat = async (v: boolean) => {
     if (!editing) return;
     setSupOn((p) => ({ ...p, [editing.id]: v }));
     try { await apiSupervisorSupport(editing.id, v); toast(v ? 'تم السماح بشات الدعم' : 'تم إلغاء شات الدعم عن المشرف'); } catch (e: any) { setSupOn((p) => ({ ...p, [editing.id]: !v })); toast(e?.message || 'تعذر الحفظ', 'err'); }
   };
-  const openNew = () => { setEditId(null); setName(''); setPhone(''); setPw(''); setRegions([]); setSheet(true); };
-  const openEdit = (u: typeof list[number]) => { setEditId(u.id); setName(u.name); setRegions(u.supRegions || []); setNewPw(''); setSheet(true); };
+  const openNew = () => { setEditId(null); setName(''); setPhone(''); setPw(''); setRegions([]); setPerms([]); setSheet(true); };
+  const openEdit = (u: typeof list[number]) => { setEditId(u.id); setName(u.name); setRegions(u.supRegions || []); setPerms(u.mgrPerms || []); setNewPw(''); setSheet(true); };
   const regionNames = (ids?: string[]) => (ids || []).map((id) => db.regions.find((r) => r.id === id)?.name).filter(Boolean).join('، ');
+  const permSummary = (u: typeof list[number]) => (u.mgrPerms || []).map((k) => MGR_SHORT[k]).filter(Boolean).join(' · ');
   const save = async () => {
     setBusy(true);
-    const r = editing ? await updateSupervisor(editing.id, { name: name.trim(), regionIds: regions }) : await createSupervisor({ name: name.trim(), phone: phone.trim(), password: pw, regionIds: regions });
+    const r = editing ? await updateSupervisor(editing.id, { name: name.trim(), regionIds: regions, perms }) : await createSupervisor({ name: name.trim(), phone: phone.trim(), password: pw, regionIds: regions, perms });
     setBusy(false);
     if (!r.ok) return toast(r.error, 'err');
     setSheet(false);
@@ -1185,6 +1194,7 @@ export function AdminSupervisorsScreen({ navigation }: any) {
                 <T w="bold" size={15}>{item.name}</T>
                 <T size={11.5} color={C.sub}>{item.phone}</T>
                 <T size={11.5} color={C.dark3}>{regionNames(item.supRegions) || 'لم تُحدد مناطق (لا يرى طلبات)'}</T>
+                {!!permSummary(item) && <T size={11.5} color={C.green}>صلاحيات: {permSummary(item)}</T>}
               </View>
               <AcctPill s={item.status} />
             </Card>
@@ -1205,6 +1215,20 @@ export function AdminSupervisorsScreen({ navigation }: any) {
               <Toggle value={chatOn} onValueChange={setChat} />
             </View>
           )}
+          {MGR_GROUPS.map((g) => (
+            <View key={g.title} style={{ gap: 6 }}>
+              <T w="bold" size={13} color={C.green}>{g.title}</T>
+              <T size={11.5} color={C.sub}>أي صلاحية تفعّلها تشتغل كاملة زي المدير بالظبط.</T>
+              <Card style={{ gap: 10 }}>
+                {g.items.map((it) => (
+                  <View key={it.k} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                    <T size={13} style={{ flex: 1 }}>{it.l}</T>
+                    <Toggle value={perms.includes(it.k)} onValueChange={() => flipPerm(it.k)} />
+                  </View>
+                ))}
+              </Card>
+            </View>
+          ))}
           <RegionChecks value={regions} onChange={setRegions} />
           <Btn title="حفظ" icon="checkmark" loading={busy} disabled={name.trim().length < 3 || (!editing && (!/^01[0-9]{9}$/.test(phone.trim()) || pw.length < 8))} onPress={save} />
           {editing && (

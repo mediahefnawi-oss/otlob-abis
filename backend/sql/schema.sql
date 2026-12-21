@@ -118,6 +118,8 @@ ALTER TABLE regions ADD COLUMN IF NOT EXISTS closed BOOLEAN NOT NULL DEFAULT FAL
 ALTER TABLE regions ADD COLUMN IF NOT EXISTS closed_message TEXT NOT NULL DEFAULT '';
 ALTER TABLE regions ADD COLUMN IF NOT EXISTS closed_until TIMESTAMPTZ;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS region_id BIGINT REFERENCES regions(id) ON DELETE SET NULL;
+-- A supervisor with permission switches works like a manager (the owner grants them from the supervisors screen).
+ALTER TABLE users ADD COLUMN IF NOT EXISTS sup_perms TEXT NOT NULL DEFAULT '';
 ALTER TABLE app_settings ADD COLUMN IF NOT EXISTS regions_seeded BOOLEAN NOT NULL DEFAULT FALSE;
 -- The owner adds more than one WhatsApp support number; the first one stays in support_phone for older app builds.
 ALTER TABLE app_settings ADD COLUMN IF NOT EXISTS support_phones TEXT NOT NULL DEFAULT '';

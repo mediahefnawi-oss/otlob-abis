@@ -152,6 +152,7 @@ const errMsg = (e: unknown) => (e instanceof ApiError ? e.message : 'حصلت م
 
 const fromServer = (s: ServerUser, old?: User): User => ({
   baseRole: (s.baseRole as Role | undefined) || undefined,
+  supervisor: !!s.supervisor,
   premiumUntil: Number(s.premiumUntil) || 0,
   vehicle: s.vehicle || old?.vehicle,
   available: !!s.available,
@@ -1022,14 +1023,14 @@ export async function deleteManager(id: string): Promise<Result> {
 }
 
 /* ---------- supervisors (owner-created staff who run the orders of their areas) ---------- */
-export async function createSupervisor(i: { name: string; phone: string; password: string; regionIds: string[] }): Promise<Result> {
+export async function createSupervisor(i: { name: string; phone: string; password: string; regionIds: string[]; perms?: string[] }): Promise<Result> {
   try {
     const r = await apiJson<{ user: ServerUser }>('/api/admin/supervisors', 'POST', i);
     mutate((db) => { db.users = [...db.users.filter((u) => u.id !== r.user.id), fromServer(r.user)]; });
     return { ok: true };
   } catch (e) { return { ok: false, error: errMsg(e) }; }
 }
-export async function updateSupervisor(id: string, patch: { name?: string; regionIds?: string[] }): Promise<Result> {
+export async function updateSupervisor(id: string, patch: { name?: string; regionIds?: string[]; perms?: string[] }): Promise<Result> {
   try {
     const r = await apiJson<{ user: ServerUser }>(`/api/admin/supervisors/${encodeURIComponent(id)}`, 'PATCH', patch);
     mutate((db) => { db.users = db.users.map((u) => (u.id === id ? fromServer(r.user, u) : u)); });

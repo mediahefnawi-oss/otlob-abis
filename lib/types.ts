@@ -40,6 +40,7 @@ export interface User {
   manager?: boolean;
   mgrPerms?: string[];
   baseRole?: Role; // a shop owner using the app as a customer: role = 'customer', baseRole = 'provider'
+  supervisor?: boolean; // a supervisor the owner gave permission switches: role reads as admin, this keeps him in the supervisors list
 }
 
 export interface Ad {

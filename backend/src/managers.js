@@ -140,19 +140,22 @@ function register(app, { pool, auth, roles, asyncRoute, positiveId, hashPassword
     if (Number(u.id) === Number(req.auth.sub)) return res.status(409).json({ error: 'مينفعش تغيّر نوع حسابك إنت' });
     if (!CHANGEABLE.includes(u.role)) return res.status(409).json({ error: 'الحساب ده نوعه مختلف (متجر أو مندوب أو أدمن)، التحويل متاح للعملاء والمشرفين والمديرين بس' });
     if (u.status !== 'active') return res.status(409).json({ error: 'فعّل الحساب الأول' });
-    let regions = '', perms = '';
+    let regions = '', perms = '', supPerms = '';
     if (role === 'supervisor') {
       const want = [...new Set((Array.isArray(b.regions) ? b.regions : []).map(Number).filter(n => Number.isInteger(n) && n > 0))].slice(0, 50);
-      if (!want.length) return res.status(400).json({ error: 'اختار منطقة واحدة على الأقل للمشرف' });
-      const ok = await pool.query('SELECT id FROM regions WHERE id = ANY($1::bigint[])', [want]);
-      if (ok.rowCount !== want.length) return res.status(400).json({ error: 'منطقة غير موجودة' });
+      supPerms = parsePerms(b.perms).join(',');
+      if (!want.length && !supPerms) return res.status(400).json({ error: 'اختار منطقة أو صلاحية واحدة على الأقل للمشرف' });
+      if (want.length) {
+        const ok = await pool.query('SELECT id FROM regions WHERE id = ANY($1::bigint[])', [want]);
+        if (ok.rowCount !== want.length) return res.status(400).json({ error: 'منطقة غير موجودة' });
+      }
       regions = want.join(',');
     } else if (role === 'manager') {
       const list = parsePerms(b.perms);
       if (!list.length) return res.status(400).json({ error: 'اختار صلاحية واحدة على الأقل للمدير' });
       perms = list.join(',');
     }
-    const r = await pool.query('UPDATE users SET role=$2, sup_regions=$3, mgr_perms=$4 WHERE id=$1 RETURNING *', [id, role, regions, perms]);
+    const r = await pool.query('UPDATE users SET role=$2, sup_regions=$3, mgr_perms=$4, sup_perms=$5 WHERE id=$1 RETURNING *', [id, role, regions, perms, supPerms]);
     clearAuth();
     res.json({ user: shape(r.rows[0]) });
   }));
