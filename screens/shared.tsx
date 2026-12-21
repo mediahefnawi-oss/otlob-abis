@@ -653,8 +653,7 @@ export function SupportScreen({ navigation }: any) {
                 ? <T w="black" size={12.5} color={C.goldDeep} align="center" style={{ letterSpacing: 1.2 }}>{l.name}</T>
                 : <T w="bold" size={14} color={C.dark} align="center">{l.name}</T>)}
               <T w="black" size={18} color={C.goldDeep} align="center">{l.phone}</T>
-              <Btn small title="ابدأ محادثة واتساب" icon="logo-whatsapp" variant="green" full onPress={() => openWhats(l.phone, `مرحباً، أحتاج مساعدة في تطبيق أطلب أبيس${me ? ` (${me.name})` : ''}`)} />
-              <Btn small title="اتصال هاتفي" icon="call" variant="soft" full onPress={() => callPhone(l.phone)} />
+              <Btn title="ابدأ محادثة واتساب" icon="logo-whatsapp" variant="green" full style={{ paddingVertical: 16, borderRadius: 16 }} onPress={() => openWhats(l.phone, `مرحباً، أحتاج مساعدة في تطبيق أطلب أبيس${me ? ` (${me.name})` : ''}`)} />
             </View>
           ))}
           {/* his credit line, in his own words and styling: part of the card, after a hairline */}
