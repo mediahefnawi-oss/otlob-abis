@@ -39,3 +39,29 @@ export function ThemeToggle() {
     </View>
   );
 }
+
+/** The same switch, sized for the header card: it never floats over the content. */
+export function ThemeChip() {
+  useThemeTick();
+  if (!isThemePreview()) return null;
+  const maro = getThemeId() === 'maro';
+  return (
+    <Pressable
+      onPress={() => {
+        const next = maro ? 'default' : 'maro';
+        try { (globalThis as any).localStorage?.setItem('ab_theme_choice', next); } catch {}
+        applyTheme(next);
+      }}
+      hitSlop={10}
+      style={{
+        height: 34, flexDirection: 'row-reverse', alignItems: 'center', gap: 5,
+        paddingHorizontal: 11, borderRadius: 17,
+        backgroundColor: maro ? C.gold : 'rgba(255,255,255,0.16)',
+        borderWidth: 1.5, borderColor: maro ? C.dark : 'rgba(255,255,255,0.5)',
+      }}
+    >
+      <Text style={{ fontSize: 12 }}>🎨</Text>
+      <Text style={{ fontSize: 11, fontWeight: '800', color: maro ? C.dark : '#fff' }}>{maro ? 'مارو' : 'الأصلي'}</Text>
+    </Pressable>
+  );
+}

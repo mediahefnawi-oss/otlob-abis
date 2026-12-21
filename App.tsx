@@ -8,7 +8,7 @@ import {
 } from '@expo-google-fonts/cairo';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { NavigationContainer, DefaultTheme } from '@react-navigation/native';
-import { ThemeToggle, useThemeTick } from './components/ThemeToggle';
+import { useThemeTick } from './components/ThemeToggle';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { C } from './lib/theme';
 import { initStore, useStore, useMe, useAppGate, availableCouriers, setStoreErrorHandler, setStoreNoticeHandler, enterGuest, exitGuest, isGuestId } from './lib/store';
@@ -277,7 +277,6 @@ function Root() {
       </Stack.Navigator>
       <RxAutoOpen />
       <BellRinger />
-      <ThemeToggle />
       {!!me && isGuestId(me.id) && <GuestLoginSheet />}
     </NavigationContainer>
   );

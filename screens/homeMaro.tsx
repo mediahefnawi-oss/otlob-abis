@@ -6,6 +6,8 @@ import { C, shadow } from '../lib/theme';
 import { T, Icon } from '../components/ui';
 import { useMe, useStore } from '../lib/store';
 import { TYPES, typeKeys } from '../lib/format';
+import { ProviderLogo } from '../components/Brand';
+import { ThemeChip } from '../components/ThemeToggle';
 
 /**
  * «الرئيسية» as it is in his design pack: the header card with the bell, logo, gold line and the character,
@@ -23,6 +25,8 @@ const DISC: Record<string, any> = {
   store: require('../assets/home/cat_store-d07937c1.png'),
 };
 const DISC_ORDER = ['restaurant', 'supermarket', 'pharmacy', 'clinic', 'lab', 'store'];
+// the names exactly as the app shows them in التصنيفات
+const DISC_LABEL: Record<string, string> = { restaurant: 'المطاعم', supermarket: 'السوبر ماركت', pharmacy: 'الصيدليات', clinic: 'العيادات', lab: 'المعامل', store: 'متاجر' };
 
 const CARD = {
   maker: require('../assets/home/card_maker-e251485c.png'),
@@ -70,14 +74,17 @@ export function HomeMaro({ navigation }: any) {
       {/* the header card: bell, logo, the gold line, the address and the character */}
       <View style={{ marginHorizontal: 12, marginTop: insets.top + 6, borderRadius: 24, backgroundColor: C.dark, paddingHorizontal: 14, paddingTop: 12, paddingBottom: 30, ...shadow }}>
         <View style={{ flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between' }}>
-          <View style={{ width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.14)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)' }}>
-            <Icon name="notifications-outline" size={19} color="#fff" />
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <View style={{ width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.14)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)' }}>
+              <Icon name="notifications-outline" size={19} color="#fff" />
+            </View>
+            <ThemeChip />
           </View>
           <Image source={LOGO} style={{ width: 106, height: 64 }} contentFit="contain" />
         </View>
         <T size={13} w="bold" color="#fff" style={{ textAlign: 'center', marginTop: -4 }}>حمّل تطبيق أطلب أبيس</T>
         <View style={{ width: 64, height: 3, borderRadius: 2, backgroundColor: C.gold, alignSelf: 'center', marginTop: 6 }} />
-        <Pressable onPress={() => navigation.navigate('Profile')} style={{ marginTop: 12, flexDirection: 'row-reverse', alignItems: 'center', gap: 8, backgroundColor: '#fff', borderRadius: 999, paddingHorizontal: 14, height: 44 }}>
+        <Pressable onPress={() => navigation.navigate('Profile')} style={{ marginTop: 12, marginLeft: 62, flexDirection: 'row-reverse', alignItems: 'center', gap: 8, backgroundColor: '#fff', borderRadius: 999, paddingHorizontal: 14, height: 44 }}>
           <Icon name="location-sharp" size={16} color={C.gold} />
           <View style={{ flex: 1 }}>
             <T size={12} w="bold" color={C.text}>أهلاً {me.name?.split(' ')[0] || 'بك'}</T>
@@ -85,7 +92,7 @@ export function HomeMaro({ navigation }: any) {
           </View>
           <Icon name="chevron-back" size={15} color={C.sub} />
         </Pressable>
-        <Image source={MASCOT} style={{ position: 'absolute', left: 2, bottom: -22, width: 84, height: 84 }} contentFit="contain" />
+        <Image source={MASCOT} style={{ position: 'absolute', left: 0, bottom: -14, width: 72, height: 72 }} contentFit="contain" />
       </View>
 
       {/* search + توصيلة */}
@@ -104,9 +111,9 @@ export function HomeMaro({ navigation }: any) {
       <SectionHead title="التصنيفات" onAll={() => navigation.navigate('Category', { type: 'restaurant' })} />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, gap: 14 }}>
         {discs.map((k) => (
-          <Pressable key={k} onPress={() => navigation.navigate('Category', { type: k })} style={{ alignItems: 'center', width: 66 }}>
-            <Image source={DISC[k]} style={{ width: 56, height: 56 }} contentFit="contain" />
-            <T size={10} w="semi" color={C.text} style={{ marginTop: 6, textAlign: 'center' }} numberOfLines={1}>{TYPES[k as any]?.label?.replace('ال', '') || k}</T>
+          <Pressable key={k} onPress={() => navigation.navigate('Category', { type: k })} style={{ alignItems: 'center', width: 68 }}>
+            <Image source={DISC[k]} style={{ width: 54, height: 54 }} contentFit="contain" />
+            <T size={9.5} w="semi" color={C.text} style={{ marginTop: 6, textAlign: 'center', width: 68 }} numberOfLines={1} allowFontScaling={false}>{DISC_LABEL[k] || TYPES[k as any]?.label || k}</T>
           </Pressable>
         ))}
       </ScrollView>
@@ -143,11 +150,7 @@ export function HomeMaro({ navigation }: any) {
       <View style={{ paddingHorizontal: 14, gap: 10 }}>
         {nearby.map((p) => (
           <Pressable key={p.id} onPress={() => navigation.navigate('Provider', { id: p.id })} style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 10, backgroundColor: '#fff', borderRadius: 18, padding: 10, ...shadow }}>
-            <View style={{ width: 58, height: 58, borderRadius: 14, overflow: 'hidden', backgroundColor: C.greenSoft }}>
-              {(p as any).image
-                ? <Image source={{ uri: (p as any).image }} style={{ width: '100%', height: '100%' }} contentFit="cover" />
-                : <Image source={DISC[(p as any).type] || DISC.restaurant} style={{ width: '100%', height: '100%' }} contentFit="contain" />}
-            </View>
+            <ProviderLogo p={p as any} size={58} />
             <View style={{ flex: 1 }}>
               <T size={13.5} w="bold" color={C.text} numberOfLines={1}>{p.name}</T>
               <View style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 4, marginTop: 2 }}>
