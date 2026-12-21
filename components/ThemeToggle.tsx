@@ -18,24 +18,24 @@ export function ThemeToggle() {
   useThemeTick();
   if (!isThemePreview()) return null;
   const maro = getThemeId() === 'maro';
+  const flip = () => {
+    const next = maro ? 'default' : 'maro';
+    try { (globalThis as any).localStorage?.setItem('ab_theme_choice', next); } catch {}
+    applyTheme(next);
+  };
+  // a wide bar in the middle, just above the tab bar: easy to hit on any phone, and it never hides behind the tabs
   return (
-    <Pressable
-      onPress={() => {
-        const next = maro ? 'default' : 'maro';
-        try { (globalThis as any).localStorage?.setItem('ab_theme_choice', next); } catch {}
-        applyTheme(next);
-      }}
-      style={{
-        position: 'absolute', left: 14, bottom: 96, zIndex: 9999,
-        flexDirection: 'row', alignItems: 'center', gap: 6,
-        backgroundColor: maro ? C.dark : '#fff',
-        borderWidth: 2, borderColor: C.gold, borderRadius: 999,
-        paddingHorizontal: 14, paddingVertical: 9, ...shadow,
-      }}
-    >
-      <Text style={{ fontSize: 13, fontWeight: '800', color: maro ? '#fff' : C.dark }}>
-        🎨 الثيم: {maro ? 'مارو' : 'الأصلي'}
-      </Text>
-    </Pressable>
+    <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: 104, alignItems: 'center', zIndex: 99999 }}>
+      <Pressable onPress={flip} hitSlop={12} style={{
+        flexDirection: 'row', alignItems: 'center', gap: 8,
+        backgroundColor: maro ? '#FFC400' : C.dark,
+        borderWidth: 2, borderColor: maro ? C.dark : '#FFC400', borderRadius: 999,
+        paddingHorizontal: 22, paddingVertical: 12, ...shadow,
+      }}>
+        <Text style={{ fontSize: 15, fontWeight: '900', color: maro ? C.dark : '#fff' }}>
+          🎨 الثيم: {maro ? 'مارو' : 'الأصلي'}
+        </Text>
+      </Pressable>
+    </View>
   );
 }

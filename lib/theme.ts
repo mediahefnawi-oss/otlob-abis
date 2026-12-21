@@ -52,8 +52,8 @@ export type ThemeDef = {
 export const THEMES: ThemeDef[] = [
   { id: 'default', name: 'الأخضر الأصلي', dark: '#00211A', dark2: '#04302A', dark3: '#0B4136', gold: '#F2B51D', goldDeep: '#C98F0A', goldSoft: '#FFF3CF' },
   // ثيم مارو: the light theme from his design (same values as otlob-abis-theme.css v2)
-  { id: 'maro', name: 'مارو (فاتح)', dark: '#064D26', dark2: '#0A7A3D', dark3: '#12A150', gold: '#FFC400', goldDeep: '#D9A400', goldSoft: '#FFF4CC',
-    bg: '#F4FBF2', card: '#FFFFFF', text: '#123524', sub: '#5D7265', line: '#DCEBE2', green: '#0A7A3D', greenSoft: '#E4F5EA', pill: true, headerGoldLine: true },
+  { id: 'maro', name: 'مارو', dark: '#0A7A3D', dark2: '#12A150', dark3: '#1FB862', gold: '#FFC400', goldDeep: '#D9A400', goldSoft: '#FFF4CC',
+    bg: '#EAF7EF', card: '#FFFFFF', text: '#0B2E1D', sub: '#4E6B5A', line: '#CFE6D8', green: '#0A7A3D', greenSoft: '#D9F2E3', pill: true, headerGoldLine: true },
   { id: 'ocean', name: 'أزرق بحري', dark: '#0A2540', dark2: '#0F3357', dark3: '#164570', gold: '#F2B51D', goldDeep: '#C98F0A', goldSoft: '#FFF3CF' },
   { id: 'royal', name: 'بنفسجي ملكي', dark: '#2A0F45', dark2: '#3A1860', dark3: '#4C2480', gold: '#F5C542', goldDeep: '#C99A12', goldSoft: '#FFF4D1' },
   { id: 'maroon', name: 'عنابي', dark: '#3B0A14', dark2: '#52101E', dark3: '#6B1828', gold: '#F2B51D', goldDeep: '#C98F0A', goldSoft: '#FFF3CF' },
@@ -77,8 +77,8 @@ export const isThemePreview = () =>
 const previewChoice = () => { try { return (globalThis as any).localStorage?.getItem('ab_theme_choice') || ''; } catch { return ''; } };
 /** Changes the shared palette in place. Screens read C when they render, so a re-render (the navigator is keyed on the theme) picks it up. */
 export function applyTheme(id?: string) {
-  // the preview opens on مارو so he sees it straight away; the button switches back to الأصلي and that choice sticks
-  if (isThemePreview() && (!id || id === 'default') && !previewChoice()) id = 'maro';
+  // in the preview the palette comes from his button (مارو unless he picked الأصلي), never from the saved production theme
+  if (isThemePreview()) id = previewChoice() || 'maro';
   const t = THEMES.find((x) => x.id === id) || THEMES[0];
   themeId = t.id;
   Object.assign(C, { dark: t.dark, dark2: t.dark2, dark3: t.dark3, gold: t.gold, goldDeep: t.goldDeep, goldSoft: t.goldSoft,
@@ -87,6 +87,9 @@ export function applyTheme(id?: string) {
   flags = { pill: !!t.pill, headerGoldLine: !!t.headerGoldLine };
   subs.forEach((f) => { try { f(); } catch {} });
 }
+
+// the preview paints مارو at boot: the settings sync below returns early when nothing changed, so it never gets here
+if (isThemePreview()) applyTheme();
 
 /** Colours an offer badge can have (the owner picks one). */
 export const OFFER_COLORS: Record<string, { name: string; bg: string; fg: string }> = {
