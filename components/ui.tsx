@@ -6,7 +6,7 @@ import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { FadeInDown, FadeIn } from 'react-native-reanimated';
-import { C, R, FONT, shadow } from '../lib/theme';
+import { C, R, FONT, shadow, themeFlags } from '../lib/theme';
 import { sc, fs } from '../lib/scale';
 import { ORDER_STATUS, APPT_STATUS, ACCOUNT_STATUS, FLAGS } from '../lib/format';
 
@@ -139,7 +139,7 @@ export function Btn({
       onPress={onPress}
       style={({ pressed }) => [
         {
-          backgroundColor: v.bg, borderColor: v.bd, borderWidth: 1.5, borderRadius: R.md,
+          backgroundColor: v.bg, borderColor: v.bd, borderWidth: 1.5, borderRadius: themeFlags().pill ? 999 : R.md,
           paddingVertical: sc(small ? 8 : 14), paddingHorizontal: sc(small ? 14 : 20), flexDirection: 'row',
           alignItems: 'center', justifyContent: 'center', gap: 8, opacity: disabled ? 0.45 : pressed ? 0.85 : 1,
           transform: [{ scale: pressed ? 0.98 : 1 }],
@@ -168,8 +168,9 @@ export function Header({
   title, subtitle, onBack, right, children, bgImage,
 }: { title: string; subtitle?: string; onBack?: () => void; right?: ReactNode; children?: ReactNode; bgImage?: string }) {
   const insets = useSafeAreaInsets();
+  const goldLine = themeFlags().headerGoldLine; // ثيم مارو: the gold line under the header with the rounder bottom
   return (
-    <View style={[styles.header, { paddingTop: insets.top + 10, backgroundColor: C.dark }, !!bgImage && { overflow: 'hidden' }]}>
+    <View style={[styles.header, { paddingTop: insets.top + 10, backgroundColor: C.dark }, goldLine && { borderBottomWidth: 4, borderBottomColor: C.gold, borderBottomLeftRadius: 34, borderBottomRightRadius: 34 }, !!bgImage && { overflow: 'hidden' }]}>
       {!!bgImage && (
         <>
           <Image source={{ uri: bgImage }} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} contentFit="cover" />
@@ -194,7 +195,7 @@ export const Screen = ({ children, style }: { children: ReactNode; style?: Style
 );
 
 export const Card = ({ children, style, onPress }: { children: ReactNode; style?: StyleProp<ViewStyle>; onPress?: () => void }) => {
-  const base = [styles.card, style];
+  const base = [styles.card, themeFlags().headerGoldLine && { borderWidth: 1, borderColor: C.line }, style]; // maro: the soft green edge from his design
   if (onPress)
     return (
       <Pressable onPress={onPress} style={({ pressed }) => [...base, pressed && { opacity: 0.92, transform: [{ scale: 0.99 }] }]}>

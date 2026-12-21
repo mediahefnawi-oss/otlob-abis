@@ -8,6 +8,7 @@ import {
 } from '@expo-google-fonts/cairo';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { NavigationContainer, DefaultTheme } from '@react-navigation/native';
+import { ThemeToggle, useThemeTick } from './components/ThemeToggle';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { C } from './lib/theme';
 import { initStore, useStore, useMe, useAppGate, availableCouriers, setStoreErrorHandler, setStoreNoticeHandler, enterGuest, exitGuest, isGuestId } from './lib/store';
@@ -170,6 +171,7 @@ function Main({ navigation }: any) {
 }
 
 function Root() {
+  const themeTick = useThemeTick(); // the «🎨 الثيم» preview button: a switch repaints the whole app
   const { db, ready } = useStore();
   const me = useMe();
   const gate = useAppGate(me?.role ?? null); // manual stop or opening hours; the owner is never blocked
@@ -270,11 +272,12 @@ function Root() {
 
   return (
     <NavigationContainer ref={navigationRef} theme={navTheme} direction="rtl">
-      <Stack.Navigator key={`${me?.id || 'guest'}-${!gate.blocked}-${me?.status}-${db.settings.theme || 'default'}`} screenOptions={{ headerShown: false, animation: 'slide_from_left', contentStyle: { backgroundColor: C.bg } }}>
+      <Stack.Navigator key={`${me?.id || 'guest'}-${!gate.blocked}-${me?.status}-${db.settings.theme || 'default'}-${themeTick}`} screenOptions={{ headerShown: false, animation: 'slide_from_left', contentStyle: { backgroundColor: C.bg } }}>
         {screens}
       </Stack.Navigator>
       <RxAutoOpen />
       <BellRinger />
+      <ThemeToggle />
       {!!me && isGuestId(me.id) && <GuestLoginSheet />}
     </NavigationContainer>
   );

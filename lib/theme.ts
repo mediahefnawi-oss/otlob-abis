@@ -42,9 +42,18 @@ export const FONT = {
  * Colour themes chosen by the OWNER only (control panel). Every theme keeps the text readable: dark brand colours with a bright accent.
  * Meaning colours (green = done, red = problem, orange/blue) never change, so statuses stay recognisable.
  */
-export type ThemeDef = { id: string; name: string; dark: string; dark2: string; dark3: string; gold: string; goldDeep: string; goldSoft: string };
+export type ThemeDef = {
+  id: string; name: string; dark: string; dark2: string; dark3: string; gold: string; goldDeep: string; goldSoft: string;
+  // a full light theme (ثيم مارو) also sets the page, the cards, the text and the primary green
+  bg?: string; card?: string; text?: string; sub?: string; line?: string; green?: string; greenSoft?: string;
+  pill?: boolean;        // pill buttons and the floating bar, as in the design
+  headerGoldLine?: boolean; // the gold line under the header with the rounder bottom corners
+};
 export const THEMES: ThemeDef[] = [
   { id: 'default', name: 'الأخضر الأصلي', dark: '#00211A', dark2: '#04302A', dark3: '#0B4136', gold: '#F2B51D', goldDeep: '#C98F0A', goldSoft: '#FFF3CF' },
+  // ثيم مارو: the light theme from his design (same values as otlob-abis-theme.css v2)
+  { id: 'maro', name: 'مارو (فاتح)', dark: '#064D26', dark2: '#0A7A3D', dark3: '#12A150', gold: '#FFC400', goldDeep: '#D9A400', goldSoft: '#FFF4CC',
+    bg: '#F4FBF2', card: '#FFFFFF', text: '#123524', sub: '#5D7265', line: '#DCEBE2', green: '#0A7A3D', greenSoft: '#E4F5EA', pill: true, headerGoldLine: true },
   { id: 'ocean', name: 'أزرق بحري', dark: '#0A2540', dark2: '#0F3357', dark3: '#164570', gold: '#F2B51D', goldDeep: '#C98F0A', goldSoft: '#FFF3CF' },
   { id: 'royal', name: 'بنفسجي ملكي', dark: '#2A0F45', dark2: '#3A1860', dark3: '#4C2480', gold: '#F5C542', goldDeep: '#C99A12', goldSoft: '#FFF4D1' },
   { id: 'maroon', name: 'عنابي', dark: '#3B0A14', dark2: '#52101E', dark3: '#6B1828', gold: '#F2B51D', goldDeep: '#C98F0A', goldSoft: '#FFF3CF' },
@@ -54,11 +63,22 @@ export const THEMES: ThemeDef[] = [
   { id: 'rose', name: 'توت ووردي', dark: '#3B0A2E', dark2: '#531144', dark3: '#6D1A5A', gold: '#FF7AAE', goldDeep: '#D9497F', goldSoft: '#FFE3EE' },
 ];
 export let themeId = 'default';
+const BASE = { bg: '#F3F4EE', card: '#FFFFFF', text: '#0B1F1A', sub: '#6B7A74', line: '#E4E8E2', green: '#0E7A4F', greenSoft: '#E2F3EA' };
+let flags = { pill: false, headerGoldLine: false };
+const subs = new Set<() => void>();
+/** Components that must repaint when the palette changes (the theme button, the app root) subscribe here. */
+export const subscribeTheme = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };
+export const getThemeId = () => themeId;
+export const themeFlags = () => flags;
 /** Changes the shared palette in place. Screens read C when they render, so a re-render (the navigator is keyed on the theme) picks it up. */
 export function applyTheme(id?: string) {
   const t = THEMES.find((x) => x.id === id) || THEMES[0];
   themeId = t.id;
-  Object.assign(C, { dark: t.dark, dark2: t.dark2, dark3: t.dark3, gold: t.gold, goldDeep: t.goldDeep, goldSoft: t.goldSoft });
+  Object.assign(C, { dark: t.dark, dark2: t.dark2, dark3: t.dark3, gold: t.gold, goldDeep: t.goldDeep, goldSoft: t.goldSoft,
+    bg: t.bg || BASE.bg, card: t.card || BASE.card, text: t.text || BASE.text, sub: t.sub || BASE.sub, line: t.line || BASE.line,
+    green: t.green || BASE.green, greenSoft: t.greenSoft || BASE.greenSoft });
+  flags = { pill: !!t.pill, headerGoldLine: !!t.headerGoldLine };
+  subs.forEach((f) => { try { f(); } catch {} });
 }
 
 /** Colours an offer badge can have (the owner picks one). */
