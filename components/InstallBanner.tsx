@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Pressable, View, Platform, Linking } from 'react-native';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import { C } from '../lib/theme';
+import { C, isThemePreview } from '../lib/theme';
 import { T, Icon } from './ui';
 import { useMe } from '../lib/store';
 import { storage } from '../lib/storage';
@@ -19,6 +19,7 @@ export function InstallBanner() {
     storage.getItem(KEY).then((v) => setDismissed(!!v)).catch(() => setDismissed(false));
   }, []);
   if (Platform.OS !== 'web' || typeof navigator === 'undefined' || dismissed !== false || !me) return null;
+  if (isThemePreview()) return null; // the new home carries the app offer inside its header card
   const ua = String((navigator as any).userAgent || '');
   if (!/Android|iPhone|iPad|iPod/i.test(ua)) return null; // phones only
   try { if ((window as any).matchMedia?.('(display-mode: standalone)').matches || (navigator as any).standalone) return null; } catch {} // already on the home screen

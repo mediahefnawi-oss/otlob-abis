@@ -9,7 +9,8 @@ import { ScrollView } from '../components/KScroll';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { FadeInDown } from 'react-native-reanimated';
-import { C, R, shadow } from '../lib/theme';
+import { C, R, shadow, isThemePreview } from '../lib/theme';
+import { HomeMaro } from './homeMaro';
 import {
   T, Icon, Logo, SearchBar, Card, Chip, Btn, Appear, EmojiBubble, Empty, Segmented, Stepper, Header, Field, SectionTitle,
   toast, IconBtn, Pill, openWhats, Sheet, confirmDialog,
@@ -169,11 +170,12 @@ export function ActingForBanner() {
   );
 }
 export function HomeScreen({ navigation }: any) {
-  // the owner's design is now the only customer home (the "homeNew" layout was removed)
+  // the owner's design is now the only customer home (the "homeNew" layout was removed);
+  // the theme preview build shows his new home from the design pack instead, production keeps HomeOld
   return (
     <View style={{ flex: 1 }}>
       <ActingForBanner />
-      <HomeOld navigation={navigation} />
+      {isThemePreview() ? <HomeMaro navigation={navigation} /> : <HomeOld navigation={navigation} />}
     </View>
   );
 }
