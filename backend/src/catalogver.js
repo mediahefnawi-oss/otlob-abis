@@ -48,9 +48,10 @@ async function version(pool) {
  * already has this exact version. `no-cache` means "keep a copy, but always ask": a stale menu is
  * impossible, and a phone that is up to date downloads ~200 bytes instead of the whole catalog.
  */
-async function sendCached(pool, req, res, body) {
+async function sendCached(pool, req, res, body, viewerTag) {
   const v = await version(pool);
-  const etag = 'W/"c' + v + '"';
+  const tag = String(viewerTag || 'public').replace(/[^A-Za-z0-9:_-]/g, '');
+  const etag = 'W/"' + tag + '-c' + v + '"';
   res.set('ETag', etag);
   res.set('Cache-Control', 'no-cache');
   res.set('Vary', 'Authorization');

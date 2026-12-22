@@ -1033,12 +1033,14 @@ async function listRegions(viewer) {
   return r.rows.map(x => ({ id: String(x.id), name: x.name, deliveryFee: Number(x.delivery_fee), active: x.active, ...regionClose.view(x, all, on) }));
 }
 app.get('/api/providers', optionalAuth, asyncRoute(async (req, res) => {
-  return catalogCache.sendCached(pool, req, res, { providers: await listProviders(req.viewer, req.query.type) });
+  const v = req.viewer;
+  return catalogCache.sendCached(pool, req, res, { providers: await listProviders(v, req.query.type) }, v && (v.role === 'admin' || v.role === 'provider') ? `${v.role}:${v.id}` : 'public');
 }));
 app.get('/api/products', optionalAuth, asyncRoute(async (req, res) => {
   let providerId = null;
   if (req.query.providerId) { providerId = positiveId(req.query.providerId); if (!providerId) return res.status(400).json({ error: 'معرّف مقدم الخدمة غير صالح' }); }
-  return catalogCache.sendCached(pool, req, res, { products: await listProducts(req.viewer, providerId) });
+  const v = req.viewer;
+  return catalogCache.sendCached(pool, req, res, { products: await listProducts(v, providerId) }, v && (v.role === 'admin' || v.role === 'provider') ? `${v.role}:${v.id}` : 'public');
 }));
 // Everything the home screen needs in ONE request (fewer calls = faster app and a lighter server).
 async function listAds(viewer) {
@@ -1051,9 +1053,9 @@ app.get('/api/catalog', optionalAuth, asyncRoute(async (req, res) => {
   const v = req.viewer;
   const key = v && (v.role === 'admin' || v.role === 'provider') ? `${v.role}:${v.id}` : 'public';
   const hit = req.query.fresh ? undefined : catalogMemo.get(key);
-  if (hit) return catalogCache.sendCached(pool, req, res, hit);
+  if (hit) return catalogCache.sendCached(pool, req, res, hit, key);
   const [providers, products, regions, ads, routePrices, routeVehiclePrices] = await Promise.all([listProviders(v), listProducts(v), listRegions(v), listAds(v).catch(() => []), listRoutePrices(), require('./routeVehicles').listPrices(pool)]);
-  return catalogCache.sendCached(pool, req, res, catalogMemo.set(key, { providers, products, regions, ads, routePrices, routeVehiclePrices, services: services.listJson() }));
+  return catalogCache.sendCached(pool, req, res, catalogMemo.set(key, { providers, products, regions, ads, routePrices, routeVehiclePrices, services: services.listJson() }), key);
 }));
 
 // Owner of the service (or the app owner) edits the service details / open-closed switch.

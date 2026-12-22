@@ -30,11 +30,13 @@ async function getToken(): Promise<string | null> {
 export async function hasApiToken(): Promise<boolean> { return !!(await getToken()); }
 
 export async function saveApiToken(token: string): Promise<void> {
+  catalogCache.clear();
   try { await SecureStore.setItemAsync(TOKEN_KEY, token); return; } catch {}
   await storage.setItem(TOKEN_KEY, token);
 }
 
 export async function clearApiToken(): Promise<void> {
+  catalogCache.clear();
   try { await SecureStore.deleteItemAsync(TOKEN_KEY); } catch {}
   try { await storage.removeItem(TOKEN_KEY); } catch {}
 }
@@ -72,13 +74,45 @@ export function openLive(onPoke: (tag: string) => void): () => void {
   return () => { stopped = true; if (retry) clearTimeout(retry); try { xhr?.abort(); } catch { /* ignore */ } };
 }
 
+/**
+ * The catalog (shops, items, prices) changes rarely, so the app keeps the last copy with the server's ETag
+ * and asks "has it changed?" instead of downloading it again: on 304 the stored copy is used. A phone that
+ * opens the app ten times a day downloads the menu once instead of ten times. The server answers 304 only
+ * when the catalog version matches, so a changed menu can never be missed — and any change it does not know
+ * about costs one full download, never a stale menu.
+ * The key carries the end of the session token, so one account's copy is never shown to another.
+ */
+const CACHEABLE = /^\/api\/(catalog|providers|products)(\?|$)/;
+const CACHE_PREFIX = 'otlob_catalog_cache_v1:';
+type CachedCopy = { etag: string; body: any; at: number };
+const catalogCache = new Map<string, CachedCopy>();
+const cacheKeyFor = (rel: string, token: string | null) => rel + '|' + (token ? token.slice(-12) : 'guest');
+async function readCache(key: string): Promise<CachedCopy | null> {
+  const mem = catalogCache.get(key);
+  if (mem) return mem;
+  try {
+    const raw = await storage.getItem(CACHE_PREFIX + key);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as CachedCopy;
+    if (!parsed || !parsed.etag) return null;
+    catalogCache.set(key, parsed);
+    return parsed;
+  } catch { return null; }
+}
+async function writeCache(key: string, etag: string, body: any): Promise<void> {
+  const copy: CachedCopy = { etag, body, at: Date.now() };
+  catalogCache.set(key, copy);
+  try { await storage.setItem(CACHE_PREFIX + key, JSON.stringify(copy)); } catch { /* a full disk must not break the app */ }
+}
+
 export async function apiRequest<T>(path: string, options: RequestInit = {}, authenticated = true): Promise<T> {
   if (!API_BASE) throw new ApiError('لم يتم ضبط عنوان خادم API. أضف EXPO_PUBLIC_API_URL ثم أعد بناء التطبيق.', 0);
   const headers = new Headers(options.headers || {});
   headers.set('Accept', 'application/json');
   if (options.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
+  let token: string | null = null;
   if (authenticated) {
-    const token = await getToken();
+    token = await getToken();
     if (token) headers.set('Authorization', `Bearer ${token}`);
   }
   let response: Response;
@@ -88,6 +122,14 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}, aut
   const rel = path.startsWith('/') ? path : `/${path}`;
   const isRead = !options.method || options.method.toUpperCase() === 'GET';
   const useBackup = !!API_BACKUP && Date.now() < mainDownUntil;
+  // Ask for the new copy only if the one we hold is out of date.
+  const cacheable = isRead && CACHEABLE.test(rel);
+  let cacheKey = '';
+  if (cacheable) {
+    cacheKey = cacheKeyFor(rel, token);
+    const held = await readCache(cacheKey);
+    if (held && held.etag) headers.set('If-None-Match', held.etag);
+  }
   const t0 = Date.now();
   try {
     try { response = await fetch(`${useBackup ? API_BACKUP : API_BASE}${rel}`, { ...options, headers, signal: ctl?.signal }); }
@@ -106,8 +148,20 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}, aut
   catch { throw new ApiError('الإنترنت ضعيف دلوقتي. جرّب تاني بعد لحظات.', 0); }
   finally { if (timer) clearTimeout(timer); }
   if (response.status === 204) return undefined as T;
+  if (cacheable && response.status === 304) {
+    const held = await readCache(cacheKey);
+    if (held) return held.body as T;
+    // the copy is gone (storage cleared): ask once more, this time for the full catalog
+    headers.delete('If-None-Match');
+    try { response = await fetch(`${useBackup ? API_BACKUP : API_BASE}${rel}`, { ...options, headers }); }
+    catch { throw new ApiError('الإنترنت ضعيف دلوقتي. جرّب تاني بعد لحظات.', 0); }
+  }
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) throw new ApiError(payload.error || 'حدث خطأ أثناء الاتصال بالخادم', response.status);
+  if (cacheable) {
+    const etag = response.headers.get('ETag');
+    if (etag) await writeCache(cacheKey, etag, payload);
+  }
   return payload as T;
 }
 
