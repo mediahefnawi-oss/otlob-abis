@@ -12,6 +12,8 @@ const jwt = require('jsonwebtoken');
 const { Pool } = require('pg');
 const fs = require('fs');
 const path = require('path');
+const obs = require('./obs');
+const catalogCache = require('./catalogver');
 
 const required = ['DATABASE_URL', 'JWT_SECRET', 'OWNER_USERNAME', 'OWNER_PASSWORD'];
 for (const key of required) {
@@ -58,6 +60,7 @@ if (process.env.NODE_ENV === 'production' && allowedOrigins.length === 0) {
   process.exit(1);
 }
 app.use(cors({ origin(origin, cb) { if (!origin || allowedOrigins.includes(origin)) return cb(null, true); return cb(new Error('Origin not allowed')); }, methods: ['GET','POST','PUT','PATCH','DELETE','OPTIONS'], allowedHeaders: ['Content-Type','Authorization'] }));
+app.use(obs.requestLogger()); // every 4xx/5xx and every slow request goes to the log (never tokens or customer data)
 app.use(require('./adminlog').middleware(pool));
 app.use(express.json({ limit: '2mb' })); // a request photo is shrunk by the app to well under 600 KB
 require('./dedupe').install(app);   // the same order sent twice (double tap / retry after a timeout) is created once
@@ -224,6 +227,8 @@ async function ensureSchema() {
     }
   }
   if (schemaState === 'ok') { try { await require('./rides').seedTypes(pool); } catch (e) { console.error('ride types seed skipped:', e.message); } }
+  // catalog version + triggers: one number that changes on every catalog write (see catalogver.js)
+  try { await catalogCache.ensure(pool); } catch (e) { console.error('catalog version setup skipped:', e.message); }
   const username = process.env.OWNER_USERNAME;
   const phone = process.env.OWNER_PHONE || '01000000000';
   const existing = await pool.query("SELECT id FROM users WHERE role='admin' AND phone=$1", [phone]);
@@ -272,7 +277,7 @@ async function pushToUsers(userIds, payload) {
         android: { priority: 'high', ttl: 3600 * 1000, notification: { channelId: payload.ring ? 'orders2' : 'orders', sound: payload.ring ? 'order_ring' : 'default', priority: 'max', visibility: 'public', defaultVibrateTimings: false, vibrateTimingsMillis: [0, 500, 200, 500, 200, 500], tag: String(payload.tag || '') || undefined } },
       }).catch(async e => {
         if (e && /registration-token-not-registered|invalid-registration-token|invalid-argument/.test(String(e.code || e.message))) await pool.query('DELETE FROM push_subscriptions WHERE id=$1', [s.id]);
-        else console.error('fcm push failed:', e && (e.code || e.message));
+        else obs.pushFailure('fcm', e);
       }),
       new Promise(r => setTimeout(r, 4000)),
     ])));
@@ -280,11 +285,11 @@ async function pushToUsers(userIds, payload) {
     await Promise.allSettled(subs.filter(s => !String(s.endpoint).startsWith('fcm:')).map(s => Promise.race([
       webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, body, { TTL: 3600, urgency: 'high' }).catch(async e => {
         if (e && (e.statusCode === 404 || e.statusCode === 410)) await pool.query('DELETE FROM push_subscriptions WHERE id=$1', [s.id]); // the device unsubscribed
-        else console.error('push failed:', e && (e.statusCode || e.message));
+        else obs.pushFailure('web', e);
       }),
       new Promise(r => setTimeout(r, 4000)),
     ])));
-  } catch (e) { console.error('push error:', e.message); }
+  } catch (e) { obs.pushFailure('push', e); }
 }
 
 // Serverless hosting (Vercel) has no long-running boot step, so prepare the schema once per instance.
@@ -294,6 +299,9 @@ app.use((_req, _res, next) => {
   if (!process.env.VERCEL) return next();
   ready().then(() => next(), next);
 });
+
+app.get('/api/admin/logs/summary', auth, roles('admin'), asyncRoute(async (_req, res) => res.json(obs.summary())));
+app.get('/api/admin/logs/tail', auth, roles('admin'), asyncRoute(async (req, res) => res.json({ lines: obs.tail(req.query.lines) })));
 
 app.get('/api/health', asyncRoute(async (_req, res) => {
   await pool.query('SELECT 1');
@@ -1025,12 +1033,12 @@ async function listRegions(viewer) {
   return r.rows.map(x => ({ id: String(x.id), name: x.name, deliveryFee: Number(x.delivery_fee), active: x.active, ...regionClose.view(x, all, on) }));
 }
 app.get('/api/providers', optionalAuth, asyncRoute(async (req, res) => {
-  res.json({ providers: await listProviders(req.viewer, req.query.type) });
+  return catalogCache.sendCached(pool, req, res, { providers: await listProviders(req.viewer, req.query.type) });
 }));
 app.get('/api/products', optionalAuth, asyncRoute(async (req, res) => {
   let providerId = null;
   if (req.query.providerId) { providerId = positiveId(req.query.providerId); if (!providerId) return res.status(400).json({ error: 'معرّف مقدم الخدمة غير صالح' }); }
-  res.json({ products: await listProducts(req.viewer, providerId) });
+  return catalogCache.sendCached(pool, req, res, { products: await listProducts(req.viewer, providerId) });
 }));
 // Everything the home screen needs in ONE request (fewer calls = faster app and a lighter server).
 async function listAds(viewer) {
@@ -1039,14 +1047,13 @@ async function listAds(viewer) {
   return r.rows.map(x => ({ id: String(x.id), title: x.title, link: x.link, active: x.active, sortOrder: x.sort_order, v: new Date(x.updated_at).getTime() }));
 }
 app.get('/api/catalog', optionalAuth, asyncRoute(async (req, res) => {
-  res.set('Cache-Control', 'no-store');
   // Same answer for every customer / courier / visitor; owners and providers see a bit more, so they get their own copies.
   const v = req.viewer;
   const key = v && (v.role === 'admin' || v.role === 'provider') ? `${v.role}:${v.id}` : 'public';
   const hit = req.query.fresh ? undefined : catalogMemo.get(key);
-  if (hit) return res.json(hit);
+  if (hit) return catalogCache.sendCached(pool, req, res, hit);
   const [providers, products, regions, ads, routePrices, routeVehiclePrices] = await Promise.all([listProviders(v), listProducts(v), listRegions(v), listAds(v).catch(() => []), listRoutePrices(), require('./routeVehicles').listPrices(pool)]);
-  res.json(catalogMemo.set(key, { providers, products, regions, ads, routePrices, routeVehiclePrices, services: services.listJson() }));
+  return catalogCache.sendCached(pool, req, res, catalogMemo.set(key, { providers, products, regions, ads, routePrices, routeVehiclePrices, services: services.listJson() }));
 }));
 
 // Owner of the service (or the app owner) edits the service details / open-closed switch.
@@ -1277,6 +1284,8 @@ app.patch('/api/admin/providers/:id/decision', auth, roles('admin'), asyncRoute(
 }));
 
 app.use((err, _req, res, _next) => {
+  // the reason is kept for the log only; the client still gets the same message it always did
+  if (res.locals) { res.locals.errMsg = (err && err.message) || ''; res.locals.errCode = (err && err.code) || ''; }
   if (err && err.message === 'Origin not allowed') return res.status(403).json({ error: 'مصدر الاتصال غير مسموح' });
   if (err && err.code === '23505') return res.status(409).json({ error: 'البيانات مسجلة بالفعل' });
   console.error(err);

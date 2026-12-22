@@ -43,6 +43,9 @@ services:
       NODE_ENV: production
       PORT: "4000"
       DB_POOL_MAX: "20"
+      LOG_DIR: /var/log/otlob
+    volumes:
+      - ../logs:/var/log/otlob
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:4000/api/health | grep -q '\"ok\":true'"]
       interval: 15s
