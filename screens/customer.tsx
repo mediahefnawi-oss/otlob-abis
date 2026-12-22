@@ -788,7 +788,7 @@ export function ProviderScreen({ navigation, route }: any) {
                   <OfferBadge p={item} />
                 </View>
                 {item.available && !blocked ? (
-                  <Stepper qty={qty(item.id)} onAdd={() => cartAdd(item.id, 1)} onSub={() => cartAdd(item.id, -1)} />
+                  <Stepper qty={qty(item.id)} onAdd={() => { if (!item.available) return; if (item.sizes?.length || item.options?.length) setSel(item); else cartAdd(item.id, 1); }} onSub={() => cartAdd(item.id, -1)} />
                 ) : (
                   <Pill label={item.available ? (noRoute && !closed ? 'التوصيل غير متاح' : 'مغلق') : 'غير متوفر'} color={C.red} soft={C.redSoft} />
                 )}
@@ -824,7 +824,8 @@ export function CartScreen({ navigation }: any) {
   const cpLines = cart.map((l) => ({ productId: l.productId, qty: l.qty }));
   const off = cp ? Math.min(cp.discount, det.subtotal) : 0;
   const pe = premiumEstimate(db, me, det, off, pool && !sched && det.groups.length === 1 && det.delivery > 0);
-  const qty = (id: string) => cart.find((l) => l.productId === id)?.qty || 0;
+  const qty = (id: string, size?: string, opts?: string[]) =>
+    cart.filter((l) => l.productId === id && (l.size || '') === (size || '') && [...(l.opts || [])].sort().join('+') === [...(opts || [])].sort().join('+')).reduce((t, l) => t + l.qty, 0);
   const descOf = (id: string) => db.products.find((x) => x.id === id)?.desc || '';
 
   const submit = async () => {
@@ -869,7 +870,7 @@ export function CartScreen({ navigation }: any) {
                           </Pressable>
                         )}
                       </View>
-                      <Stepper qty={qty(it.productId)} onAdd={() => cartAdd(it.productId, 1)} onSub={() => cartAdd(it.productId, -1)} />
+                      <Stepper qty={qty(it.productId, it.size, it.opts)} onAdd={() => cartAdd(it.productId, 1, { size: it.size, opts: it.opts })} onSub={() => cartAdd(it.productId, -1, { size: it.size, opts: it.opts })} />
                     </View>
                   ))}
                   <View style={{ height: 1, backgroundColor: C.line }} />
