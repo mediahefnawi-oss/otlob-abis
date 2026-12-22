@@ -346,7 +346,7 @@ const toAd = (a: ServerAd): Ad => ({ id: a.id, title: a.title, link: a.link, act
 const toProvider = (x: any): Provider => ({
   id: String(x.id), ownerId: String(x.ownerId), type: x.type, name: x.name, desc: x.desc || '', address: x.address || '',
   phone: x.phone || '', emoji: x.emoji || EMOJI[x.type as ProviderType] || '🏪', rating: Number(x.rating) || 0, ratingCount: Number(x.ratingCount) || 0,
-  eta: x.eta ?? (isBooking(x.type) ? '' : '30-45'), deliveryFee: Number(x.deliveryFee) || 0, status: x.status,
+  eta: x.eta ?? '', deliveryFee: Number(x.deliveryFee) || 0, status: x.status,
   open: !!x.open, specialty: x.specialty || undefined, logoV: Number(x.logoV) || 0, coverV: Number(x.coverV) || 0, regionId: x.regionId ? String(x.regionId) : undefined, regionName: x.regionName || undefined, featured: !!x.featured, orderMode: ['cart', 'request', 'menu'].includes(x.orderMode) ? x.orderMode : '', chatOff: !!x.chatOff, pinRank: x.pinRank == null ? null : Number(x.pinRank), bookMode: x.bookMode === 'clinic' ? 'clinic' : undefined, menuCount: Number(x.menuCount) || 0, lat: x.lat != null ? Number(x.lat) : undefined, lng: x.lng != null ? Number(x.lng) : undefined, createdAt: Number(x.createdAt) || Date.now(),
 });
 const toProduct = (x: any): Product => ({
@@ -1668,7 +1668,7 @@ export async function adminCreateProvider(admin: User, inp: NewProviderInput): P
       db.providers = [...db.providers, {
         id: r.providerId, ownerId: r.user.id, type: inp.type, name: inp.name.trim(), desc: inp.desc.trim(),
         address: inp.address.trim() || 'أبيس', phone: normPhone(inp.phone) || mPhone, emoji: inp.emoji || TYPES_EMOJI[inp.type],
-        rating: 0, eta: isBooking(inp.type) ? '' : '30-45', deliveryFee: isBooking(inp.type) ? 0 : inp.deliveryFee,
+        rating: 0, eta: '', deliveryFee: isBooking(inp.type) ? 0 : inp.deliveryFee,
         status: 'active', open: true, specialty: isBooking(inp.type) ? inp.specialty : undefined, createdAt: Date.now(),
       }];
     });

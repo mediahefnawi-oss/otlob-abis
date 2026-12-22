@@ -273,7 +273,7 @@ export function HomeNew({ navigation, rc }: { navigation: any; rc: React.ReactEl
                         <Card key={item.id} onPress={() => navigation.navigate('Provider', { id: item.id })} style={{ width: tw, paddingHorizontal: 9, paddingTop: 10, paddingBottom: 8, alignItems: 'center', gap: 4 }}>
                           <ProviderLogo p={item} size={tw - 18} />
                           <T w="bold" size={11.5} align="center" numberOfLines={2}>{item.name}</T>
-                          {f.ratingStars ? <RatingLine p={item} size={10.5} /> : <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><Icon name="star" size={13} color={C.gold} /><T w="bold" size={12}>{item.rating.toFixed(1)}</T><T size={11.5} color={C.sub}>• {item.eta} د</T></View>}
+                          {f.ratingStars ? <RatingLine p={item} size={10.5} /> : <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><Icon name="star" size={13} color={C.gold} /><T w="bold" size={12}>{item.rating.toFixed(1)}</T>{!!item.eta && <T size={11.5} color={C.sub}>• {item.eta} د</T>}</View>}
                           <AreaTag p={item} />
                           <ShopOfferTag providerId={item.id} compact />
                         </Card>

@@ -367,7 +367,7 @@ function HomeOld({ navigation, edit }: any) {
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                 <Icon name="star" size={13} color={C.gold} />
                 <T w="bold" size={12}>{item.rating.toFixed(1)}</T>
-                <T size={11.5} color={C.sub}>• {item.eta} د</T>
+                {!!item.eta && <T size={11.5} color={C.sub}>• {item.eta} د</T>}
               </View>
               <AreaTag p={item} />
               <ShopOfferTag providerId={item.id} compact />
@@ -555,7 +555,7 @@ export function CategoryScreen({ navigation, route }: any) {
     if (q.trim()) l = l.filter((p) => p.name.includes(q.trim()) || p.desc.includes(q.trim()) || (p.specialty || '').includes(q.trim()) || db.products.some((x) => x.providerId === p.id && x.name.includes(q.trim())));
     if (isBooking(type) && spec !== 'الكل') l = l.filter((p) => p.specialty === spec || db.products.some((x) => x.providerId === p.id && x.category === spec));
     if (sort === 'rate') l = [...l].sort((a, b) => b.rating - a.rating);
-    if (sort === 'fast') l = [...l].sort((a, b) => parseInt(a.eta) - parseInt(b.eta));
+    if (sort === 'fast') l = [...l].sort((a, b) => (parseInt(a.eta) || 1e9) - (parseInt(b.eta) || 1e9));
     return l;
   }, [db, q, sort, spec, type]);
 
@@ -676,7 +676,7 @@ export function ProviderScreen({ navigation, route }: any) {
             </View>
             <View style={{ flexDirection: 'row', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
               <T w="bold" size={11.5} color={p.open ? C.green : C.red}>{p.open ? '✓ مفتوح' : 'مغلق'}</T>
-              {!isBooking(p.type) && <View style={{ flexDirection: 'row', gap: 3, alignItems: 'center' }}><Icon name="time" size={13} color={C.goldDeep} /><T size={11.5} w="bold">{p.eta} د</T></View>}
+              {!isBooking(p.type) && !!p.eta && <View style={{ flexDirection: 'row', gap: 3, alignItems: 'center' }}><Icon name="time" size={13} color={C.goldDeep} /><T size={11.5} w="bold">{p.eta} د</T></View>}
               {!isBooking(p.type) && <View style={{ flexDirection: 'row', gap: 3, alignItems: 'center' }}><Icon name="bicycle" size={13} color={C.goldDeep} /><T size={11.5} w="bold">{db.settings.delivery?.mode === 'courier' ? 'التوصيل: المندوب يحدد السعر' : `توصيل ${feeFor(p)} ج.م`}</T></View>}
               <View style={{ flexDirection: 'row', gap: 3, alignItems: 'center', flexShrink: 1 }}><Icon name="location" size={13} color={C.goldDeep} /><T size={11} color={C.sub} numberOfLines={1} style={{ flexShrink: 1 }}>{[p.regionName ? (mineArea ? 'في منطقتك' : p.regionName) : '', p.address].filter(Boolean).join(' — ') || 'أبيس'}</T></View>
             </View>
@@ -690,7 +690,7 @@ export function ProviderScreen({ navigation, route }: any) {
             <T size={12.5} color="#C9D8D2" numberOfLines={1}>{p.desc}</T>
             <View style={{ flexDirection: 'row', gap: 12, flexWrap: 'wrap' }}>
               <Pressable onPress={() => setRateOpen(true)} hitSlop={8} style={{ flexDirection: 'row', gap: 4, alignItems: 'center' }}>{starsOn ? <RatingLine p={p} light /> : <><Icon name="star" size={14} color={C.gold} /><T w="bold" size={12} color="#fff">{p.rating ? p.rating.toFixed(1) : 'جديد'}{p.ratingCount ? ` (${p.ratingCount})` : ''}</T></>}</Pressable>
-              {!isBooking(p.type) && <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center' }}><Icon name="time" size={14} color={C.gold} /><T size={12} color="#fff">{p.eta} د</T></View>}
+              {!isBooking(p.type) && !!p.eta && <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center' }}><Icon name="time" size={14} color={C.gold} /><T size={12} color="#fff">{p.eta} د</T></View>}
               {!isBooking(p.type) && <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center' }}><Icon name="bicycle" size={14} color={C.gold} /><T size={12} color="#fff">{db.settings.delivery?.mode === 'courier' ? 'التوصيل: المندوب يحدد السعر' : `توصيل ${feeFor(p)} ج.م`}</T></View>}
               <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center' }}><Icon name="location" size={14} color={C.gold} /><T size={12} color="#fff">{[p.regionName ? (mineArea ? 'في منطقتك' : `منطقة ${p.regionName}`) : '', p.address].filter(Boolean).join(' — ') || 'أبيس'}</T></View>
             </View>

@@ -160,6 +160,17 @@ export const DEFAULT_CREDITS = { a: 'DESIGNED & DEVELOPED BY', b: 'ENG. AHMED EL
  * Orders run by themselves. A supervisor steps in only when the shop refused the order, cancelled it, left it unanswered for this long
  * (restaurants: only refuse / cancel), or he already took it over.
  */
+/**
+ * A shop's delivery time, written by the shop itself: «25-40» → ['25','40'].
+ * Both empty when the shop has not set one — there is no default number anywhere.
+ */
+export function etaParts(s?: string | null): [string, string] {
+  const m = String(s || '').match(/(\d+)\s*[-\u2013]\s*(\d+)/);
+  return m ? [m[1], m[2]] : ['', ''];
+}
+/** The label shown next to a shop's time, or '' when the shop set none. */
+export const etaLabel = (s?: string | null): string => { const [a, b] = etaParts(s); return a && b ? `${a}-${b}` : ''; };
+
 export const STAFF_WAIT_MS = 30 * 1000;
 export const needsStaff = (o: { status: string; updatedAt: number; staffHandled?: boolean; cancelledBy?: string; providerType?: string; vehicleAlert?: boolean; courierId?: string }) =>
   o.status === 'rejected' || !!o.staffHandled || (!!o.vehicleAlert && !o.courierId && ['accepted', 'ready'].includes(o.status)) || (o.status === 'cancelled' && o.cancelledBy === 'provider')

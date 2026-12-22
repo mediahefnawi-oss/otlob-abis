@@ -16,7 +16,7 @@ import { ProviderFinanceCard, ProviderDaysCard } from '../components/Finance';
 import { useRC } from './customer';
 import { ProfileScreen } from './shared';
 import { useStore, useMe, orderAction, apptAction, saveProduct, deleteProduct, updateProvider, availableCouriers } from '../lib/store';
-import { TYPES, money, fmtDateTime, isToday, isoDay, SPECIALTIES, ALL_SLOTS, SPEC_EMOJI, isBooking, isMakerTpl } from '../lib/format';
+import { TYPES, money, fmtDateTime, isToday, isoDay, SPECIALTIES, ALL_SLOTS, SPEC_EMOJI, isBooking, isMakerTpl, etaParts } from '../lib/format';
 import { Product } from '../lib/types';
 
 const useMyProvider = () => {
@@ -373,6 +373,8 @@ export function ProviderProfileScreen({ navigation }: any) {
   const [desc, setDesc] = useState(prov.desc);
   const [address, setAddress] = useState(prov.address);
   const [fee, setFee] = useState(String(prov.deliveryFee));
+  const [etaFrom, setEtaFrom] = useState('');
+  const [etaTo, setEtaTo] = useState('');
   const t = TYPES[prov.type];
   const orders = db.orders.filter((o) => o.providerId === prov.id && o.status === 'delivered');
   const extra = (
@@ -387,7 +389,7 @@ export function ProviderProfileScreen({ navigation }: any) {
             <T w="black" size={16}>{prov.name}</T>
             <T size={12} color={C.sub}>{t.single}{prov.specialty ? ` • ${prov.specialty}` : ''}</T>
           </View>
-          <IconBtn icon="create" bg="#EEF1EC" color={C.text} onPress={() => { setName(prov.name); setDesc(prov.desc); setAddress(prov.address); setFee(String(prov.deliveryFee)); setSheet(true); }} />
+          <IconBtn icon="create" bg="#EEF1EC" color={C.text} onPress={() => { const [ef, et] = etaParts(prov.eta); setName(prov.name); setDesc(prov.desc); setAddress(prov.address); setFee(String(prov.deliveryFee)); setEtaFrom(ef); setEtaTo(et); setSheet(true); }} />
         </View>
         <T size={12.5} color={C.sub}>{prov.desc}</T>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Icon name="location" size={15} color={C.goldDeep} /><T size={12.5}>{prov.address}</T></View>
@@ -411,9 +413,24 @@ export function ProviderProfileScreen({ navigation }: any) {
         <Field label="اسم النشاط" value={name} onChangeText={setName} icon="storefront" />
         <Field label="الوصف" value={desc} onChangeText={setDesc} icon="document-text" />
         <Field label="العنوان" value={address} onChangeText={setAddress} icon="location" />
+        <View style={{ gap: 8 }}>
+          <T w="semi" size={13} color={C.dark3}>وقت التوصيل (بالدقائق)</T>
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <View style={{ flex: 1 }}><Field label="من" value={etaFrom} onChangeText={setEtaFrom} keyboardType="number-pad" placeholder="25" /></View>
+            <View style={{ flex: 1 }}><Field label="إلى" value={etaTo} onChangeText={setEtaTo} keyboardType="number-pad" placeholder="40" /></View>
+          </View>
+          <T size={11.5} color={C.sub}>الوقت اللي تكتبه هنا هو اللي بيظهر للعميل على كارت المحل وفي صفحته. سيب الخانتين فاضيين لو مش عايز تعرض وقت — مش بنحط رقم من عندنا.</T>
+        </View>
         <Btn title="حفظ" icon="checkmark" onPress={() => {
           if (name.trim().length < 2) return toast('اكتب الاسم', 'err');
-          updateProvider(prov.id, { name: name.trim(), desc: desc.trim(), address: address.trim() });
+          const f = parseInt(etaFrom.trim(), 10); const t2 = parseInt(etaTo.trim(), 10);
+          const any = etaFrom.trim() !== '' || etaTo.trim() !== '';
+          if (any) {
+            if (!Number.isFinite(f) || !Number.isFinite(t2)) return toast('وقت التوصيل: اكتب رقمين بالدقائق', 'err');
+            if (f < 5 || t2 > 600) return toast('وقت التوصيل من 5 لـ 600 دقيقة', 'err');
+            if (f >= t2) return toast('«من» لازم تكون أقل من «إلى»', 'err');
+          }
+          updateProvider(prov.id, { name: name.trim(), desc: desc.trim(), address: address.trim(), eta: any ? `${f}-${t2}` : '' });
           setSheet(false);
           toast('تم حفظ بيانات النشاط');
         }} />

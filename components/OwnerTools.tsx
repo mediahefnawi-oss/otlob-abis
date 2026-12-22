@@ -3,7 +3,7 @@ import { View, Pressable } from 'react-native';
 import { C } from '../lib/theme';
 import { T, Icon, Card, Btn, Sheet, Field, Chip, EmojiBubble, Toggle, SectionTitle, Empty, toast, confirmDialog } from './ui';
 import { useStore, useMe, saveProduct, deleteProduct, updateProvider, adminCreateProvider } from '../lib/store';
-import { TYPES, money, SPECIALTIES, ALL_SLOTS, SPEC_EMOJI, isBooking, typeKeys } from '../lib/format';
+import { TYPES, money, SPECIALTIES, ALL_SLOTS, SPEC_EMOJI, isBooking, typeKeys, etaParts } from '../lib/format';
 import { Provider, Product, ProviderType } from '../lib/types';
 import { ProductThumb, ProductPicture, LogoPicker } from './Brand';
 
@@ -19,6 +19,8 @@ export function ProviderFormSheet({ visible, onClose, provider, onCreated }: { v
   const [phone, setPhone] = useState('');
   const [fee, setFee] = useState('0');
   const [spec, setSpec] = useState('');
+  const [etaFrom, setEtaFrom] = useState('');
+  const [etaTo, setEtaTo] = useState('');
   const [mName, setMName] = useState('');
   const [mPhone, setMPhone] = useState('');
   const [mPass, setMPass] = useState('');
@@ -32,16 +34,22 @@ export function ProviderFormSheet({ visible, onClose, provider, onCreated }: { v
     setPhone(provider?.phone || '');
     setFee(String(provider?.deliveryFee ?? 0));
     setSpec(provider?.specialty || '');
+    const [ef, et] = etaParts(provider?.eta);
+    setEtaFrom(ef); setEtaTo(et);
     setMName(''); setMPhone(''); setMPass('');
   }, [visible, provider?.id]);
 
   const save = async () => {
     if (name.trim().length < 2) return toast('اكتب اسم الخدمة', 'err');
+    const ef = parseInt(etaFrom.trim(), 10); const et2 = parseInt(etaTo.trim(), 10);
+    const etaAny = etaFrom.trim() !== '' || etaTo.trim() !== '';
+    if (provider && etaAny && (!Number.isFinite(ef) || !Number.isFinite(et2) || ef < 5 || et2 > 600 || ef >= et2)) return toast('وقت التوصيل: «من» أقل من «إلى»، من 5 لـ 600 دقيقة', 'err');
     if (provider) {
       updateProvider(provider.id, {
         name: name.trim(), desc: desc.trim(), address: address.trim(), phone: phone.trim() || provider.phone,
         deliveryFee: isBooking(provider.type) ? 0 : Number(fee) || 0,
         specialty: isBooking(provider.type) ? spec.trim() : provider.specialty,
+        eta: isBooking(provider.type) ? '' : (etaAny ? `${ef}-${et2}` : ''),
       });
       toast('تم حفظ التعديلات');
       onClose();
@@ -71,6 +79,16 @@ export function ProviderFormSheet({ visible, onClose, provider, onCreated }: { v
       <Field label="الوصف" icon="document-text" value={desc} onChangeText={setDesc} />
       <Field label="العنوان" icon="location" value={address} onChangeText={setAddress} />
       <Field label="هاتف الخدمة" icon="call" value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
+      {!isBooking(t) ? (
+        <View style={{ gap: 6 }}>
+          <T w="semi" size={13} color={C.dark3}>وقت التوصيل (بالدقائق — يكتبه المتجر بنفسه)</T>
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <View style={{ flex: 1 }}><Field label="من" value={etaFrom} onChangeText={setEtaFrom} keyboardType="number-pad" placeholder="25" /></View>
+            <View style={{ flex: 1 }}><Field label="إلى" value={etaTo} onChangeText={setEtaTo} keyboardType="number-pad" placeholder="40" /></View>
+          </View>
+          <T size={11.5} color={C.sub}>فاضي = مفيش وقت معروض للعميل. مفيش رقم افتراضي.</T>
+        </View>
+      ) : null}
       {isBooking(t) ? (
         <View style={{ gap: 6 }}>
           <Field label="التخصص (تكتبه أنت)" icon="pulse" value={spec} onChangeText={setSpec} placeholder="مثال: باطنة، أسنان، عيون…" />

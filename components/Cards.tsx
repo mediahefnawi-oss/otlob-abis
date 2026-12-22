@@ -56,10 +56,12 @@ export function ProviderCard({ p, onPress }: { p: Provider; onPress: () => void 
             </View>
           ) : (
             <>
+              {!!p.eta && (
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
                 <Icon name="time-outline" size={13} color={C.sub} />
                 <T size={12} color={C.sub}>{p.eta} د</T>
               </View>
+              )}
               {deliveryOpen(p) ? (
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
                   <Icon name="bicycle" size={14} color={C.sub} />
