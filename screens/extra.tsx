@@ -6,6 +6,7 @@ import { T, Icon, Card, Btn, Empty, Header, Field, Chip, Stepper, Sheet, toast }
 import { DeliveryPin } from '../components/Location';
 import { AddressPicker } from '../components/AddressBook';
 import { useStore, useMe, placeMarketOrder, placeGroupOrder } from '../lib/store';
+import { isWeightProduct, weightUnit, unitsForWeight } from '../lib/weight';
 import { isMakerTpl } from '../lib/format';
 import { storage } from '../lib/storage';
 import {
@@ -365,7 +366,7 @@ export function MarketScreen({ navigation, route }: any) {
             {shown.length === 0 && <Empty title="لا توجد منتجات" />}
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
               {shown.map((p) => { const q = inBasket(p); const sized = !!p.sizes?.length || !!p.options?.length; return (
-                <Pressable key={p.id} onPress={() => setOpen(p)} style={[{ width: tile, backgroundColor: '#fff', borderRadius: 16, padding: 6, gap: 3, borderWidth: q > 0 ? 1.5 : 0, borderColor: C.green }, shadow]}>
+                <Pressable key={p.id} onPress={() => { if (p.soldOut) return; if (p.sizes?.length || p.options?.length) setOpen(p); else set(p.id + '', 1); }} style={[{ width: tile, backgroundColor: '#fff', borderRadius: 16, padding: 6, gap: 3, borderWidth: q > 0 ? 1.5 : 0, borderColor: C.green }, shadow]}>
                   <View style={{ width: '100%', aspectRatio: 1.15, borderRadius: 12, backgroundColor: '#F1F5F1', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
                     {p.image ? <Image source={{ uri: marketImageUrl(p) }} style={{ width: '100%', height: '100%' }} resizeMode="cover" /> : <Text style={{ fontSize: 34 }}>{p.emoji}</Text>}
                     {p.onOffer && <View style={{ position: 'absolute', top: 4, left: 4, backgroundColor: '#E5322D', borderRadius: 7, paddingHorizontal: 5 }}><T size={9.5} w="black" color="#fff">-{p.discountPct}%</T></View>}
@@ -388,7 +389,7 @@ export function MarketScreen({ navigation, route }: any) {
                       <Pressable onPress={() => set(lineKey(p.id), -1)} hitSlop={6}><Icon name={q === 1 ? 'trash-outline' : 'remove-circle'} size={22} color={q === 1 ? C.red : C.green} /></Pressable>
                     </View>
                   )}
-                  {sized && <View style={{ backgroundColor: q > 0 ? '#E6F3EA' : C.green, borderRadius: 10, height: 28, alignItems: 'center', justifyContent: 'center' }}><T size={11.5} w="black" color={q > 0 ? C.green : '#fff'}>{q > 0 ? `في السلة: ${q}` : 'اختار الحجم'}</T></View>}
+                  {sized && <View style={{ backgroundColor: q > 0 ? '#E6F3EA' : C.green, borderRadius: 10, height: 28, alignItems: 'center', justifyContent: 'center' }}><T size={11.5} w="black" color={q > 0 ? C.green : '#fff'}>{q > 0 ? `في السلة: ${q}` : p.sizes?.length ? (isWeightProduct(p.sizes) ? 'اختار الوزن' : 'اختار الحجم') : 'فيه اختيارات'}</T></View>}
                 </Pressable>
               ); })}
             </View>
@@ -417,13 +418,27 @@ function ProductSheet({ p, qty, eff, count, onClose, onSet, onAdd }: { p: Market
   const [size, setSize] = useState('');
   const [picked, setPicked] = useState<string[]>([]);
   const [n, setN] = useState(1);
-  useEffect(() => { setSize(p?.sizes?.[0]?.label || ''); setPicked([]); setN(1); }, [p?.id]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const [kg, setKg] = useState('');
+  // nothing is chosen when the page opens: the customer picks first, the button stays closed until he does
+  useEffect(() => { setSize(''); setPicked([]); setN(1); setKg(''); }, [p?.id]);   // eslint-disable-line react-hooks/exhaustive-deps
   const hasOpts = !!p?.options?.length;
-  const sizeRows = p ? (p.sizes?.length ? p.sizes.map((z) => ({ label: z.label, price: z.salePrice ?? z.price, was: z.salePrice != null && z.price != null && z.salePrice !== z.price ? z.price : null })) : [{ label: '', price: eff(p), was: p.onOffer && p.price != null ? p.price : null }]) : [];
-  const base = sizeRows.find((z) => z.label === size)?.price ?? null;
+  const sizes = p?.sizes || [];
+  const weight = isWeightProduct(sizes);
+  const countLike = !weight && sizes.length > 0 && sizes.every((z) => /قطعة|قطع|عدد|حبة|حبات/.test(z.label));
+  const ask = weight ? 'اختار الوزن الأول' : countLike ? 'اختار العدد الأول' : 'اختار الحجم الأول';
+  const priced = sizes.map((z) => ({ label: z.label, price: z.salePrice ?? z.price }));
+  const unit = weight ? weightUnit(priced) : null;
+  const byWeight = weight && kg.trim() ? unitsForWeight(priced, kg) : null;
+  const kgBad = weight && !!kg.trim() && !byWeight;
+  const chosenLabel = byWeight ? byWeight.label : size;
+  const chosenCount = byWeight ? byWeight.count : n;
+  const row = chosenLabel ? priced.find((z) => z.label === chosenLabel) : undefined;
+  const base = chosenLabel ? (row ? row.price : eff(p)) : null;
   const extra = p ? picked.reduce((t, o) => t + (p.options?.find((z) => z.label === o)?.price || 0), 0) : 0;
-  const total = base == null ? null : Math.round((base + extra) * 100) / 100;
+  const total = base == null ? null : Math.round((base + extra) * chosenCount * 100) / 100;
+  const ready = !!chosenLabel && !kgBad;
   const tick = (label: string) => setPicked((cur) => (cur.includes(label) ? cur.filter((x) => x !== label) : [...cur, label]));
+  const plain = !sizes.length;   // no choices at all: the simple rows, added straight from the list
   return (
     <Sheet visible={!!p} onClose={onClose} title={p ? `${p.emoji} ${p.name}` : ''}>
       {p && (
@@ -433,36 +448,8 @@ function ProductSheet({ p, qty, eff, count, onClose, onSet, onAdd }: { p: Market
           {p.onOffer && <T size={12} w="black" color="#C4251F">🔥 عرض خصم {p.discountPct}%{p.offerUntil ? ` لحد ${new Date(p.offerUntil).toLocaleDateString('ar-EG')}` : ''}</T>}
           {p.soldOut ? (
             <View style={{ backgroundColor: '#EEF1EF', borderRadius: 14, padding: 14 }}><T w="black" size={14} align="center" color="#5B6B62">المنتج ده نفد حالياً، هيرجع قريب</T></View>
-          ) : hasOpts ? (
-            <>
-              {!!p.sizes?.length && (
-                <View style={{ gap: 6 }}>
-                  <T w="black" size={13.5}>اختار الحجم</T>
-                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                    {sizeRows.map((z) => <Chip key={z.label} label={`${z.label} — ${z.price == null ? 'المندوب يسعّره' : `${z.price} ج`}`} active={size === z.label} onPress={() => setSize(z.label)} />)}
-                  </View>
-                </View>
-              )}
-              <View style={{ gap: 6 }}>
-                <T w="black" size={13.5}>اختياراتك</T>
-                {p.options!.map((o) => (
-                  <Pressable key={o.label} onPress={() => tick(o.label)} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: picked.includes(o.label) ? '#E6F3EA' : '#F5F7F5', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, borderWidth: 1.5, borderColor: picked.includes(o.label) ? C.green : 'transparent' }}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                      <Icon name={picked.includes(o.label) ? 'checkbox' : 'square-outline'} size={22} color={picked.includes(o.label) ? C.green : C.sub} />
-                      <T w="bold" size={13.5}>{o.label}</T>
-                    </View>
-                    <T size={12.5} w="bold" color={C.sub}>{o.price > 0 ? `+${o.price} ج` : 'مجاناً'}</T>
-                  </Pressable>
-                ))}
-              </View>
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                <T w="black" size={13.5}>الكمية</T>
-                <Stepper qty={n} onAdd={() => setN((x) => Math.min(50, x + 1))} onSub={() => setN((x) => Math.max(1, x - 1))} />
-              </View>
-              <Btn title={total == null ? 'أضف للسلة (المندوب يسعّر)' : `أضف للسلة — ${Math.round(total * n * 100) / 100} ج`} icon="cart" onPress={() => { onAdd(lineKey(p.id, size || undefined, picked), n); onClose(); }} />
-            </>
-          ) : (
-            sizeRows.map((z) => {
+          ) : plain ? (
+            sizeRowsOf(p, eff).map((z) => {
               const key = lineKey(p.id, z.label); const q = qty[key] || 0;
               return (
                 <View key={key} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, borderTopWidth: 1, borderTopColor: C.line, paddingTop: 10 }}>
@@ -474,12 +461,63 @@ function ProductSheet({ p, qty, eff, count, onClose, onSet, onAdd }: { p: Market
                 </View>
               );
             })
+          ) : (
+            <>
+              <View style={{ gap: 8 }}>
+                <T w="black" size={13.5}>{ask}</T>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                  {sizes.map((z) => <Chip key={z.label} label={`${z.label} · ${z.salePrice ?? z.price ?? 'المندوب يسعّره'}${z.salePrice != null || z.price != null ? ' ج' : ''}`} active={size === z.label} onPress={() => { setSize(z.label); setKg(''); }} />)}
+                </View>
+                {weight && (
+                  <View style={{ gap: 3 }}>
+                    <Field label="أو اكتب الوزن اللي عايزه (كجم)" icon="scale-outline" value={kg} onChangeText={(v) => { setKg(v); setSize(''); }} keyboardType="decimal-pad" placeholder={unit ? String(unit.kg * 2) : '0.5'} />
+                    <T size={11} color={kgBad ? C.red : C.sub}>
+                      {kgBad ? `المحل بيبيع بالوزن ده من مضاعفات ${unit?.label || 'الوحدة'}` : unit ? `بيتباع من مضاعفات ${unit.label}${unit.price != null ? ` (${unit.price} ج)` : ''}` : ''}
+                    </T>
+                  </View>
+                )}
+                {!!chosenLabel && (
+                  <T w="black" size={13} color={C.green}>
+                    {byWeight ? `${byWeight.kg} كجم — ${byWeight.count} × ${byWeight.label}` : chosenLabel}{base != null ? ` — ${base} ج` : ' — المندوب يسعّره'}
+                  </T>
+                )}
+              </View>
+              {hasOpts && (
+                <View style={{ gap: 6 }}>
+                  <T w="black" size={13.5}>اختياراتك</T>
+                  {p.options!.map((o) => (
+                    <Pressable key={o.label} onPress={() => tick(o.label)} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: picked.includes(o.label) ? '#E6F3EA' : '#F5F7F5', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, borderWidth: 1.5, borderColor: picked.includes(o.label) ? C.green : 'transparent' }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                        <Icon name={picked.includes(o.label) ? 'checkbox' : 'square-outline'} size={22} color={picked.includes(o.label) ? C.green : C.sub} />
+                        <T w="bold" size={13.5}>{o.label}</T>
+                      </View>
+                      <T size={12.5} w="bold" color={C.sub}>{o.price > 0 ? `+${o.price} ج` : 'مجاناً'}</T>
+                    </Pressable>
+                  ))}
+                </View>
+              )}
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                <T w="black" size={13.5}>الكمية</T>
+                <Stepper qty={n} onAdd={() => setN((x) => Math.min(50, x + 1))} onSub={() => setN((x) => Math.max(1, x - 1))} />
+              </View>
+              <Btn
+                title={!ready ? ask : total == null ? 'أضف للسلة (المندوب يسعّره)' : `أضف للسلة — ${total} ج`}
+                icon={ready ? 'cart' : 'lock-closed'}
+                disabled={!ready}
+                onPress={() => { if (!ready) return; onAdd(lineKey(p.id, chosenLabel || undefined, picked), chosenCount); onClose(); }}
+              />
+            </>
           )}
-          {!hasOpts && !p.soldOut && <Btn title={count > 0 ? `تمام — السلة ${count} منتجات` : 'إغلاق'} icon="checkmark" onPress={onClose} />}
+          {plain && !p.soldOut && <Btn title={count > 0 ? `تمام — السلة ${count} منتجات` : 'إغلاق'} icon="checkmark" onPress={onClose} />}
         </ScrollView>
       )}
     </Sheet>
   );
+}
+
+/** the rows of a product with no choices: just its price (and the old price when it is on offer) */
+function sizeRowsOf(p: MarketProduct, eff: (x?: MarketProduct) => number | null) {
+  return [{ label: '', price: eff(p), was: p.onOffer && p.price != null ? p.price : null }];
 }
 
 /** The owner's look of a new service (icon, cover, description); empty until the server answers. */
