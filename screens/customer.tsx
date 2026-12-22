@@ -776,7 +776,7 @@ export function ProviderScreen({ navigation, route }: any) {
             </Appear>
           ) : (
             <Appear i={index}>
-              <Card onPress={() => setSel(item)} style={{ flexDirection: 'row', gap: 12, alignItems: 'center', opacity: item.available ? 1 : 0.5 }}>
+              <Card onPress={() => { if (!item.available) return; if (item.sizes?.length || item.options?.length) setSel(item); else cartAdd(item.id, 1); }} style={{ flexDirection: 'row', gap: 12, alignItems: 'center', opacity: item.available ? 1 : 0.5 }}>
                 <ProductPhoto p={item} size={56} bg={t.soft} />
                 <View style={{ flex: 1, gap: 2 }}>
                   <T w="bold" size={14.5}>{item.name}</T>
@@ -1241,4 +1241,4 @@ export function LabRequestScreen({ navigation, route }: any) {
       </ScrollView>
     </View>
   );
-}
+    }
