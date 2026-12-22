@@ -767,6 +767,9 @@ const saveCart = (cart: CartLine[]) => {
 /** One cart line is a product plus the size and choices the customer picked: two different picks are two lines. */
 const lineKey = (productId: string, size?: string, opts?: string[]) => `${productId}|${size || ''}|${[...(opts || [])].sort().join('+')}`;
 export function cartAdd(productId: string, delta: number, pick?: { size?: string; opts?: string[] }) {
+  // a product that has sizes is never added before the customer picks one — from any screen
+  const prod = state.db.products.find((x) => x.id === productId);
+  if (delta > 0 && prod && (prod.sizes?.length || 0) > 0 && !pick?.size) return;
   if (state.userId === GUEST_ID && delta > 0) { requireLogin({ productId, delta, size: pick?.size, opts: pick?.opts }); return; }
   const size = pick?.size || '';
   const opts = [...(pick?.opts || [])].sort();
