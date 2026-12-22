@@ -66,7 +66,7 @@ export function HomeNew({ navigation, rc }: { navigation: any; rc: React.ReactEl
   const repeat = () => {
     if (!last) return;
     cartClear();
-    last.items.forEach((it) => cartAdd(it.productId, it.qty));
+    last.items.forEach((it) => cartAdd(it.productId, it.qty, { size: it.size, opts: it.opts }));
     toast('تمت إضافة الطلب للسلة');
     navigation.navigate('Cart');
   };
