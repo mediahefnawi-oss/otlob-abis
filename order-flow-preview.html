@@ -1,0 +1,472 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>أطلب أبيس — معاينة دورة الطلب والتحصيل</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  --green:#00211A; --green-2:#0B3B2E; --gold:#F2B51D; --gold-soft:rgba(242,181,29,.14);
+  --bg:#F4F7F5; --ink:#0E1F19; --muted:#6B7C76; --line:#E7EDEA; --white:#fff;
+  --ok:#0B6B4A; --ok-bg:#E8F3EE; --warn:#8A5D00; --bad:#B3261E; --bad-bg:#FDECEC;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{
+  font-family:'Cairo',-apple-system,'Segoe UI',Tahoma,sans-serif;
+  background:#E7EDEA; color:var(--ink); min-height:100dvh;
+  display:flex; align-items:stretch; justify-content:center;
+}
+.phone{
+  position:relative; width:100%; max-width:390px; background:var(--bg);
+  display:flex; flex-direction:column; height:100dvh; overflow:hidden;
+}
+@media (min-width:440px){
+  body{align-items:center; padding:22px 0}
+  .phone{height:844px; border-radius:30px; box-shadow:0 26px 60px rgba(0,33,26,.22); border:1px solid #D7E0DC}
+}
+/* ---------- app bar ---------- */
+.appbar{
+  background:var(--green); color:#fff; padding:12px 14px 10px; display:flex; align-items:center; gap:10px;
+  padding-top:calc(12px + env(safe-area-inset-top));
+}
+.brand{display:flex; align-items:center; gap:8px; flex:1; min-width:0}
+.logo{
+  width:32px;height:32px;border-radius:9px;background:var(--gold);color:var(--green);
+  display:grid;place-items:center;font-weight:900;font-size:16px;flex:0 0 auto
+}
+.brand b{color:var(--gold); font-size:16px; font-weight:900; letter-spacing:.2px}
+.brand span{display:block; color:rgba(255,255,255,.62); font-size:10px; font-weight:600; margin-top:-2px}
+.ownerbtn{
+  background:rgba(255,255,255,.08); border:1px solid rgba(242,181,29,.45); color:#F7E7B0;
+  font:700 11px/1 'Cairo'; padding:8px 10px; border-radius:999px; cursor:pointer; white-space:nowrap
+}
+.ownerbtn.on{background:var(--gold); color:var(--green); border-color:var(--gold)}
+.rolechip{
+  background:rgba(255,255,255,.10); border:1px solid rgba(255,255,255,.18); color:#fff;
+  font:700 11px/1 'Cairo'; padding:7px 10px; border-radius:999px; white-space:nowrap
+}
+/* ---------- stepper ---------- */
+.stepper{display:flex; gap:5px; padding:0 14px 12px; background:var(--green)}
+.stepper i{flex:1; height:4px; border-radius:99px; background:rgba(255,255,255,.16)}
+.stepper i.on{background:var(--gold)}
+/* ---------- screen ---------- */
+.screen{flex:1; overflow-y:auto; padding:14px 14px 108px; -webkit-overflow-scrolling:touch}
+.screen::-webkit-scrollbar{width:0}
+h2{font-size:17px; margin:0 0 4px; font-weight:800}
+h3{font-size:14px; margin:0 0 8px; font-weight:800}
+p{margin:0}
+.muted{color:var(--muted); font-size:12px; line-height:1.7}
+.tiny{font-size:11px; line-height:1.7; color:var(--muted)}
+.card{background:#fff; border:1px solid var(--line); border-radius:16px; padding:14px; margin-bottom:12px; box-shadow:0 1px 2px rgba(0,33,26,.05)}
+.card.gold{border-color:rgba(242,181,29,.55); background:#FFFDF6}
+.card.green{border-color:rgba(0,90,60,.22); background:#FBFFFD}
+.card.dark{background:var(--green); border-color:var(--green); color:#fff}
+.card.dark .muted,.card.dark .tiny{color:rgba(255,255,255,.66)}
+.card.dark h3{color:var(--gold)}
+.row{display:flex; align-items:center; justify-content:space-between; gap:10px; padding:9px 0; border-bottom:1px dashed var(--line)}
+.row:last-child{border-bottom:0; padding-bottom:0}
+.row:first-child{padding-top:0}
+.row .k{font-size:13px; font-weight:600}
+.row .v{font-size:13px; font-weight:800; white-space:nowrap}
+.row .v small{display:block; font-weight:600; font-size:10px; color:var(--muted); text-align:left}
+.num{font-variant-numeric:tabular-nums}
+.badge{display:inline-flex; align-items:center; gap:5px; font-size:11px; font-weight:800; padding:5px 9px; border-radius:999px; line-height:1}
+.badge.ok{background:var(--ok-bg); color:var(--ok)}
+.badge.gold{background:var(--gold-soft); color:var(--warn)}
+.badge.gray{background:#EEF1F0; color:#5A6B65}
+.badge.bad{background:var(--bad-bg); color:var(--bad)}
+.badge.light{background:rgba(255,255,255,.12); color:#fff}
+.badge .dot{width:6px;height:6px;border-radius:99px;background:currentColor;display:block}
+.btnbar{
+  position:absolute; left:0; right:0; bottom:0; padding:12px 14px calc(16px + env(safe-area-inset-bottom));
+  background:linear-gradient(180deg,rgba(244,247,245,0),var(--bg) 34%); display:flex; gap:8px;
+}
+.btn{
+  flex:1; height:52px; border:0; border-radius:14px; background:var(--gold); color:var(--green);
+  font:800 15px/1.2 'Cairo'; cursor:pointer; box-shadow:0 6px 14px rgba(242,181,29,.28)
+}
+.btn:active{transform:translateY(1px)}
+.btn.dark{background:var(--green); color:var(--gold); box-shadow:0 6px 14px rgba(0,33,26,.22)}
+.btn.ghost{background:#fff; border:1px solid #CFDAD5; color:var(--ink); box-shadow:none; flex:0 0 40%}
+.btn.sm{height:44px; font-size:13px}
+.hero{display:flex; align-items:center; gap:10px}
+.hero .big{font-size:26px; font-weight:900; line-height:1.1}
+.hero .big small{font-size:13px; font-weight:700; color:var(--muted)}
+.check{width:56px;height:56px;border-radius:50%;background:var(--ok-bg);color:var(--ok);display:grid;place-items:center;font-size:26px;font-weight:900;margin:0 auto 10px}
+.center{text-align:center}
+.items .row .k{font-weight:600; font-size:13px}
+.note{background:#F7F9F8; border:1px dashed #D6E0DB; border-radius:12px; padding:10px 12px; font-size:11.5px; color:#41544D; line-height:1.75}
+.note.gold{background:#FFF9E9; border-color:rgba(242,181,29,.5); color:#6B4A00}
+.pill-list{display:flex; gap:8px; flex-wrap:wrap}
+.tabs{display:flex; gap:8px; margin-bottom:12px}
+.tab{flex:1; text-align:center; padding:9px 6px; border-radius:11px; background:#fff; border:1px solid var(--line); font-size:12px; font-weight:800; color:#41544D; cursor:pointer}
+.tab.on{background:var(--green); color:var(--gold); border-color:var(--green)}
+/* ---------- sheet ---------- */
+.sheetwrap{position:absolute; inset:0; background:rgba(0,33,26,.45); display:none; align-items:flex-end; z-index:20}
+.sheetwrap.on{display:flex}
+.sheet{width:100%; background:#fff; border-radius:22px 22px 0 0; padding:18px 16px calc(18px + env(safe-area-inset-bottom)); animation:up .22s ease}
+@keyframes up{from{transform:translateY(30px);opacity:.6}to{transform:none;opacity:1}}
+.sheet .grab{width:44px;height:4px;border-radius:99px;background:#DCE4E0;margin:0 auto 14px}
+.amount{background:var(--green); color:#fff; border-radius:14px; padding:14px; text-align:center; margin:12px 0}
+.amount .n{font-size:30px; font-weight:900; color:var(--gold); line-height:1.1}
+.amount .s{font-size:11px; color:rgba(255,255,255,.72); margin-top:4px}
+.tl{list-style:none; padding:0; margin:0}
+.tl li{display:flex; gap:10px; padding:8px 0; border-bottom:1px dashed var(--line)}
+.tl li:last-child{border-bottom:0}
+.tl .t{font-size:10px; color:var(--muted); white-space:nowrap; padding-top:2px; min-width:52px}
+.tl .w{font-size:12px; line-height:1.6}
+.tl .w b{font-weight:800}
+.tl .w em{font-style:normal; color:var(--muted); font-size:11px; display:block}
+.footnote{text-align:center; font-size:10px; color:#8A9A94; padding:2px 8px 6px; line-height:1.7}
+</style>
+</head>
+<body>
+<div class="phone" id="phone">
+  <div class="appbar">
+    <div class="logo">أ</div>
+    <div class="brand"><div><b>أطلب أبيس</b><span id="brandSub">معاينة دورة الطلب</span></div></div>
+    <button class="rolechip" id="roleChip">العميل</button>
+    <button class="ownerbtn" id="ownerBtn">وضع المالك</button>
+  </div>
+  <div class="stepper" id="stepper"></div>
+  <div class="screen" id="screen"></div>
+  <div class="btnbar" id="btnbar"></div>
+  <div class="sheetwrap" id="sheetwrap"><div class="sheet" id="sheet"></div></div>
+</div>
+<script>
+const AR='٠١٢٣٤٥٦٧٨٩';
+const n=v=>String(v).replace(/[0-9]/g,d=>AR[+d]);
+const money=v=>n(v)+' جنيه';
+const clock=()=>new Date().toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'});
+
+const S={stage:0,owner:false,log:[],times:{},sheet:false,tab:'order'};
+
+const ROLES={0:'العميل',1:'العميل',2:'المطعم',3:'المطعم',4:'المطعم',5:'الإدارة',6:'الطيار',7:'الطيار',8:'الطيار',9:'لوحة الإدارة',10:'كشف الطيار',11:'كشف المتجر',12:'السجل'};
+
+function actor(){return S.owner?'المالك أحمد':ROLES[S.stage];}
+function isProxy(){const r=ROLES[S.stage];return S.owner&&(r==='المطعم'||r==='الطيار'||r==='الإدارة');}
+function log(who,what,extra){
+  let ex=extra||'';
+  if(!ex&&who==='المالك أحمد'&&isProxy())ex='بالنيابة عن '+ROLES[S.stage];
+  S.log.push({t:clock(),who:who,what:what,extra:ex});
+}
+
+
+function seedDemo(){
+  S.collect={who:'الطيار حمصه أبو عطيه',t:'٥:٣٢ م'};
+  S.times={accept:{who:'المطعم',t:'٥:٢٨ م'},prep:{who:'المطعم',t:'٥:٢٩ م'}};
+  S.log=[
+    {t:'٥:٢٧ م',who:'العميل',what:'أرسل الطلب ٤٥ — ٤١٠ جنيه كاش',extra:''},
+    {t:'٥:٢٨ م',who:'المطعم',what:'قبِل الطلب',extra:''},
+    {t:'٥:٢٩ م',who:'المطعم',what:'بدأ تحضير الطلب',extra:''},
+    {t:'٥:٣٠ م',who:'المطعم',what:'الطلب جاهز للطيار',extra:''},
+    {t:'٥:٣١ م',who:'الإدارة',what:'عيّن الطيار حمصه أبو عطيه',extra:''},
+    {t:'٥:٣١ م',who:'الطيار',what:'استلم الطلب من المتجر',extra:''},
+    {t:'٥:٣٢ م',who:'الطيار',what:'وصل للعميل',extra:''},
+    {t:'٥:٣٢ م',who:'الطيار',what:'تم التسليم واستلم ٤١٠ جنيه كاش من العميل',extra:''},
+    {t:'٥:٣٢ م',who:'النظام',what:'سجّل التحصيل ٤١٠ جنيه تلقائيًا مع التسليم',extra:'بيتسجل باسم الطيار حمصه أبو عطيه — ٥:٣٢ م'}
+  ];
+}
+
+/* ---------- shared bits ---------- */
+const orderHead=(badge)=>`
+<div class="card">
+  <div class="hero" style="justify-content:space-between;align-items:flex-start">
+    <div><h2>طلب ٤٥</h2><div class="tiny">مطعم البركة · أبيس — شارع الجيش</div></div>
+    ${badge}
+  </div>
+  <div class="row" style="margin-top:10px"><span class="k">العميل</span><span class="v">محمد سامي<small>٠١٠٠ ١٢٣ ٤٥٦٧</small></span></div>
+  <div class="row"><span class="k">الطلب</span><span class="v">٤ أصناف<small>مشتريات ٣١٠ + توصيل ١٠٠</small></span></div>
+  <div class="row"><span class="k">الإجمالي المطلوب</span><span class="v num">٤١٠ جنيه</span></div>
+</div>`;
+
+const itemsCard=()=>`
+<div class="card items">
+  <h3>تفاصيل الطلب</h3>
+  <div class="row"><span class="k">شاورما لحم كبيرة × ٢</span><span class="v num">١٨٠</span></div>
+  <div class="row"><span class="k">شاورما فراخ × ١</span><span class="v num">٧٠</span></div>
+  <div class="row"><span class="k">بطاطس كبيرة × ١</span><span class="v num">٣٠</span></div>
+  <div class="row"><span class="k">كولا × ١</span><span class="v num">٣٠</span></div>
+  <div class="row"><span class="k">مشتريات</span><span class="v num">٣١٠ جنيه</span></div>
+  <div class="row"><span class="k">توصيل</span><span class="v num">١٠٠ جنيه</span></div>
+  <div class="row"><span class="k">الإجمالي</span><span class="v num">٤١٠ جنيه</span></div>
+</div>`;
+
+const proxyNote=()=>isProxy()?`<div class="note gold">وضع المالك شغال: التنفيذ ده هيتسجل باسم <b>المالك أحمد</b> بالنيابة عن ${ROLES[S.stage]} — والوقت بيتسجل معاه.</div>`:'';
+
+/* ---------- stages ---------- */
+const V={};
+
+V[0]=()=>`
+<div class="card">
+  <div class="hero" style="justify-content:space-between">
+    <div><h2>مطعم البركة</h2><div class="tiny">أبيس — شارع الجيش · مفتوح دلوقتي</div></div>
+    <span class="badge ok"><i class="dot"></i>مفتوح</span>
+  </div>
+</div>
+${itemsCard()}
+<div class="note gold">الدفع كاش للطيار عند التسليم — ٤١٠ جنيه.</div>
+<p class="footnote">دي شاشة العميل. دوس «إرسال الطلب» وابدأ الدورة خطوة بخطوة.<br>وجرّب «وضع المالك» فوق عشان تشوف المالك وهو بينفّذ أي خطوة بالنيابة.</p>`;
+
+V[1]=()=>`
+<div class="card center">
+  <div class="check">✓</div>
+  <h2>طلبك وصل للمطعم</h2>
+  <p class="muted">طلب ٤٥ · مطعم البركة<br>المطعم بيراجع الطلب دلوقتي وهيردّ في لحظات.</p>
+</div>
+${orderHead('<span class="badge gold"><i class="dot"></i>بانتظار المطعم</span>')}
+<div class="note">دلوقتي الدور على المطعم: يقبل الطلب، يحضّره، وبعدها الإدارة تعيّن طيار.</div>`;
+
+V[2]=()=>`
+<div class="card" style="border-color:rgba(242,181,29,.6);background:#FFFDF6">
+  <div class="hero" style="justify-content:space-between">
+    <div><h2>طلب جديد 🔔</h2><div class="tiny">وصل من ١٢ ثانية</div></div>
+    <span class="badge gold"><i class="dot"></i>جديد</span>
+  </div>
+</div>
+${orderHead('<span class="badge gray">مستني ردّ المطعم</span>')}
+${itemsCard()}
+${proxyNote()}`;
+
+V[3]=()=>`
+${orderHead('<span class="badge ok"><i class="dot"></i>مقبول</span>')}
+${itemsCard()}
+<div class="note">اتسجل: <b>${S.times.accept?S.times.accept.who:'المطعم'}</b> قبِل الطلب الساعة ${S.times.accept?S.times.accept.t:'—'}.</div>
+${proxyNote()}`;
+
+V[4]=()=>`
+${orderHead('<span class="badge gold"><i class="dot"></i>قيد التحضير</span>')}
+<div class="card">
+  <h3>التحضير</h3>
+  <div class="row"><span class="k">بدأ التحضير</span><span class="v">${S.times.prep?S.times.prep.t:'—'}</span></div>
+  <div class="row"><span class="k">المسؤول</span><span class="v">${S.times.prep?S.times.prep.who:'المطعم'}</span></div>
+</div>
+${itemsCard()}
+${proxyNote()}`;
+
+V[5]=()=>`
+<div class="card dark">
+  <div class="tiny">الطلب جاهز للاستلام من المطعم</div>
+  <div class="hero" style="margin-top:6px"><div class="big">تعيين طيار</div></div>
+  <p class="tiny" style="margin-top:6px">الإدارة (أو المالك) بتعيّن الطيار المسؤول عن التسليم والتحصيل.</p>
+</div>
+<div class="card green">
+  <h3>الطيارين المتاحين</h3>
+  <div class="row">
+    <span class="k">حمصه أبو عطيه<br><span class="tiny">٢ طلبات النهاردة · ٢.١ كم من المطعم</span></span>
+    <span class="badge ok"><i class="dot"></i>متاح</span>
+  </div>
+  <div class="row">
+    <span class="k">محمد عبده<br><span class="tiny">في توصيلة تانية</span></span>
+    <span class="badge gray">مشغول</span>
+  </div>
+</div>
+<div class="note">المالك يقدر يعيّن الطيار بنفسه من لوحة الإدارة، وكل خطوة بتتسجل باسم اللي نفّذها.</div>
+${proxyNote()}`;
+
+V[6]=()=>`
+<div class="card dark">
+  <div class="tiny">الطلب جاهز — استلمه من المطعم</div>
+  <div class="hero" style="margin-top:6px;justify-content:space-between">
+    <div><div class="big">طلب #٤٥</div><div class="tiny">مطعم البركة · أبيس</div></div>
+    <div style="text-align:left"><div class="big" style="color:var(--gold)">٤١٠</div><div class="tiny">كاش مطلوب</div></div>
+  </div>
+</div>
+<div class="card">
+  <div class="row"><span class="k">العميل</span><span class="v">محمد سامي<small>أبيس — شارع الجيش</small></span></div>
+  <div class="row"><span class="k">المسافة</span><span class="v">٢.١ كم</span></div>
+  <div class="row"><span class="k">طريقة الدفع</span><span class="v">كاش للطيار</span></div>
+</div>
+<div class="note gold">لما تدوس «استلمت الطلب»، الحالة بتتغير عند المطعم والعميل والإدارة في نفس اللحظة.</div>
+${proxyNote()}`;
+
+V[7]=()=>`
+${orderHead('<span class="badge gold"><i class="dot"></i>في الطريق للعميل</span>')}
+<div class="card">
+  <h3>عنوان التسليم</h3>
+  <p class="muted">أبيس — شارع الجيش، عمارة ١٢، الدور ٣<br>محمد سامي · ٠١٠٠ ١٢٣ ٤٥٦٧</p>
+</div>
+<div class="note gold">خد الكاش ٤١٠ جنيه قبل ما تسلّم.</div>
+${proxyNote()}`;
+
+V[8]=()=>`
+${orderHead('<span class="badge gold"><i class="dot"></i>وصلت للعميل</span>')}
+<div class="card green">
+  <h3>قبل ما تدوس تسليم</h3>
+  <p class="muted">هيظهرلك شيت تأكيد المبلغ — تتأكد إنك استلمت ٤١٠ جنيه كاش من العميل. لما تأكد، الطلب بيتسجل «تم التسليم» والمبلغ بيتسجل «اتحصّل» تلقائي باسمك مع الوقت.</p>
+</div>
+${proxyNote()}`;
+
+V[9]=()=>{
+  const c=S.collect||{who:'الطيار حمصه أبو عطيه',t:'—'};
+  return `
+${orderHead('<span class="badge ok"><i class="dot"></i>تم التسليم</span>')}
+<div class="card green">
+  <div class="hero" style="justify-content:space-between">
+    <h3 style="margin:0">التحصيل</h3>
+    <span class="badge ok"><i class="dot"></i>اتحصّل</span>
+  </div>
+  <p class="tiny" style="margin:6px 0 10px">اتسجل تلقائي مع خطوة التسليم — مفيش زرار تحصيل لوحده.</p>
+  <div class="row"><span class="k">المبلغ</span><span class="v num">٤١٠ جنيه</span></div>
+  <div class="row"><span class="k">سجّله</span><span class="v">${c.who}</span></div>
+  <div class="row"><span class="k">الوقت</span><span class="v">${c.t}</span></div>
+  ${c.corrected?`<div class="row"><span class="k">آخر تعديل</span><span class="v">${c.correctedBy}<small>${c.correctedAt}</small></span></div>`:''}
+  <div class="note" style="margin-top:10px">التصحيح متاح للمالك فقط لو حصل خطأ — وبيتسجل مين عدّل وامتى.</div>
+  <div style="margin-top:10px">${S.owner
+    ? '<button class="btn sm ghost" data-act="correct" style="width:100%">تصحيح التحصيل (المالك)</button>'
+    : '<button class="btn sm ghost" data-act="askOwner" style="width:100%">التصحيح للمالك — فعّل وضع المالك</button>'}</div>
+</div>
+<div class="card">
+  <h3>الخطوة اللي بعدها</h3>
+  <p class="muted">الكشوف بتتغذى من خطوة التسليم نفسها: كشف الطيار وكشف المتجر.</p>
+</div>`;
+};
+
+V[10]=()=>`
+<div class="card dark">
+  <div class="tiny">كشف الطيار — حمصه أبو عطيه</div>
+  <div class="hero" style="margin-top:6px;justify-content:space-between">
+    <div><div class="big" style="color:var(--gold)">٤١٠</div><div class="tiny">كاش في إيده</div></div>
+    <div style="text-align:left"><div class="big" style="font-size:19px">٧٦٠</div><div class="tiny">اتحصّل النهاردة — من ٢ طلبات مسلّمة</div></div>
+  </div>
+</div>
+<div class="card">
+  <div class="row">
+    <span class="k">طلب ٤٥ · مطعم البركة<br><span class="tiny">اتحصّل تلقائي مع التسليم — باسم الطيار</span></span>
+    <span class="v">٤١٠ جنيه<br><span class="badge gold"><i class="dot"></i>في إيده</span></span>
+  </div>
+  <div class="row">
+    <span class="k">طلب ٤٦ · مطعم الشام<br><span class="tiny">اتسوّى مع كشف العمولات ٥:١٠ م</span></span>
+    <span class="v">٣٥٠ جنيه<br><span class="badge ok"><i class="dot"></i>اتسوّى</span></span>
+  </div>
+</div>
+<div class="note">الفلوس بتتسجل تلقائي لحظة ما الطلب يتسلّم — مفيش إدخال يدوي، والتصحيح للمالك بس.</div>
+<p class="footnote">الشارات هنا معناها: «في إيده» = الكاش لسه معاه · «اتسوّى» = اتخصم مع العمولات.</p>`;
+
+V[11]=()=>`
+<div class="card dark">
+  <div class="tiny">كشف المتجر — مطعم البركة</div>
+  <div class="hero" style="margin-top:6px;justify-content:space-between">
+    <div><div class="big" style="color:var(--gold)">٢٩٥</div><div class="tiny">المستحق للمتجر بعد العمولة</div></div>
+    <div style="text-align:left"><div class="big" style="font-size:19px">٤١٠</div><div class="tiny">اتحصّل من العميل</div></div>
+  </div>
+</div>
+<div class="card">
+  <div class="row"><span class="k">مبيعات طلب ٤٥</span><span class="v num">٣١٠ جنيه</span></div>
+  <div class="row"><span class="k">عمولة المنصة</span><span class="v num">١٥ جنيه</span></div>
+  <div class="row"><span class="k">صافي المتجر</span><span class="v num">٢٩٥ جنيه</span></div>
+  <div class="row"><span class="k">اتحصّل من العميل</span><span class="v">٤١٠ جنيه<br><span class="badge ok"><i class="dot"></i>اتحصّل</span></span></div>
+  <div class="row"><span class="k">لسه للمتجر</span><span class="v">٢٩٥ جنيه<br><span class="badge gray"><i class="dot"></i>لسه</span></span></div>
+</div>
+<div class="note">الكاش اتحصّل من العميل عن طريق الطيار، ومستحق المتجر بيتسوّى مع كشف العمولات — عشان مفيش لبس بين الاتنين.</div>`;
+
+V[12]=()=>`
+<div class="card">
+  <h3>سجل الأحداث — طلب ٤٥</h3>
+  <ul class="tl">${S.log.map(e=>`<li><span class="t">${e.t}</span><span class="w"><b>${e.who}</b> — ${e.what}${e.extra?`<em>${e.extra}</em>`:''}</span></li>`).join('')||'<li><span class="w muted">لسه مفيش أحداث.</span></li>'}</ul>
+</div>
+<div class="note">كل خطوة بتتسجل باسم اللي نفّذها ووقتها — سواء المطعم أو الطيار أو المالك بالنيابة.</div>`;
+
+/* ---------- actions ---------- */
+function go(stage){S.stage=stage;S.sheet=false;render();}
+function step(next,who,what,extra,timesKey){
+  log(who,what,extra);
+  if(timesKey)S.times[timesKey]={who:who,t:clock()};
+  go(next);
+}
+const ACT={
+  send:()=>step(1,'العميل','أرسل الطلب ٤٥ — ٤١٠ جنيه كاش'),
+  toRest:()=>go(2),
+  accept:()=>step(3,actor(),'قبِل الطلب','', 'accept'),
+  prep:()=>step(4,actor(),'بدأ تحضير الطلب','','prep'),
+  ready:()=>step(5,actor(),'الطلب جاهز للطيار'),
+  assign:()=>step(6,actor(),'عيّن الطيار حمصه أبو عطيه'),
+  pickup:()=>step(7,actor(),'استلم الطلب من المتجر'),
+  arrive:()=>step(8,actor(),'وصل للعميل'),
+  openDeliver:()=>{S.sheet=true;render();},
+  closeSheet:()=>{S.sheet=false;render();},
+  confirmDeliver:()=>{
+    const who=actor();
+    S.collect={who:(S.owner?'المالك أحمد بالنيابة عن الطيار':'الطيار حمصه أبو عطيه'),t:clock()};
+    log(who,'تم التسليم واستلم ٤١٠ جنيه كاش من العميل');
+    log('النظام','سجّل التحصيل ٤١٠ جنيه تلقائيًا مع التسليم','بيتسجل باسم '+S.collect.who+' — '+S.collect.t);
+    go(9);
+  },
+  correct:()=>{
+    S.collect.corrected=true;S.collect.correctedBy='المالك أحمد';S.collect.correctedAt=clock();
+    log('المالك أحمد','عدّل تحصيل الطلب ٤٥ (تصحيح يدوي)','التصحيح متاح للمالك فقط');
+    render();
+  },
+  askOwner:()=>{S.owner=true;render();},
+  courier:()=>go(10),
+  store:()=>go(11),
+  logView:()=>go(12),
+  back:()=>go(9),
+  restart:()=>{S.stage=0;S.log=[];S.times={};S.collect=null;S.sheet=false;S.owner=false;render();}
+};
+
+/* ---------- buttons per stage ---------- */
+const BTNS={
+  0:[{l:'إرسال الطلب',a:'send'}],
+  1:[{l:'التالي: المطعم يستلم الطلب',a:'toRest'}],
+  2:[{l:'قبول الطلب',a:'accept'}],
+  3:[{l:'ابدأ التحضير',a:'prep'}],
+  4:[{l:'الطلب جاهز للطيار',a:'ready'}],
+  5:[{l:'تعيين الطيار — حمصه أبو عطيه',a:'assign'}],
+  6:[{l:'استلمت الطلب من المتجر',a:'pickup'}],
+  7:[{l:'وصلت للعميل',a:'arrive'}],
+  8:[{l:'تم تسليم الطلب للعميل',a:'openDeliver',c:'dark'}],
+  9:[{l:'كشف الطيار',a:'courier'},{l:'كشف المتجر',a:'store',c:'ghost'}],
+  10:[{l:'كشف المتجر',a:'store'},{l:'رجوع',a:'back',c:'ghost'}],
+  11:[{l:'السجل الكامل',a:'logView'},{l:'من الأول',a:'restart',c:'ghost'}],
+  12:[{l:'إعادة الدورة من الأول',a:'restart'}]
+};
+
+function render(){
+  document.getElementById('roleChip').textContent=ROLES[S.stage];
+  const ob=document.getElementById('ownerBtn');
+  ob.classList.toggle('on',S.owner);
+  ob.textContent=S.owner?'وضع المالك: شغال':'وضع المالك';
+  const lit=S.stage<=1?1:S.stage<=4?2:S.stage<=7?3:S.stage<=9?4:5;
+  document.getElementById('stepper').innerHTML=[1,2,3,4,5].map(i=>`<i class="${i<=lit?'on':''}"></i>`).join('');
+  document.getElementById('screen').innerHTML=(V[S.stage]||V[0])();
+  document.getElementById('screen').scrollTop=0;
+  const bar=document.getElementById('btnbar');
+  bar.innerHTML=(BTNS[S.stage]||[]).map(b=>`<button class="btn ${b.c||''}" data-act="${b.a}">${b.l}</button>`).join('');
+  document.getElementById('sheetwrap').classList.toggle('on',!!S.sheet);
+  if(S.sheet){
+    document.getElementById('sheet').innerHTML=`
+      <div class="grab"></div>
+      <h2 class="center">تأكيد التسليم</h2>
+      <p class="muted center">طلب ٤٥ · مطعم البركة</p>
+      <div class="amount"><div class="n num">٤١٠ جنيه</div><div class="s">مشتريات ٣١٠ + توصيل ١٠٠</div></div>
+      <p class="muted" style="text-align:center">هل استلمت ٤١٠ جنيه كاش من العميل؟ لما تأكد، الطلب بيتسجل تم التسليم والمبلغ بيتسجل إنه اتحصّل${S.owner?' باسم المالك بالنيابة عن الطيار':' باسمك'} مع الوقت.</p>
+      <div style="display:flex;gap:8px;margin-top:14px">
+        <button class="btn ghost" data-act="closeSheet" style="flex:0 0 34%">رجوع</button>
+        <button class="btn" data-act="confirmDeliver">تم التسليم واستلمت ٤١٠ جنيه</button>
+      </div>`;
+  }
+}
+
+document.addEventListener('click',e=>{
+  const t=e.target.closest('[data-act]');
+  if(!t)return;
+  const a=t.getAttribute('data-act');
+  if(a==='toggleOwner'){S.owner=!S.owner;render();return;}
+  if(ACT[a])ACT[a]();
+});
+document.getElementById('ownerBtn').addEventListener('click',()=>{S.owner=!S.owner;render();});
+
+const h=(location.hash||'').match(/^#s(\d+)(s?)(o?)$/);
+if(h&&V[+h[1]])S.stage=+h[1];
+if(h&&h[3]==='o')S.owner=true;
+if(h&&+h[1]>=9)seedDemo();
+if(h&&h[2]==='s'){seedDemo();S.sheet=true;}
+render();
+</script>
+</body>
+</html>
