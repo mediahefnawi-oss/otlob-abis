@@ -243,7 +243,7 @@ const idx = (() => { const i = FLOW.indexOf(o.status); return i >= 0 ? i : o.sta
             <>
               <QuoteButtons o={o} />
               <MakerOrderButtons o={o} />
-              {o.status === 'pending' && !isRequest && !isMakerTpl(o.providerType) && (
+              {o.status === 'pending' && (!isRequest || me.role === 'admin') && !isMakerTpl(o.providerType) && (
                 <View style={{ flexDirection: 'row', gap: 10 }}>
                   <Btn title="قبول الطلب" icon="checkmark" variant="green" style={{ flex: 1 }} onPress={() => act('accept')} />
                   <Btn title="رفض" icon="close" variant="danger" style={{ flex: 1 }} onPress={() => confirmDialog({ title: 'رفض الطلب؟', message: 'سيتم إبلاغ العميل برفض الطلب', danger: true, confirmText: 'رفض', onConfirm: () => act('reject', 'تعذر على المتجر تنفيذ الطلب') })} />
@@ -257,7 +257,7 @@ const idx = (() => { const i = FLOW.indexOf(o.status); return i >= 0 ? i : o.sta
           {adminErrand && o.status === 'quoted' && <Btn title="وافق على الفاتورة بدل العميل" icon="checkmark-circle" variant="green" onPress={() => confirmDialog({ title: 'الموافقة بدل العميل؟', message: `الإجمالي ${money(o.total)}. هيكمل الطلب على إنه العميل وافق.`, confirmText: 'موافق', onConfirm: () => act('approve_quote') })} />}
           {iAmCourier && mine && <CourierFeeButton o={o} />}
           {iAmCourier && mine && <FeeWaitNote o={o} />}
-          {((iAmCourier && mine) || adminErrand) && (
+          {((iAmCourier && mine) || me.role === 'admin') && (
             <>
               {['accepted', 'ready'].includes(o.status) && (!isCustom || o.errandQuote === 'approved') && (!o.feeByCourier || o.feeState === 'approved') && <Btn title={isCustom ? 'تم شراء الطلب' : 'استلمت الطلب'} icon="bag-handle" onPress={() => act('pickup')} />}
               {o.status === 'picked_up' && <Btn title="أنا في الطريق" icon="bicycle" onPress={() => act('go')} />}
