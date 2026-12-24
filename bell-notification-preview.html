@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#07382c">
+  <title>معاينة جرس المناديب</title>
+  <style>
+    :root{color-scheme:light;--green:#07382c;--deep:#06281f;--gold:#e7ad27;--paper:#f3f6f4;--ink:#17251f;--muted:#66736d;--line:#e2e9e5;--white:#fff;--good:#176443;--bad:#a52e2e}
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100vh;background:linear-gradient(160deg,#eaf0ec 0%,#f5f7f5 55%,#e9efeb 100%);font-family:Tahoma,"Segoe UI",Arial,sans-serif;color:var(--ink);padding:24px 16px;display:grid;place-items:center}
+    main{width:min(100%,440px)}
+    .card{overflow:hidden;border-radius:26px;background:var(--white);box-shadow:0 18px 52px rgba(7,56,44,.13);border:1px solid rgba(7,56,44,.08)}
+    header{background:var(--green);color:#fff;padding:24px 22px 22px;position:relative}
+    header:after{content:"";position:absolute;inset:auto -30px -62px auto;width:180px;height:110px;border:2px solid rgba(231,173,39,.45);border-radius:50%;transform:rotate(-18deg)}
+    .brand{display:flex;align-items:center;gap:12px;position:relative;z-index:1}
+    .bell{width:48px;height:48px;border-radius:16px;background:rgba(231,173,39,.16);display:grid;place-items:center;color:var(--gold);flex:none}
+    .bell svg{width:27px;height:27px}
+    .eyebrow{font-size:12px;color:#d5e2dc;margin:0 0 4px}
+    h1{font-size:22px;line-height:1.35;margin:0;font-weight:800}
+    .demo{display:inline-flex;align-items:center;gap:6px;border-radius:999px;background:rgba(231,173,39,.15);color:#ffdc8b;padding:6px 10px;font-size:11px;margin-top:15px;position:relative;z-index:1}
+    .content{padding:22px}
+    .intro{font-size:14px;line-height:1.8;color:var(--muted);margin:0 0 18px}
+    .order{background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:17px}
+    .order-label{font-size:12px;color:var(--muted);margin:0 0 10px}
+    .order-no{font-size:18px;font-weight:800;color:var(--green);margin:0 0 12px}
+    .details{display:grid;grid-template-columns:1fr auto;gap:9px 12px;font-size:14px;align-items:center}
+    .details span:nth-child(odd){color:var(--muted)}
+    .details span:nth-child(even){font-weight:700}
+    .amount{color:var(--green);font-size:16px!important}
+    .primary{width:100%;min-height:54px;border:0;border-radius:15px;background:var(--gold);color:#2b2413;font:800 16px Tahoma,"Segoe UI",Arial,sans-serif;cursor:pointer;box-shadow:0 7px 16px rgba(231,173,39,.22);transition:transform .12s,filter .12s}
+    .primary:active{transform:scale(.985);filter:brightness(.97)}
+    .primary:disabled{opacity:.65;cursor:wait}
+    .status{margin:14px 0 0;min-height:48px;border-radius:13px;padding:12px 14px;background:#f1f4f2;color:#4c5d55;font-size:13px;line-height:1.6}
+    .status[data-kind="ok"]{background:#e8f3ed;color:var(--good)}
+    .status[data-kind="error"]{background:#fbecec;color:var(--bad)}
+    .audio{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:13px;color:var(--muted)}
+    .dot{width:9px;height:9px;border-radius:50%;background:#9ba7a1;flex:none}
+    .audio[data-running="true"] .dot{background:#1b9a66;box-shadow:0 0 0 4px rgba(27,154,102,.12);animation:pulse 1.2s infinite}
+    .audio[data-running="false"] .dot{background:#a3aca7}
+    @keyframes pulse{50%{box-shadow:0 0 0 8px rgba(27,154,102,0)}}
+    .result{margin-top:17px;padding:14px;border:1px solid var(--line);border-radius:15px;background:#fff;min-height:62px}
+    .result-title{font-size:12px;color:var(--muted);margin:0 0 6px}
+    #resultText{font-size:14px;font-weight:700;margin:0;line-height:1.6}
+    .note{font-size:12px;line-height:1.75;color:#68766f;background:#f8f7f1;border-right:3px solid var(--gold);border-radius:8px;padding:10px 12px;margin:17px 0 0}
+    footer{padding:0 22px 20px;text-align:center;color:#87928c;font-size:11px}
+    @media(max-width:360px){body{padding:12px}.content{padding:18px}header{padding:20px}.details{font-size:13px}}
+  </style>
+</head>
+<body>
+  <main>
+    <section class="card" aria-labelledby="title">
+      <header>
+        <div class="brand">
+          <div class="bell" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/><path d="M3 4 1.8 2.8M21 4l1.2-1.2"/></svg>
+          </div>
+          <div>
+            <p class="eyebrow">أطلب أبيس · تجربة للمناديب</p>
+            <h1 id="title">جرس الطلب الجديد</h1>
+          </div>
+        </div>
+        <span class="demo">بيانات تجريبية فقط</span>
+      </header>
+      <div class="content">
+        <p class="intro">اضغط الزر عشان تشوف إشعار الإدارة الحقيقي. الإشعار التجريبي فيه اختيار قبول أو رفض، والنتيجة هتظهر هنا.</p>
+        <section class="order" aria-label="بيانات الطلب التجريبي">
+          <p class="order-label">تفاصيل الطلب في الإشعار</p>
+          <p class="order-no">طلب تجريبي #2048</p>
+          <div class="details"><span>المحل</span><span>محل المذاق</span><span>المبلغ</span><span class="amount">١٨٥ جنيه</span></div>
+        </section>
+        <button class="primary" id="tryBell" type="button">جرّب الجرس</button>
+        <p class="status" id="status" role="status" aria-live="polite">بنسجل خدمة الإشعارات…</p>
+        <div class="audio" id="audioStatus" data-running="false" aria-live="polite"><span class="dot" aria-hidden="true"></span><span id="audioText">الصوت: لم يبدأ</span></div>
+        <section class="result" aria-live="polite">
+          <p class="result-title">نتيجة آخر اختيار</p>
+          <p id="resultText">لسه مفيش اختيار. دوس «قبول» أو «رفض» من الإشعار.</p>
+        </section>
+        <p class="note">على المتصفح الصوت بيرن بس والصفحة مفتوحة. لو قفلت الصفحة، هتسمع رنّة إشعار واحدة بس.</p>
+      </div>
+      <footer>التجربة لا تنشئ طلبًا ولا ترسل بيانات لأي مكان.</footer>
+    </section>
+  </main>
+<script>
+(() => {
+  const button = document.getElementById('tryBell');
+  const statusBox = document.getElementById('status');
+  const resultText = document.getElementById('resultText');
+  const audioStatus = document.getElementById('audioStatus');
+  const audioText = document.getElementById('audioText');
+  const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+  let registration = null;
+  let audioContext = null;
+  let ringTimer = null;
+  let ringing = false;
+
+  function setStatus(text, kind='') {
+    statusBox.textContent = text;
+    statusBox.dataset.kind = kind;
+  }
+
+  function setAudioState(isRunning, text) {
+    audioStatus.dataset.running = String(isRunning);
+    audioText.textContent = text;
+  }
+
+  async function getRegistration() {
+    if (!('Notification' in window)) throw new Error('المتصفح ده مش بيدعم إشعارات الويب. جرّب Chrome على أندرويد.');
+    if (!('serviceWorker' in navigator)) throw new Error('المتصفح ده مش بيدعم Service Worker. جرّب Chrome على أندرويد.');
+    if (!window.isSecureContext) throw new Error('الإشعارات محتاجة اتصال HTTPS آمن.');
+    const reg = await navigator.serviceWorker.register('./sw.js', {scope: './'});
+    registration = await navigator.serviceWorker.ready;
+    return registration || reg;
+  }
+
+  async function prepareAudio() {
+    if (!AudioContextClass) return false;
+    try {
+      if (!audioContext) audioContext = new AudioContextClass();
+      if (audioContext.state !== 'running') await audioContext.resume();
+      return audioContext.state === 'running';
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function chime() {
+    if (!audioContext || audioContext.state !== 'running' || !ringing) return;
+    const startAt = audioContext.currentTime;
+    [660, 880].forEach((frequency, index) => {
+      const start = startAt + index * 0.23;
+      const oscillator = audioContext.createOscillator();
+      const gain = audioContext.createGain();
+      oscillator.type = 'sine';
+      oscillator.frequency.value = frequency;
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.exponentialRampToValueAtTime(0.10, start + 0.025);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.19);
+      oscillator.connect(gain);
+      gain.connect(audioContext.destination);
+      oscillator.start(start);
+      oscillator.stop(start + 0.2);
+    });
+  }
+
+  function startRinging() {
+    if (!audioContext || audioContext.state !== 'running') {
+      setAudioState(false, 'الصوت: المتصفح ما سمحش بتشغيله');
+      return false;
+    }
+    ringing = true;
+    chime();
+    const loop = () => {
+      if (!ringing) return;
+      ringTimer = window.setTimeout(() => {
+        chime();
+        loop();
+      }, 1500);
+    };
+    loop();
+    setAudioState(true, 'الصوت: شغال على الصفحة لحد الاختيار');
+    return true;
+  }
+
+  function stopRinging() {
+    ringing = false;
+    if (ringTimer !== null) window.clearTimeout(ringTimer);
+    ringTimer = null;
+    setAudioState(false, 'الصوت: اتوقف بعد الاختيار');
+  }
+
+  function recordChoice(action) {
+    if (action !== 'accept' && action !== 'reject') return;
+    stopRinging();
+    const result = action === 'accept' ? 'اتقبل الطلب التجريبي' : 'اترفض الطلب التجريبي';
+    const time = new Intl.DateTimeFormat('ar-EG', {hour:'2-digit', minute:'2-digit', second:'2-digit', hour12:true}).format(new Date());
+    resultText.textContent = `${result} · ${time}`;
+    setStatus('وصل اختيارك من زر الإشعار، ومفيش حاجة اتبعتت للسيرفر.', 'ok');
+  }
+
+  navigator.serviceWorker?.addEventListener('message', event => {
+    if (event.data && event.data.type === 'bell-preview-result') recordChoice(event.data.action);
+  });
+
+  async function tryBell() {
+    button.disabled = true;
+    setStatus('بنسجل خدمة الإشعارات…');
+    try {
+      const audioReadyPromise = prepareAudio();
+      const reg = await getRegistration();
+      const audioReady = await audioReadyPromise;
+      let permission = Notification.permission;
+      if (permission === 'default') permission = await Notification.requestPermission();
+      if (permission !== 'granted') {
+        stopRinging();
+        setAudioState(false, 'الصوت: مش شغال لأن الإذن ما اتمنحش');
+        setStatus(permission === 'denied' ? 'إذن الإشعارات مرفوض. فعّله من إعدادات الموقع في Chrome وجرب تاني.' : 'ما تمش منح إذن الإشعارات، فمش هنبعت إشعار.', 'error');
+        return;
+      }
+
+      if (ringing) stopRinging();
+      const soundStarted = audioReady && startRinging();
+      if (!soundStarted) setAudioState(false, 'الصوت: المتصفح ما سمحش بتشغيله');
+      await reg.showNotification('جرس من الإدارة', {
+        body: 'طلب تجريبي #2048 · محل المذاق · ١٨٥ جنيه',
+        dir: 'rtl',
+        lang: 'ar-EG',
+        tag: 'bell-preview',
+        renotify: true,
+        actions: [
+          {action: 'accept', title: 'قبول'},
+          {action: 'reject', title: 'رفض'}
+        ],
+        data: {preview: true}
+      });
+      const shown = await reg.getNotifications({tag: 'bell-preview'});
+      const hasTwoActions = shown.some(notification => notification.actions && notification.actions.length === 2);
+      if (soundStarted && hasTwoActions) setStatus('الإشعار ظهر بزراري قبول ورفض، والرنة شغالة. اختار من الإشعار.', 'ok');
+      else if (hasTwoActions) setStatus('الإشعار ظهر بزراري قبول ورفض. الصوت ما اشتغلش على الصفحة دي، وده ظاهر تحت.');
+      else setStatus('الإشعار اتبعت، لكن المتصفح ما أكدش ظهور الزرارين. جرّبه على Chrome أندرويد.');
+    } catch (error) {
+      stopRinging();
+      setStatus(error && error.message ? error.message : 'حصلت مشكلة وإحنا بنجهز الإشعار.', 'error');
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  button.addEventListener('click', tryBell);
+
+  (async () => {
+    try {
+      await getRegistration();
+      const permission = ('Notification' in window) ? Notification.permission : 'unsupported';
+      setStatus(permission === 'granted' ? 'خدمة الإشعارات جاهزة. اضغط «جرّب الجرس».' : 'خدمة الإشعارات جاهزة. أول ضغطة هتطلب الإذن لو محتاج.', 'ok');
+    } catch (error) {
+      setStatus(error.message || 'تعذر تسجيل خدمة الإشعارات.', 'error');
+    }
+  })();
+})();
+</script>
+</body>
+</html>
