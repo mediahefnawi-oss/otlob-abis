@@ -23,6 +23,7 @@ import { InstallBanner } from './components/InstallBanner';
 import { navigationRef } from './lib/nav';
 import { RxAutoOpen } from './components/Rx';
 import { BellRinger } from './components/Bell';
+import { BellTestBar } from './BellTestBar';
 import { SideNav } from './components/SideNav';
 import { MascotGuide } from './components/Mascot';
 import { MascotOverlay } from './components/MascotHome';
@@ -359,6 +360,7 @@ export default function App() {
           <ErrorBoundary><UpdateBanner /></ErrorBoundary>
           <ErrorBoundary><InstallBanner /></ErrorBoundary>
           <ErrorBoundary><OrderAlarmBar /></ErrorBoundary>
+          <ErrorBoundary><BellTestBar /></ErrorBoundary>
           <View style={{ flex: 1 }}><ErrorBoundary><Root key={wide ? 'wide' : 'narrow'} /></ErrorBoundary></View>
           {/* the customer's character: one floating layer above the navigator, so it stays with him on every screen */}
           {!wide && <ErrorBoundary><MascotGuide /></ErrorBoundary>}

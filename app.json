@@ -52,7 +52,8 @@
     },
     "scheme": "otlobabis",
     "plugins": [
-      "expo-secure-store"
+      "expo-secure-store",
+      "./withBellCall.plugin.js"
     ]
   }
 }
