@@ -231,6 +231,37 @@ function register(app, { pool, auth, roles, asyncRoute, positiveId, services, cl
     clearCaches();
     res.json({ ok: true, mode });
   }));
+  /** «معمل داخل العيادة»: the clinic opens its own lab — a real lab provider (same lab flow) that belongs to the clinic. */
+  app.patch('/api/providers/:id/lab', auth, roles('provider', 'admin'), guard(async (req, res) => {
+    const id = positiveId(req.params.id);
+    if (!id) throw fail(400, 'معرّف غير صالح');
+    await ownerCheck(req, id);
+    const b = req.body || {};
+    const p = (await pool.query("SELECT id, type, owner_user_id, phone, address FROM providers WHERE id=$1 AND deleted_at IS NULL", [id])).rows[0];
+    if (!p) throw fail(404, 'النشاط غير موجود');
+    if (p.type !== 'clinic') throw fail(409, '«معمل داخل العيادة» للعيادات فقط');
+    const child = (await pool.query("SELECT * FROM providers WHERE type='lab' AND metadata->>'parentId'=$1 AND deleted_at IS NULL ORDER BY id LIMIT 1", [String(id)])).rows[0];
+    if (b.enabled === false) {
+      if (child) await pool.query('UPDATE providers SET deleted_at=NOW(), is_open=false WHERE id=$1', [child.id]);
+      clearCaches();
+      return res.json({ lab: null });
+    }
+    const name = String(b.name || '').trim().slice(0, 80) || 'معمل العيادة';
+    const phone = String(b.phone || '').trim().slice(0, 20) || p.phone || '';
+    const address = String(b.address || '').trim().slice(0, 200) || p.address || '';
+    let labId;
+    if (child) {
+      labId = child.id;
+      await pool.query('UPDATE providers SET name=$2, phone=$3, address=$4, is_open=true WHERE id=$1', [labId, name, phone, address]);
+    } else {
+      labId = (await pool.query(
+        `INSERT INTO providers(owner_user_id, type, name, description, address, phone, delivery_fee, status, is_open, metadata)
+         VALUES($1,'lab',$2,$3,$4,$5,0,'active',true,$6) RETURNING id`,
+        [p.owner_user_id, name, 'معمل تابع للعيادة', address, phone, JSON.stringify({ emoji: '', specialty: 'تحاليل طبية', parentId: String(id) })])).rows[0].id;
+    }
+    clearCaches();
+    res.json({ lab: { id: String(labId), name, phone, address } });
+  }));
   app.get('/api/providers/:id/menu', guard(async (req, res) => {
     const id = positiveId(req.params.id);
     if (!id) throw fail(400, 'معرّف غير صالح');
