@@ -1003,13 +1003,13 @@ module.exports = function registerOrderRoutes(app, { pool, auth, authAny, roles,
       if (!c.rowCount) throw fail(404, 'المندوب غير متاح');
       if (Number(row.courier_user_id) === cid) throw fail(409, 'الطلب معيّن لهذا المندوب بالفعل');
       if (!breakdown) { const have = await db.query('SELECT COUNT(*)::int AS n FROM orders WHERE courier_user_id=$1 AND status = ANY($2)', [cid, BUSY]); if (have.rows[0].n >= MAX_BATCH) throw fail(409, `المندوب معاه ${have.rows[0].n} طلبات وده الحد الأقصى (${MAX_BATCH})`); }
-      // after pickup the goods are with the first courier: the order goes back to "ready" so the new courier meets him, takes it (pickup) and delivers
+      // the order keeps the stage it reached: a handover after pickup stays «في الطريق» and the new courier carries on from there
       // every courier change is kept in the order's own log: who handed it over, to whom, when, and who did it
       const at = Date.now();
       const transfer = !!row.courier_user_id && Number(row.courier_user_id) !== cid;
       const entry = transfer ? { from: row.data.courierName || '', fromId: String(row.courier_user_id), to: c.rows[0].name, toId: String(cid), at, by: String(req.auth.sub), stage: row.status } : null;
       const handover = entry ? { handover: entry, handovers: [...(Array.isArray(row.data.handovers) ? row.data.handovers : []).slice(-19), entry] } : {};
-      const next = await moveOrder(db, row, breakdown && afterPickup ? 'ready' : row.status, handover, { id: c.rows[0].id, name: c.rows[0].name, phone: c.rows[0].phone, vehicle: c.rows[0].vehicle });
+      const next = await moveOrder(db, row, row.status, handover, { id: c.rows[0].id, name: c.rows[0].name, phone: c.rows[0].phone, vehicle: c.rows[0].vehicle });
       await sysMsg(db, id, breakdown
         ? `حصل ظرف طارئ مع المندوب السابق، وتم تحويل طلبك للمندوب ${c.rows[0].name} 🛵 وسيوصله لك`
         : `تم تعيين المندوب ${c.rows[0].name} لتوصيل طلبك 🛵`);
