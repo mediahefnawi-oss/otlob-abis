@@ -23,7 +23,9 @@ import { apiProviderLab } from '../lib/api';
 const useMyProvider = () => {
   const me = useMe()!;
   const { db } = useStore();
-  return { me, db, prov: db.providers.find((p) => p.ownerId === me.id)! };
+  const mine = db.providers.filter((p) => p.ownerId === me.id);
+  // a lab that belongs to a clinic shares its owner: the clinic's own screens always open on the clinic, never on its lab
+  return { me, db, prov: (mine.find((p) => !p.parentId) || mine[0])! };
 };
 
 /* ---------------- Orders / appointments ---------------- */
