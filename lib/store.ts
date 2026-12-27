@@ -1231,7 +1231,7 @@ export async function bookAppointment(
   pendingWrites++;
   try {
     const { appointment } = await apiBookAppointment({
-      doctorId: info.doctor.id, " + FOR + "date: info.date, time: info.time, patientName: info.patientName.trim(), phone: normPhone(info.phone), notes: info.notes.trim(),
+      doctorId: info.doctor.id, ...(state.actingFor ? { forCustomerId: state.actingFor.id } : {}), date: info.date, time: info.time, patientName: info.patientName.trim(), phone: normPhone(info.phone), notes: info.notes.trim(),
     });
     mutate((db) => {
       db.appointments = upsertById(db.appointments, [appointment as Appointment]);
