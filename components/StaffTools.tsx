@@ -106,7 +106,7 @@ export function OrderStaffTools({ o }: { o: Order }) {
       {errandOpen && <Btn variant="soft" icon="refresh" title="رجّع الطلب للمناديب (من غير سعر)" loading={busy === 'reset'} onPress={doReset} />}
       {errandOpen && <Btn variant="danger" icon="close-circle" title="إلغاء الطلب" onPress={() => { setWhy('لم يتم تسعير الطلب'); setSheet('cancel'); }} />}
       {canAssign && <Btn variant="dark" icon="bicycle" title={o.courierId ? 'تغيير المندوب' : 'تعيين مندوب لهذا الطلب'} onPress={() => openCouriers(false)} />}
-      {showBreakdown && <Btn variant="danger" icon="warning" title="عطل عند المندوب: حوّل الطلب لمندوب آخر" onPress={() => openCouriers(true)} />}
+      {showBreakdown && <Btn variant="dark" icon="swap-horizontal" title="تحويل الطلب لمندوب آخر" onPress={() => openCouriers(true)} />}
       {canTransfer && <Btn variant="outline" icon="swap-horizontal" title={o.status === 'rejected' ? 'رفضه المتجر: تحويل الطلب لمتجر آخر' : byShop ? 'ألغاه المتجر: تحويل الطلب لمتجر آخر' : 'تحويل الطلب لمتجر آخر'} onPress={() => setSheet('transfer')} />}
       {canEnd && <Btn variant="danger" icon="close-circle" title="إلغاء الطلب نهائياً" onPress={() => setSheet('cancel')} />}
       {canEnd && !o.staffDismissed && <Btn variant="soft" icon="checkmark" title="تم التعامل (إخفاء من يحتاج انتباهك)" loading={busy === 'dismiss'} onPress={doDismiss} />}
