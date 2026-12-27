@@ -66,7 +66,7 @@ export const isLab = (type?: string) => tplOf(type) === 'lab';
 export const isRequestOnly = (type?: string) => tplOf(type) === 'request';
 export const isMakerTpl = (type?: string) => tplOf(type) === 'maker';
 /** may the provider of this service add products */
-export const hasProducts = (type?: string) => tplOf(type) !== 'request' && tplOf(type) !== 'lab';
+export const hasProducts = (type?: string) => tplOf(type) !== 'request'; // a lab too: its tests are products with prices
 export const acceptsRequests = (type?: string) => { const t = tplOf(type); return t === 'request' || t === 'maker'; };
 
 /** "الخميس 5/11/2026 • 3:30 م" for a maker's ready day (YYYY-MM-DD) and hour (HH:mm). */

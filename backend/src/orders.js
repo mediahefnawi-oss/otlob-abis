@@ -1587,17 +1587,33 @@ module.exports = function registerOrderRoutes(app, { pool, auth, authAny, roles,
     if (Number(prov.owner_user_id) === Number(req.auth.sub)) throw fail(409, 'مينفعش تطلب من متجرك إنت. ارجع لحسابك كمقدم خدمة');
     if (prov.status !== 'active' || !prov.is_open) throw fail(409, 'المعمل لا يستقبل طلبات حالياً');
     if (!services.isActive(prov.type)) throw fail(409, 'هذه الخدمة متوقفة حالياً');
+    // the tests the customer picked from the lab's own list: priced here, never trusted from the app
+    const rawTests = Array.isArray(b.tests) ? b.tests.slice(0, 20) : [];
+    const tests = []; let testsTotal = 0;
+    if (rawTests.length) {
+      const ids = rawTests.map(t => positiveId(t && t.productId)).filter(Boolean);
+      if (ids.length) {
+        const pr = await pool.query('SELECT id, name, price, available FROM products WHERE provider_id=$1 AND id = ANY($2::bigint[])', [prov.id, ids]);
+        for (const t of rawTests) {
+          const row = pr.rows.find(r => Number(r.id) === Number(t.productId));
+          if (!row || !row.available) throw fail(409, 'أحد التحاليل لم يعد متاحاً');
+          const qty = Math.max(1, Math.min(9, Math.floor(Number(t.qty) || 1)));
+          tests.push({ productId: String(row.id), name: row.name, price: Number(row.price), qty });
+          testsTotal += Number(row.price) * qty;
+        }
+      }
+    }
     const out = await withTx(async db => {
       const r = await db.query(
         `INSERT INTO appointments(customer_user_id, provider_id, doctor_product_id, appointment_date, appointment_time, status, fee, data)
          VALUES($1,$2,NULL,CURRENT_DATE,'--','pending',0,$3) RETURNING id`,
         [Number(req.auth.sub), prov.id, JSON.stringify({
           kind: 'lab', patientName, phone, clinicName: prov.name, clinicOwnerId: String(prov.owner_user_id), clinicAddress: prov.address || '',
-          doctorName: 'تحاليل وفحوصات طبية', specialty: 'معمل', notes: reason, lab: { stage: 'new', reason, hasRx: !!rx }, ...(await flagData(db, Number(req.auth.sub))) })]);
+          doctorName: 'تحاليل وفحوصات طبية', specialty: 'معمل', notes: reason, lab: { stage: 'new', reason, hasRx: !!rx, ...(tests.length ? { tests, testsTotal } : {}) }, ...(await flagData(db, Number(req.auth.sub))) })]);
       if (rx) await db.query("INSERT INTO lab_files(appointment_id, kind, mime, name, data) VALUES($1,'rx','image','روشتة',$2)", [r.rows[0].id, rx]);
       return (await db.query(`${APPT_SQL} WHERE a.id=$1`, [r.rows[0].id])).rows[0];
     });
-    await notify([prov.owner_user_id], 'طلب تحليل جديد 🧪', `${patientName} — يحتاج تحديد موعد وسعر`, `appt-${out.id}`);
+    await notify([prov.owner_user_id], 'طلب تحليل جديد 🧪', `${patientName}${tests.length ? ` — ${tests.length} تحليل بـ ${testsTotal} ج.م` : ' — يحتاج تحديد موعد وسعر'}`, `appt-${out.id}`);
     res.status(201).json({ appointment: apptJsonFor(out, 'customer') });
   }));
 

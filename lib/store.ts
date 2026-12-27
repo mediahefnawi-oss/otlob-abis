@@ -1279,17 +1279,17 @@ export async function setClinicBookMode(providerId: string, mode: 'customer' | '
 /* ---------- medical labs ---------- */
 export async function labRequest(
   me: User,
-  info: { provider: Provider; reason: string; rx?: string | null; patientName: string; phone: string }
+  info: { provider: Provider; reason: string; rx?: string | null; patientName: string; phone: string; tests?: { productId: string; qty?: number }[] }
 ): Promise<Result<{ id: string }>> {
   { const g = guestStop(); if (g) return g as any; }
   { const g = appGate('customer'); if (g.blocked) return { ok: false, error: g.message || 'التطبيق متوقف حالياً' }; }
   if (!info.provider.open || info.provider.status !== 'active') return { ok: false, error: 'المعمل لا يستقبل طلبات حالياً' };
-  if (info.reason.trim().length < 3 && !info.rx) return { ok: false, error: 'اكتب سبب الكشف أو ارفع الروشتة' };
+  if (info.reason.trim().length < 3 && !info.rx && !(info.tests || []).length) return { ok: false, error: 'اكتب سبب الكشف أو ارفع الروشتة' };
   if (info.patientName.trim().length < 3) return { ok: false, error: 'اكتب اسم المريض' };
   if (!/^01[0-9]{9}$/.test(normPhone(info.phone))) return { ok: false, error: 'رقم الهاتف غير صحيح' };
   pendingWrites++;
   try {
-    const { appointment } = await apiLabRequest({ providerId: info.provider.id, reason: info.reason.trim(), rx: info.rx || null, patientName: info.patientName.trim(), phone: normPhone(info.phone) });
+    const { appointment } = await apiLabRequest({ providerId: info.provider.id, reason: info.reason.trim(), rx: info.rx || null, patientName: info.patientName.trim(), phone: normPhone(info.phone), ...((info.tests || []).length ? { tests: info.tests } : {}) });
     if (info.rx) labFileCache.set(`${appointment.id}:rx`, { data: info.rx, mime: 'image', name: 'روشتة' });
     mutate((db) => { db.appointments = upsertById(db.appointments, [appointment as Appointment]); });
     return { ok: true, id: String(appointment.id) };

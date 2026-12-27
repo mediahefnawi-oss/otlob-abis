@@ -619,6 +619,7 @@ export function CategoryScreen({ navigation, route }: any) {
 
 /* ---------------- Provider details ---------------- */
 export function ProviderScreen({ navigation, route }: any) {
+  const [picked, setPicked] = useState<string[]>([]); // the lab tests the customer ticked on the clinic's page
   const { db, cart } = useStore();
   const meUser = useMe();
   const p = db.providers.find((x) => x.id === route.params.id);
@@ -716,7 +717,7 @@ export function ProviderScreen({ navigation, route }: any) {
         // a lab that belongs to this clinic (provider type «معمل», parentId = the clinic): shown here as part of the clinic
         const lab = db.providers.find((x) => x.parentId === p.id && isLab(x.type) && x.status === 'active');
         if (!lab) return null;
-        const tests = db.products.filter((x) => x.providerId === lab.id && x.available).slice(0, 5);
+        const tests = db.products.filter((x) => x.providerId === lab.id && x.available);
         return (
           <View style={{ marginHorizontal: 16, marginTop: 12 }}>
             <Card style={{ gap: 10 }}>
@@ -727,15 +728,28 @@ export function ProviderScreen({ navigation, route }: any) {
                   <T size={12} color={C.sub}>{lab.name} — ارفع الروشتة أو اختار التحليل</T>
                 </View>
               </View>
-              {tests.length ? tests.map((t) => (
-                <View key={t.id} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <T size={13} color={C.text}>{t.name}</T>
-                  <T size={13} w="bold" color={C.green}>{money(t.price)}</T>
-                </View>
-              )) : (
+              {tests.length ? (
+                <>
+                  {tests.map((t) => {
+                    const on = picked.includes(t.id);
+                    return (
+                      <Pressable key={t.id} onPress={() => setPicked((v) => (v.includes(t.id) ? v.filter((x) => x !== t.id) : [...v, t.id]))}>
+                        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 2 }}>
+                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                            <Icon name={on ? 'checkmark-circle' : 'ellipse-outline'} size={18} color={on ? C.green : C.line} />
+                            <T size={13} color={C.text}>{t.name}</T>
+                          </View>
+                          <T size={13} w="bold" color={C.green}>{money(t.price)}</T>
+                        </View>
+                      </Pressable>
+                    );
+                  })}
+                  {picked.length > 0 && <T size={12.5} w="bold" color={C.green}>الإجمالي: {money(tests.filter((t) => picked.includes(t.id)).reduce((s2, t) => s2 + t.price, 0))}</T>}
+                </>
+              ) : (
                 <T size={12} color={C.sub}>اكتب التحليل اللي محتاجه أو ارفع صورة الروشتة، والمعمل يحدد الموعد والسعر.</T>
               )}
-              <Btn title="اطلب تحليل من معمل العيادة" icon="pulse" onPress={() => navigation.navigate('LabRequest', { id: lab.id })} />
+              <Btn title={picked.length ? `اطلب ${picked.length} تحليل من معمل العيادة` : 'اطلب تحليل من معمل العيادة'} icon="pulse" onPress={() => navigation.navigate('LabRequest', { id: lab.id, ...(picked.length ? { tests: picked } : {}) })} />
             </Card>
           </View>
         );
@@ -1233,6 +1247,8 @@ export function LabRequestScreen({ navigation, route }: any) {
   const [patient, setPatient] = useState(me.name);
   const [phone, setPhone] = useState(me.phone);
   const [busy, setBusy] = useState(false);
+  const pickedIds: string[] = Array.isArray(route.params.tests) ? route.params.tests : [];
+  const pickedTests = db.products.filter((x) => x.providerId === route.params.id && pickedIds.includes(x.id));
   if (!p) return <View style={{ flex: 1 }}><Header title="طلب تحليل" onBack={() => navigation.goBack()} /><Empty title="المعمل غير موجود" /></View>;
   const choose = async () => {
     if (!canPickImage) return toast('رفع الصور غير متاح هنا', 'info');
@@ -1241,7 +1257,7 @@ export function LabRequestScreen({ navigation, route }: any) {
   };
   const submit = async () => {
     setBusy(true);
-    const r = await labRequest(me, { provider: p, reason, rx, patientName: patient, phone });
+    const r = await labRequest(me, { provider: p, reason, rx, patientName: patient, phone, ...(pickedTests.length ? { tests: pickedTests.map((t) => ({ productId: t.id, qty: 1 })) } : {}) });
     setBusy(false);
     if (!r.ok) return toast(r.error, 'err');
     toast('تم إرسال طلبك للمعمل ✅');
@@ -1255,6 +1271,18 @@ export function LabRequestScreen({ navigation, route }: any) {
           <T w="black" size={14} color={C.goldDeep}>إزاي بيشتغل؟</T>
           <T size={12.5} color={C.dark3}>1) اكتب سبب الكشف أو ارفع الروشتة.  2) المعمل يحدد يوم الكشف وساعته والسعر.  3) توافق وتؤكد الحجز وتوصلك فاتورة الحجز.  4) تروح المعمل في الميعاد.  5) بعد الكشف، المعمل يرفع التقرير أو النتيجة في نفس الطلب وتفتحه من عندك.</T>
         </Card>
+        {pickedTests.length > 0 && (
+          <Card style={{ gap: 6 }}>
+            <T w="black" size={14}>التحاليل المختارة</T>
+            {pickedTests.map((t) => (
+              <View key={t.id} style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                <T size={13} color={C.text}>{t.name}</T>
+                <T size={13} w="bold" color={C.green}>{money(t.price)}</T>
+              </View>
+            ))}
+            <T size={12.5} w="bold" color={C.green}>الإجمالي: {money(pickedTests.reduce((s2, t) => s2 + t.price, 0))}</T>
+          </Card>
+        )}
         <Field label="سبب الكشف" icon="create" value={reason} onChangeText={setReason} multiline placeholder="مثال: تحليل سكر تراكمي وصورة دم كاملة" />
         <View style={{ gap: 8 }}>
           <T w="semi" size={13} color={C.dark3}>صورة الروشتة (اختياري)</T>

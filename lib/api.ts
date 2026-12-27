@@ -377,7 +377,7 @@ export async function apiSendMessage(orderId: string | number, text: string) {
 export async function apiBookAppointment(input: { doctorId: string; forCustomerId?: string; date: string; time: string; patientName: string; phone: string; notes: string }) {
   return apiRequest<{ appointment: any }>('/api/appointments/book', { method: 'POST', body: JSON.stringify(input) });
 }
-export async function apiLabRequest(input: { providerId: string; reason: string; rx?: string | null; patientName: string; phone: string }) {
+export async function apiLabRequest(input: { providerId: string; reason: string; rx?: string | null; patientName: string; phone: string; tests?: { productId: string; qty?: number }[] }) {
   return apiRequest<{ appointment: any }>('/api/lab/request', { method: 'POST', body: JSON.stringify(input) });
 }
 export async function apiLabAction(id: string | number, body: { action: string; date?: string; time?: string; fee?: number; note?: string; file?: string; name?: string }) {
