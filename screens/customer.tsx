@@ -712,6 +712,32 @@ export function ProviderScreen({ navigation, route }: any) {
           <T color={C.red} w="bold" size={13} style={{ flex: 1 }}>التوصيل من منطقة هذا المكان إلى منطقتك غير متاح حالياً</T>
         </View>
       )}
+      {isBooking(p.type) && (() => {
+        // a lab that belongs to this clinic (provider type «معمل», parentId = the clinic): shown here as part of the clinic
+        const lab = db.providers.find((x) => x.parentId === p.id && isLab(x.type) && x.status === 'active');
+        if (!lab) return null;
+        const tests = db.products.filter((x) => x.providerId === lab.id && x.available).slice(0, 5);
+        return (
+          <View style={{ marginHorizontal: 16, marginTop: 12 }}>
+            <Card style={{ gap: 10 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <Icon name="pulse" size={22} color={C.green} />
+                <View style={{ flex: 1, gap: 2 }}>
+                  <T w="black" size={15}>المعمل والتحاليل</T>
+                  <T size={12} color={C.sub}>{lab.name} — ارفع الروشتة أو اختار التحليل</T>
+                </View>
+              </View>
+              {tests.map((t) => (
+                <View key={t.id} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <T size={13} color={C.text}>{t.name}</T>
+                  <T size={13} w="bold" color={C.green}>{money(t.price)}</T>
+                </View>
+              ))}
+              <Btn title="اطلب تحليل من معمل العيادة" icon="pulse" onPress={() => navigation.navigate('LabRequest', { id: lab.id })} />
+            </Card>
+          </View>
+        );
+      })()}
       {!blocked && !requestOnly && !isBooking(p.type) && (p.menuCount || 0) === 0 && <GroupOrderButton navigation={navigation} providerId={p.id} />}
       {(p.menuCount || 0) > 0 && <MenuGallery providerId={p.id} count={p.menuCount || 0} compact tall={menuOnly} headerRight={!blocked && !requestOnly && !isBooking(p.type) ? <GroupOrderButton navigation={navigation} providerId={p.id} chip /> : undefined} />}
       {!blocked && (requestOnly || isMakerTpl(p.type)) && (

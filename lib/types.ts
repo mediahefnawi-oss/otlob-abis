@@ -70,6 +70,7 @@ export interface Region {
 export interface Provider {
   id: string;
   ownerId: string;
+  parentId?: string; // a lab that belongs to a clinic: the clinic's id
   type: ProviderType;
   name: string;
   desc: string;
