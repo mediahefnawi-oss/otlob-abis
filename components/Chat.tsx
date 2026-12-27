@@ -4,6 +4,7 @@ import { ScrollView } from './KScroll';
 import { C } from '../lib/theme';
 import { T, Card, Btn, Icon, Sheet, Field, toast, confirmDialog } from './ui';
 import { useStore } from '../lib/store';
+import { isBooking } from '../lib/format';
 import { ChatMsg, apiShopChat, apiShopChatSend, apiChatThreads, apiChatThread, apiChatThreadSend, apiChatReport, apiChatReports } from '../lib/api';
 
 /** Messages + a box to write. `load` / `send` decide which side (customer or shop) is talking; it refreshes every few seconds while open. */
@@ -46,7 +47,8 @@ function Conversation({ load, send, hint }: { load: () => Promise<ChatMsg[] | nu
 export function ShopChatButton({ providerId, chatOff, bottom = 22, onOrder, orderLabel = 'اطلب من المنيو', orderIcon = 'create', cartBar }: { providerId: string; chatOff?: boolean; bottom?: number; onOrder?: () => void; orderLabel?: string; orderIcon?: string; cartBar?: boolean }) {
   const { db } = useStore();
   const [open, setOpen] = useState(false);
-  const chatOn = !!db.settings.features?.chat && !chatOff;
+  const booking = isBooking((db.providers.find((x) => x.id === providerId) || {}).type); // a clinic books, it does not take orders: no chat button there
+  const chatOn = !!db.settings.features?.chat && !chatOff && !booking;
   if (!chatOn && !onOrder) return null;
   const load = () => apiShopChat(providerId).then((r) => (r.enabled ? r.messages : null));
   return (

@@ -254,7 +254,7 @@ const idx = (() => { const i = FLOW.indexOf(o.status); return i >= 0 ? i : o.sta
           )}
           {iAmCourier && !o.courierId && ['accepted', 'ready'].includes(o.status) && <Btn title="قبول التوصيل" icon="bicycle" onPress={() => act('courier_accept')} />}
           {((iAmCourier && mine) || adminErrand) && isCustom && ['accepted', 'ready', 'quoted'].includes(o.status) && o.errandQuote !== 'approved' && <ErrandQuoteButton o={o} />}
-          {adminErrand && o.status === 'quoted' && <Btn title="وافق على الفاتورة بدل العميل" icon="checkmark-circle" variant="green" onPress={() => confirmDialog({ title: 'الموافقة بدل العميل؟', message: `الإجمالي ${money(o.total)}. هيكمل الطلب على إنه العميل وافق.`, confirmText: 'موافق', onConfirm: () => act('approve_quote') })} />}
+          {me.role === 'admin' && o.status === 'quoted' && <Btn title="وافق على الفاتورة بدل العميل" icon="checkmark-circle" variant="green" onPress={() => confirmDialog({ title: 'الموافقة بدل العميل؟', message: `الإجمالي ${money(o.total)}. هيكمل الطلب على إنه العميل وافق.`, confirmText: 'موافق', onConfirm: () => act('approve_quote') })} />}
           {iAmCourier && mine && <CourierFeeButton o={o} />}
           {iAmCourier && mine && <FeeWaitNote o={o} />}
           {((iAmCourier && mine) || me.role === 'admin') && (

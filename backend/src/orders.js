@@ -1236,13 +1236,15 @@ module.exports = function registerOrderRoutes(app, { pool, auth, authAny, roles,
           break;
         case 'approve_quote':
           need(isCustomer); state('quoted');
+          // the owner pressed it for the customer: the order says who approved
+          const approvedBy = role === 'admin' ? { approvedBy: 'owner', approvedById: String(me), approvedAt: Date.now() } : {};
           if (isErrand(row)) {
             // the courier's own invoice: he stays on the order and can go and buy it
-            next = await moveOrder(db, row, 'accepted', { errandQuote: 'approved' });
+            next = await moveOrder(db, row, 'accepted', { errandQuote: 'approved', ...approvedBy });
             await sysMsg(db, id, 'وافق العميل على فاتورة المندوب، ويمكنه شراء الطلب الآن 🛒');
             break;
           }
-          next = await moveOrder(db, row, 'accepted');
+          next = await moveOrder(db, row, 'accepted', approvedBy);
           await sysMsg(db, id, 'وافق العميل على الفاتورة وجاري تجهيز الطلب 👨‍🍳');
           next = await tryAutoAssign(db, next);
           break;
