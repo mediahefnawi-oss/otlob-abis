@@ -37,6 +37,7 @@ import { ErrorBoundary } from '../components/ErrorBoundary';
 import { parseSoon } from '../lib/soon';
 import { MenuManager } from '../components/Menu';
 import { ClinicModeCard } from '../components/ClinicSchedule';
+import { ClinicLabPanel } from '../components/Lab';
 import { HoursSettings } from '../components/HoursSettings';
 import { ReplicationCard } from '../components/Replication';
 import { ProviderType, AccountStatus, Provider } from '../lib/types';
@@ -748,6 +749,7 @@ export function AdminDetailScreen({ navigation, route }: any) {
         </Card>
         {prov && <ProviderModeCard prov={prov} />}
         {prov && <ClinicModeCard prov={prov} />}
+        {prov && isBooking(prov.type) && <ClinicLabPanel prov={prov} />}
         {prov && <PinCard prov={prov} />}
         {prov && db.settings.features?.menu && <MenuManager providerId={prov.id} />}
         {prov && (
