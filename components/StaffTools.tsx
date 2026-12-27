@@ -20,7 +20,9 @@ export function OrderStaffTools({ o }: { o: Order }) {
   const [gv, setGv] = useState<'10' | '20' | '50' | '10%'>('20');
   const [gd, setGd] = useState(7);
   // a supervisor may link ANY accepted order of his areas to a courier (not only stuck ones); transfer / end stay for stuck orders
-  const canAssign = (open || me?.role === 'supervisor') && ['accepted', 'ready'].includes(o.status);
+  // an order the owner drove himself (picked up / on the way) with no courier on it: link a courier so he can finish it
+  const canLinkLate = !o.courierId && ['picked_up', 'on_the_way', 'arrived'].includes(o.status) && (me?.role === 'admin' || me?.role === 'supervisor');
+  const canAssign = ((open || me?.role === 'supervisor') && ['accepted', 'ready'].includes(o.status)) || canLinkLate;
   // a written request can move to another shop while it is still waiting or after the shop refused it; never after it was accepted
   const byShop = o.status === 'cancelled' && o.cancelledBy === 'provider';
   const movable = o.providerType !== 'custom' && (!!o.request || o.items.length > 0);

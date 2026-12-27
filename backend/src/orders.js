@@ -990,8 +990,12 @@ module.exports = function registerOrderRoutes(app, { pool, auth, authAny, roles,
       const row = f.rows[0];
       if (!(await staffCan(db, req.auth, row))) throw fail(403, 'هذا الطلب خارج مناطقك');
       const afterPickup = ['picked_up', 'on_the_way', 'arrived'].includes(row.status);
+      // the owner drove the order himself (picked up / on the way) and no courier is on it: link one without rolling the order back
+      const lateLink = !breakdown && !row.courier_user_id && afterPickup;
       if (breakdown) {
         if (!row.courier_user_id || !['accepted', 'ready', 'picked_up', 'on_the_way', 'arrived'].includes(row.status)) throw fail(409, 'لا يوجد مندوب معه هذا الطلب الآن');
+      } else if (lateLink) {
+        if (row.courier_user_id) throw fail(409, 'الطلب مع مندوب بالفعل');
       } else {
         if (!['accepted', 'ready'].includes(row.status)) throw fail(409, 'يمكن تعيين مندوب بعد قبول الطلب وقبل استلامه فقط');
       }
@@ -1001,7 +1005,7 @@ module.exports = function registerOrderRoutes(app, { pool, auth, authAny, roles,
       if (!breakdown) { const have = await db.query('SELECT COUNT(*)::int AS n FROM orders WHERE courier_user_id=$1 AND status = ANY($2)', [cid, BUSY]); if (have.rows[0].n >= MAX_BATCH) throw fail(409, `المندوب معاه ${have.rows[0].n} طلبات وده الحد الأقصى (${MAX_BATCH})`); }
       // after pickup the goods are with the first courier: the order goes back to "ready" so the new courier meets him, takes it (pickup) and delivers
       const handover = breakdown ? { handover: { from: row.data.courierName || '', at: Date.now() } } : {};
-      const next = await moveOrder(db, row, afterPickup ? 'ready' : row.status, handover, { id: c.rows[0].id, name: c.rows[0].name, phone: c.rows[0].phone, vehicle: c.rows[0].vehicle });
+      const next = await moveOrder(db, row, breakdown && afterPickup ? 'ready' : row.status, handover, { id: c.rows[0].id, name: c.rows[0].name, phone: c.rows[0].phone, vehicle: c.rows[0].vehicle });
       await sysMsg(db, id, breakdown
         ? `حصل ظرف طارئ مع المندوب السابق، وتم تحويل طلبك للمندوب ${c.rows[0].name} 🛵 وسيوصله لك`
         : `تم تعيين المندوب ${c.rows[0].name} لتوصيل طلبك 🛵`);
