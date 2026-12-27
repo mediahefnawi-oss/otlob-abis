@@ -121,7 +121,8 @@ function Main({ navigation }: any) {
       { key: 'profile', label: 'حسابي', icon: 'person', render: () => <ProfileScreen navigation={navigation} /> },
     ];
   } else if (me.role === 'provider') {
-    const prov = db.providers.find((p) => p.ownerId === me.id);
+    // a lab shares its clinic owner: the provider tabs always describe the clinic, not its lab
+    const prov = db.providers.find((p) => p.ownerId === me.id && !p.parentId) || db.providers.find((p) => p.ownerId === me.id);
     const pending = prov ? (isBooking(prov.type) ? db.appointments.filter((a) => a.providerId === prov.id && (a.lab ? a.lab.stage === 'new' || a.lab.stage === 'confirmed' : a.status === 'pending')).length : db.orders.filter((o) => o.providerId === prov.id && ['pending', 'accepted'].includes(o.status)).length) : 0;
     const clinic = isBooking(prov?.type);
     const noCatalog = (isRequestOnly(prov?.type) && prov?.orderMode !== 'cart') || isLab(prov?.type); // these have no menu: written requests only / a medical lab
