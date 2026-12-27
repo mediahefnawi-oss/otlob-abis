@@ -50,7 +50,8 @@ const errandActive = () => { const s = find('errand'); return !s || s.active !==
 /** the order path of a service; unknown types behave like a basket service */
 const tplOf = type => (find(type) || {}).template || 'cart';
 /** the provider can add / edit products */
-const canProducts = type => { const s = find(type); if (!s) return true; return s.template !== 'request' && s.template !== 'errand' && s.template !== 'lab' && s.can_products !== false; };
+// a lab too: its tests are products with prices (shown on the clinic's page and picked by the customer)
+const canProducts = type => { const s = find(type); if (!s) return true; return s.template !== 'request' && s.template !== 'errand' && (s.template === 'lab' || s.can_products !== false); };
 /** the customer may send a written request to this type */
 const acceptsRequests = type => ['request', 'maker'].includes(tplOf(type));
 const listJson = () => cache.list.map(json);
