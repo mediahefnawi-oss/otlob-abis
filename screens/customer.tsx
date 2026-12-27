@@ -727,12 +727,14 @@ export function ProviderScreen({ navigation, route }: any) {
                   <T size={12} color={C.sub}>{lab.name} — ارفع الروشتة أو اختار التحليل</T>
                 </View>
               </View>
-              {tests.map((t) => (
+              {tests.length ? tests.map((t) => (
                 <View key={t.id} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                   <T size={13} color={C.text}>{t.name}</T>
                   <T size={13} w="bold" color={C.green}>{money(t.price)}</T>
                 </View>
-              ))}
+              )) : (
+                <T size={12} color={C.sub}>اكتب التحليل اللي محتاجه أو ارفع صورة الروشتة، والمعمل يحدد الموعد والسعر.</T>
+              )}
               <Btn title="اطلب تحليل من معمل العيادة" icon="pulse" onPress={() => navigation.navigate('LabRequest', { id: lab.id })} />
             </Card>
           </View>
