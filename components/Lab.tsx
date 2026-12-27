@@ -3,11 +3,11 @@ import { View, Pressable, Linking, Platform } from 'react-native';
 import { ScrollView } from './KScroll';
 import { Image } from 'expo-image';
 import { C } from '../lib/theme';
-import { T, Icon, Card, Btn, Pill, Field, Chip, Row, Header, Empty, toast, confirmDialog, callPhone } from './ui';
-import { useStore, useMe, labAction, fetchLabFile, LabFile } from '../lib/store';
-import { apiLabLink } from '../lib/api';
+import { T, Icon, Card, Btn, Pill, Field, Chip, Row, Header, Empty, toast, confirmDialog, callPhone, Sheet, IconBtn } from './ui';
+import { useStore, useMe, labAction, fetchLabFile, LabFile, saveProduct, deleteProduct, syncRemote } from '../lib/store';
+import { apiLabLink, apiProviderLab } from '../lib/api';
 import { pickImage, canPickImage } from '../lib/pickImage';
-import { Appointment, LabInfo } from '../lib/types';
+import { Appointment, LabInfo, Provider } from '../lib/types';
 import { money, fmtDateTime, prettyIso, isoDay, dayName } from '../lib/format';
 
 /** "09:30" -> "9:30 صباحاً" */
@@ -262,3 +262,77 @@ export function LabDetail({ navigation, a }: { navigation: any; a: Appointment }
 function Scroll({ children }: { children: React.ReactNode }) {
   return <ScrollView contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 40 }}>{children}</ScrollView>;
 }
+
+/** «إضافة معمل» on the clinic's doctors screen: the clinic's own lab (a real lab provider) with its tests and prices. */
+export function ClinicLabPanel({ prov }: { prov: Provider }) {
+  const { db } = useStore();
+  const lab = db.providers.find((x) => x.parentId === prov.id && x.type === 'lab' && x.status === 'active');
+  const tests = lab ? db.products.filter((p) => p.providerId === lab.id) : [];
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState('');
+  const [rows, setRows] = useState<{ name: string; price: string }[]>([]);
+  const [busy, setBusy] = useState(false);
+  const openSheet = () => {
+    setName(lab ? lab.name : '');
+    setRows(tests.length ? tests.map((t) => ({ name: t.name, price: String(t.price) })) : [{ name: '', price: '' }]);
+    setOpen(true);
+  };
+  const setRow = (i: number, k: 'name' | 'price', v: string) => setRows((r) => r.map((x, j) => (j === i ? { ...x, [k]: v } : x)));
+  const save = async () => {
+    if (name.trim().length < 2) return toast('اكتب اسم المعمل', 'err');
+    const clean = rows.map((r) => ({ name: r.name.trim(), price: Number(r.price) })).filter((r) => r.name.length >= 2 && Number.isFinite(r.price) && r.price >= 0);
+    if (!clean.length) return toast('ضيف تحليل واحد على الأقل باسمه وسعره', 'err');
+    setBusy(true);
+    try {
+      const r = await apiProviderLab(prov.id, { enabled: true, name: name.trim(), phone: prov.phone, address: prov.address });
+      const labId = r.lab && r.lab.id;
+      if (labId) {
+        for (const t of tests) if (!clean.some((c) => c.name === t.name)) await deleteProduct(t.id);
+        for (const c of clean) {
+          const ex = tests.find((t) => t.name === c.name);
+          await saveProduct({ ...(ex ? { id: ex.id } : {}), providerId: labId, kind: 'item', name: c.name, price: c.price, category: 'تحاليل', emoji: '🧪', desc: '', available: true });
+        }
+      }
+      toast('تم حفظ المعمل والتحاليل ✅');
+      setOpen(false);
+      await syncRemote(false);
+    } catch (e: any) { toast((e && e.message) || 'تعذر الحفظ', 'err'); }
+    setBusy(false);
+  };
+  const removeLab = () => confirmDialog({ title: 'مسح المعمل؟', message: 'هيتشال من صفحة العيادة خلاص', danger: true, confirmText: 'مسح المعمل', onConfirm: async () => {
+    try { await apiProviderLab(prov.id, { enabled: false }); toast('تم مسح المعمل'); await syncRemote(false); } catch (e: any) { toast((e && e.message) || 'تعذر المسح', 'err'); }
+  } });
+  return (
+    <>
+      <Card style={{ gap: 10, marginBottom: 10 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <Icon name="flask" size={22} color={C.green} />
+          <View style={{ flex: 1 }}>
+            <T w="black" size={14}>{lab ? lab.name : 'معمل العيادة'}</T>
+            <T size={11.5} color={C.sub}>{lab ? `${tests.length} تحليل — بيظهر جوه صفحة العيادة` : 'ضيف معمل تابع للعيادة وتحاليله بأسعارها'}</T>
+          </View>
+        </View>
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <Btn small variant={lab ? 'soft' : 'dark'} icon={lab ? 'create' : 'add'} title={lab ? 'تعديل المعمل والتحاليل' : 'إضافة معمل'} style={{ flex: 1 }} onPress={openSheet} />
+          {!!lab && <Btn small variant="danger" icon="trash" title="مسح" style={{ flex: 0.5 }} onPress={removeLab} />}
+        </View>
+      </Card>
+      <Sheet visible={open} onClose={() => setOpen(false)} title={lab ? 'تعديل المعمل' : 'إضافة معمل'}>
+        <Field label="اسم المعمل" value={name} onChangeText={setName} icon="flask" placeholder="مثال: معمل العيادة" />
+        <View style={{ gap: 8 }}>
+          <T w="semi" size={13} color={C.dark3}>التحاليل والأسعار</T>
+          {rows.map((r, i) => (
+            <View key={i} style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end' }}>
+              <View style={{ flex: 2 }}><Field label={i === 0 ? 'اسم التحليل' : ''} value={r.name} onChangeText={(v) => setRow(i, 'name', v)} placeholder="صورة دم كاملة" /></View>
+              <View style={{ flex: 1 }}><Field label={i === 0 ? 'السعر' : ''} value={r.price} onChangeText={(v) => setRow(i, 'price', v)} keyboardType="numeric" placeholder="120" /></View>
+              <IconBtn icon="trash" bg="#FDE8E8" color={C.red} onPress={() => setRows((x) => (x.length > 1 ? x.filter((_, j) => j !== i) : [{ name: '', price: '' }]))} />
+            </View>
+          ))}
+          <Btn small variant="soft" icon="add" title="تحليل آخر" onPress={() => setRows((x) => [...x, { name: '', price: '' }])} />
+        </View>
+        <Btn title="حفظ المعمل" icon="checkmark" loading={busy} onPress={save} />
+      </Sheet>
+    </>
+  );
+}
+

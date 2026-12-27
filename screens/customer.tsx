@@ -17,6 +17,7 @@ import {
 import { ProviderCard, OrderCard, ApptCard } from '../components/Cards';
 import { AreaTag } from '../components/Cards';
 import { ProviderLogo } from '../components/Brand';
+import { ClinicLabPanel } from '../components/Lab';
 import { ProductPhoto } from '../components/Quote';
 import { CouponBox } from '../components/Coupons';
 import { ProductSheet } from '../components/ProductSheet';
@@ -711,6 +712,11 @@ export function ProviderScreen({ navigation, route }: any) {
         <View style={{ backgroundColor: C.redSoft, margin: 16, marginBottom: 0, padding: 12, borderRadius: 14, flexDirection: 'row', gap: 8, alignItems: 'center' }}>
           <Icon name="location" size={18} color={C.red} />
           <T color={C.red} w="bold" size={13} style={{ flex: 1 }}>التوصيل من منطقة هذا المكان إلى منطقتك غير متاح حالياً</T>
+        </View>
+      )}
+      {isBooking(p.type) && meUser?.role === 'admin' && (
+        <View style={{ marginHorizontal: 16, marginTop: 12 }}>
+          <ClinicLabPanel prov={p} />
         </View>
       )}
       {isBooking(p.type) && (() => {
