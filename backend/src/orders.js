@@ -1576,7 +1576,8 @@ module.exports = function registerOrderRoutes(app, { pool, auth, authAny, roles,
     const patientName = String(b.patientName || '').trim().slice(0, 80);
     const phone = normPhone(b.phone);
     if (!providerId) throw fail(400, 'اختر المعمل');
-    if (reason.length < 3 && !rx) throw fail(400, 'اكتب سبب الكشف أو ارفع الروشتة');
+    const pickedTests = Array.isArray(b.tests) && b.tests.length; // choosing tests from the lab's list is enough
+    if (reason.length < 3 && !rx && !pickedTests) throw fail(400, 'اكتب سبب الكشف أو ارفع الروشتة');
     if (rx && (!/^data:image\/(jpeg|png|webp);base64,/.test(rx) || rx.length > 600000)) throw fail(400, 'صورة الروشتة غير صالحة أو كبيرة جداً');
     if (patientName.length < 3) throw fail(400, 'اكتب اسم المريض');
     if (!PHONE.test(phone)) throw fail(400, 'رقم الهاتف غير صحيح');
