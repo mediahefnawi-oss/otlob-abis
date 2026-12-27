@@ -54,7 +54,10 @@ export async function enablePush(): Promise<{ ok: boolean; error?: string }> {
     await apiPushSubscribe(sub.toJSON());
     return { ok: true };
   } catch (e: any) {
-    return { ok: false, error: e?.message || 'تعذر تفعيل الإشعارات' };
+    const raw = String((e && e.message) || '');
+    // the browser's own push service is off / blocked: say it in Arabic, never show the raw error
+    if (/push service|Registration failed|permission|NotAllowed|denied/i.test(raw)) return { ok: false, error: 'المتصفح مش قادر يسجّل الإشعارات دلوقتي. جرّب تحديث الصفحة، أو افتح الموقع من كروم أو سفاري.' };
+    return { ok: false, error: 'تعذر تفعيل الإشعارات' };
   }
 }
 

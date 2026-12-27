@@ -201,7 +201,8 @@ const settingsKey = (x: Partial<Settings>) =>
   JSON.stringify([x.homeLayout || null, x.appEnabled, x.maintenanceMessage, x.announcement, x.autoAssign, x.supportPhone, x.supportPhones || null, x.supportLines || null, x.supportName, x.loginImageV || 0, x.appIconV || 0, x.apkUrl || '', x.update || null, x.catIconV || {}, x.homeCoverV || 0, x.homeBlocks || null, x.premium || null, x.welcomeLogoV || 0, x.credits || null, x.hours || null, x.tzOffsetMin || 0, x.theme || 'default', x.delivery || null, x.map || null, x.ui || null, x.privacy || null, x.features || null]);
 
 let clockSkewMs = 0; // server clock minus this phone's clock, so a wrong phone clock cannot open or close the app by itself
-function applySettings(c: CentralSettings) {
+function applySettings(c: CentralSettings | null | undefined) {
+  if (!c || typeof c !== 'object') return; // an empty answer never resets the settings on the phone
   if (typeof c.serverNow === 'number') clockSkewMs = c.serverNow - Date.now();
   const next: Settings = {
     appEnabled: c.appEnabled,
@@ -488,12 +489,14 @@ async function syncOrders() {
 async function syncCatalog() {
   if (pendingWrites > 0) return;
   const { providers, products, regions, ads, routePrices, routeVehiclePrices, services } = await apiCatalog<any>();
+  // a bad or partial answer must never wipe the catalog saved on the phone
+  if (!Array.isArray(providers) || !Array.isArray(products) || !Array.isArray(regions)) return;
   if (Array.isArray(services) && services.length) applyServices(services);
   if (pendingWrites > 0) return;
   const P = providers.map(toProvider);
   const I = products.map(toProduct);
   const R: Region[] = regions.map((r) => toRegion(r));
-  const A: Ad[] = (ads || []).map(toAd);
+  const A: Ad[] = (Array.isArray(ads) ? ads : []).map(toAd);
   const same = JSON.stringify(P) === JSON.stringify(state.db.providers) && JSON.stringify(I) === JSON.stringify(state.db.products)
     && JSON.stringify(R) === JSON.stringify(state.db.regions) && JSON.stringify(A) === JSON.stringify(state.db.ads || []) && JSON.stringify(routePrices || {}) === JSON.stringify(state.db.routePrices || {}) && JSON.stringify(routeVehiclePrices || {}) === JSON.stringify(state.db.routeVehiclePrices || {}) && JSON.stringify(services || []) === JSON.stringify(state.db.services || []);
   if (same) return;
@@ -943,7 +946,7 @@ export async function placeCustomOrder(me: User, info: { text: string; phone: st
   if (!/^01[0-9]{9}$/.test(normPhone(info.phone))) return { ok: false, error: 'رقم الهاتف غير صحيح' };
   pendingWrites++;
   try {
-    const r = await apiCustomOrder({ text: info.text.trim(), ...(info.voice ? { voice: info.voice } : {}), phone: normPhone(info.phone), address: info.address.trim(), ...destBody() });
+    const r = await apiCustomOrder({ text: info.text.trim(), ...(info.voice ? { voice: info.voice } : {}), ...(state.actingFor ? { forCustomerId: state.actingFor.id } : {}), phone: normPhone(info.phone), address: info.address.trim(), ...destBody() });
     mutate((db) => {
       db.orders = upsertById(db.orders, r.orders as Order[]);
       db.invoices = upsertById(db.invoices, [r.invoice as Invoice]);
@@ -966,7 +969,7 @@ export async function placeMarketOrder(me: User, info: { lines: { productId: str
   if (!/^01[0-9]{9}$/.test(normPhone(info.phone))) return { ok: false, error: 'رقم الهاتف غير صحيح' };
   pendingWrites++;
   try {
-    const r = await apiMarketOrder({ lines: info.lines, phone: normPhone(info.phone), address: info.address.trim(), ...(info.notes ? { notes: info.notes } : {}), ...destBody() });
+    const r = await apiMarketOrder({ lines: info.lines, ...(state.actingFor ? { forCustomerId: state.actingFor.id } : {}), phone: normPhone(info.phone), address: info.address.trim(), ...(info.notes ? { notes: info.notes } : {}), ...destBody() });
     mutate((db) => {
       db.orders = upsertById(db.orders, r.orders as Order[]);
       db.invoices = upsertById(db.invoices, [r.invoice as Invoice]);
@@ -1228,7 +1231,7 @@ export async function bookAppointment(
   pendingWrites++;
   try {
     const { appointment } = await apiBookAppointment({
-      doctorId: info.doctor.id, date: info.date, time: info.time, patientName: info.patientName.trim(), phone: normPhone(info.phone), notes: info.notes.trim(),
+      doctorId: info.doctor.id, " + FOR + "date: info.date, time: info.time, patientName: info.patientName.trim(), phone: normPhone(info.phone), notes: info.notes.trim(),
     });
     mutate((db) => {
       db.appointments = upsertById(db.appointments, [appointment as Appointment]);
@@ -1251,7 +1254,7 @@ export async function requestClinicSlot(me: User, info: { doctor: Product; patie
   if (!/^01[0-9]{9}$/.test(normPhone(info.phone))) return { ok: false, error: 'رقم الهاتف غير صحيح' };
   pendingWrites++;
   try {
-    const { appointment } = await apiApptRequest({ doctorId: info.doctor.id, patientName: info.patientName.trim(), phone: normPhone(info.phone), notes: info.notes.trim() });
+    const { appointment } = await apiApptRequest({ doctorId: info.doctor.id, ...(state.actingFor ? { forCustomerId: state.actingFor.id } : {}), patientName: info.patientName.trim(), phone: normPhone(info.phone), notes: info.notes.trim() });
     mutate((db) => { db.appointments = upsertById(db.appointments, [appointment as Appointment]); });
     return { ok: true, id: String(appointment.id) };
   } catch (e) { return { ok: false, error: errMsg(e) }; } finally { pendingWrites--; }
@@ -1794,7 +1797,7 @@ export async function placeRequestOrder(
   pendingWrites++;
   try {
     const { order } = await apiPlaceRequest({
-      providerId: info.provider.id, text: info.text.trim(), image: info.image || null, ...(info.voice ? { voice: info.voice } : {}), phone: normPhone(info.phone), address: info.address.trim(), ...destBody(),
+      providerId: info.provider.id, ...(state.actingFor ? { forCustomerId: state.actingFor.id } : {}), text: info.text.trim(), image: info.image || null, ...(info.voice ? { voice: info.voice } : {}), phone: normPhone(info.phone), address: info.address.trim(), ...destBody(),
     });
     setCartDest({});
     if (info.image) imageCache.set(String(order.id), info.image);

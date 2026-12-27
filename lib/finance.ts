@@ -17,7 +17,7 @@ export async function refreshCounters() {
   try {
     cache = await apiJson<Counters>('/api/counters');
     subs.forEach((f) => f());
-  } catch (e) { quiet('counters')(e); }
+  } catch (e) { if (!(e && (e as any).status === 403)) quiet('counters')(e); } // a role the server does not count for is not a bug
 }
 /** Live counters for the owner (all providers) or a provider (own). Refreshes every few seconds while a screen shows them. */
 export function useCounters(role: string, every = 10000): Counters | null {

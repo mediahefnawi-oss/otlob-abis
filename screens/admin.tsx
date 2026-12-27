@@ -267,7 +267,7 @@ export function AdminDashboardScreen({ navigation, go }: any) {
   const couriers = db.users.filter((u) => u.role === 'courier' && u.status === 'active');
   const avail = availableCouriers(db).length;
   const revenue = delivered.reduce((s, o) => s + o.total, 0);
-  const counters = useCounters('admin'); // server-side, honours the owner's counter resets
+  const counters = useCounters(me.role); // server-side, honours the owner's counter resets (the server only answers the owner and a provider)
 
   const bars = useMemo(() => {
     const arr: { label: string; n: number }[] = [];
@@ -518,7 +518,7 @@ export function AdminCouriersScreen({ navigation }: any) {
         ListEmptyComponent={<Empty icon="bicycle" title="لا يوجد مناديب" />}
         renderItem={({ item, index }) => {
           const active = db.orders.filter((o) => o.courierId === item.id && ['accepted', 'ready', 'picked_up', 'on_the_way', 'arrived'].includes(o.status)).length;
-          const done = db.orders.filter((o) => o.courierId === item.id && o.status === 'delivered').length;
+          const delivered = db.orders.filter((o) => o.courierId === item.id && o.status === 'delivered').length;
           return (
             <Appear i={index}>
               <Card onPress={() => navigation.navigate('AdminDetail', { kind: 'courier', id: item.id })} style={{ gap: 10 }}>
@@ -536,7 +536,7 @@ export function AdminCouriersScreen({ navigation }: any) {
                 </View>
                 <View style={{ flexDirection: 'row', gap: 14 }}>
                   <T size={12} color={C.sub}>{active} جارية</T>
-                  <T size={12} color={C.sub}>{done} مكتملة</T>
+                  <T size={12} color={C.sub}>{delivered} مكتملة</T>
                 </View>
                 {item.status === 'active' && <View style={{ flexDirection: 'row', gap: 8 }}><View style={{ flex: 1 }}><CourierVehicleButton courier={item} /></View><View style={{ flex: 1 }}><MakeCaptainButton courier={item} /></View></View>}
                 {item.status === 'pending' && (
@@ -692,7 +692,7 @@ export function AdminDetailScreen({ navigation, route }: any) {
   };
   const delivered = orders.filter((o) => o.status === 'delivered');
   const revenue = delivered.reduce((s, o) => s + (prov ? o.subtotal : o.deliveryFee), 0);
-  const counters = useCounters('admin');
+  const counters = useCounters(meStaff ? meStaff.role : '');
   const pc = prov && counters ? counters.providers[prov.id] : undefined;
 
   return (

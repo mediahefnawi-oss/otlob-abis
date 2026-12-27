@@ -570,6 +570,18 @@ module.exports = function registerOrderRoutes(app, { pool, auth, authAny, roles,
     res.json({ code: ev.coupon.code, discount: ev.discount, kind: ev.coupon.kind, value: Number(ev.coupon.value) });
   }));
 
+  /** The office ordering FOR a customer: the owner's own account only. Returns the customer the order belongs to, and who placed it. */
+  async function forCustomer(req, b) {
+    if (req.auth.role !== 'admin') return { customerId: Number(req.auth.sub), placedBy: null };
+    if (req.auth.baseRole !== 'admin') throw fail(403, 'الطلب باسم العميل متاح للمالك فقط');
+    const want = positiveId(b && b.forCustomerId);
+    if (!want) throw fail(400, 'اختار العميل اللي بتطلب له');
+    const c = await pool.query("SELECT id, status FROM users WHERE id=$1 AND role='customer' AND deleted_at IS NULL", [want]);
+    if (!c.rowCount) throw fail(404, 'حساب العميل غير موجود');
+    if (c.rows[0].status !== 'active') throw fail(409, 'حساب العميل غير مفعّل');
+    return { customerId: Number(want), placedBy: { id: String(req.auth.sub), at: Date.now() } };
+  }
+
   app.post('/api/orders/checkout', auth, roles('customer', 'admin'), guard(async (req, res) => {
     const b = req.body || {};
     // The office can place an order FOR a customer (a customer who cannot order himself). It is never a session as that
@@ -681,32 +693,33 @@ module.exports = function registerOrderRoutes(app, { pool, auth, authAny, roles,
   }));
 
   /** "اطلب أي حاجة": a free errand for the couriers (no shop involved). */
-  app.post('/api/orders/custom', auth, roles('customer'), guard(async (req, res) => {
+  app.post('/api/orders/custom', auth, roles('customer', 'admin'), guard(async (req, res) => {
+    const { customerId, placedBy } = await forCustomer(req, req.body || {});
     await requireOpen();
-    await regionClose.assertOpen(pool, Number(req.auth.sub), fail); // the customer's area is closed for a while (switch "regionClose")
+    await regionClose.assertOpen(pool, customerId, fail); // the customer's area is closed for a while (switch "regionClose")
     if (!services.errandActive()) throw fail(409, 'هذه الخدمة متوقفة حالياً');
     await gatesLib.assertOpen(pool, ['errand'], fail, services.listJson());
     const b = req.body || {};
     const dest = await destRule(b);
-    await rememberSpot(Number(req.auth.sub), dest);
+    await rememberSpot(customerId, dest);
     const voice = await voiceLib.check(pool, b.voice);
     const text = String(b.text || '').trim() || (voice ? '🎤 رسالة صوتية' : '');
     if (text.length < 3) throw fail(400, 'اكتب ما تريد طلبه');
     const { address, phone } = checkContact(b);
     const out = await withTx(async db => {
-      const me = await db.query('SELECT name FROM users WHERE id=$1', [Number(req.auth.sub)]);
-      const region = await regionOf(db, Number(req.auth.sub));
+      const me = await db.query('SELECT name FROM users WHERE id=$1', [customerId]);
+      const region = await regionOf(db, customerId);
       const fee = 0; // the courier who takes the errand sets the price of the goods and his delivery fee
       const d = {
         customerName: me.rows[0].name, phone, address, notes: '', providerName: CUSTOM_NAME, providerType: 'custom', providerOwnerId: '', items: [],
-        customText: text.slice(0, 1000), ...(voice ? { hasVoice: true, voiceSecs: voice.seconds } : {}), subtotal: 0, deliveryFee: fee, errandQuote: 'open', regionName: region ? region.name : undefined, ...(await flagData(db, Number(req.auth.sub), dest)), ...((await premiumLib.benefits(db, Number(req.auth.sub))).priority ? { premium: true } : {}),
+        customText: text.slice(0, 1000), ...(voice ? { hasVoice: true, voiceSecs: voice.seconds } : {}), subtotal: 0, deliveryFee: fee, errandQuote: 'open', regionName: region ? region.name : undefined, ...(await flagData(db, customerId, dest)), ...((await premiumLib.benefits(db, customerId)).priority ? { premium: true } : {}),
         history: [{ status: 'pending', at: Date.now() }, { status: 'accepted', at: Date.now() }],
       };
       let o = (await db.query('INSERT INTO orders(customer_user_id, provider_id, status, total, region_id, data) VALUES($1,NULL,\'accepted\',$2,$3,$4) RETURNING *',
-        [Number(req.auth.sub), fee, region ? region.id : null, JSON.stringify(d)])).rows[0];
+        [customerId, fee, region ? region.id : null, JSON.stringify({ ...d, ...(placedBy ? { placedBy } : {}) })])).rows[0];
       if (voice) await voiceLib.save(db, o.id, voice);
       const inv = (await db.query('INSERT INTO invoices(customer_user_id, order_id, kind, total, data) VALUES($1,$2,\'delivery\',$3,$4) RETURNING *', [
-        Number(req.auth.sub), o.id, fee,
+        customerId, o.id, fee,
         JSON.stringify({ number: `INV-${o.order_number}`, customerName: d.customerName, phone, address, parts: [
           { orderId: String(o.id), providerId: 'custom', providerName: CUSTOM_NAME, providerType: 'custom', items: [], customText: d.customText, subtotal: 0, deliveryFee: fee }] }),
       ])).rows[0];
@@ -721,14 +734,15 @@ module.exports = function registerOrderRoutes(app, { pool, auth, authAny, roles,
 
 
   /** "طلبات ماركت": the owner's product list, no shop in between — the order goes straight to the couriers like a special order (auto-assigned if that is on). */
-  app.post('/api/orders/market', auth, roles('customer'), guard(async (req, res) => {
+  app.post('/api/orders/market', auth, roles('customer', 'admin'), guard(async (req, res) => {
+    const { customerId, placedBy } = await forCustomer(req, req.body || {});
     await requireOpen();
-    await regionClose.assertOpen(pool, Number(req.auth.sub), fail);
+    await regionClose.assertOpen(pool, customerId, fail);
     if (!(await extrasLib.featureOn(pool, 'market'))) throw fail(404, 'الخدمة غير متاحة الآن');
     await gatesLib.assertOpen(pool, ['market'], fail, services.listJson());
     const b = req.body || {};
     const dest = await destRule(b);
-    await rememberSpot(Number(req.auth.sub), dest);
+    await rememberSpot(customerId, dest);
     const { address, phone } = checkContact(b);
     const lines = cleanLines(b.lines);
     if (!lines.length) throw fail(400, 'السلة فارغة');
@@ -765,18 +779,18 @@ module.exports = function registerOrderRoutes(app, { pool, auth, authAny, roles,
       base = Math.round(base * 100) / 100;
       // like "اطلب إيه نجيبهولك": no fixed delivery fee; the courier prices the unpriced items + his delivery, the customer approves the invoice
       const customText = ('طلبات ماركت:\n' + items.map(i => `- ${i.name} × ${i.qty}${i.price == null ? ' (سعّره يا مندوب)' : ` (${i.price} ج)`}`).join('\n')).slice(0, 1000);
-      const me = await db.query('SELECT name FROM users WHERE id=$1', [Number(req.auth.sub)]);
-      const region = await regionOf(db, Number(req.auth.sub));
+      const me = await db.query('SELECT name FROM users WHERE id=$1', [customerId]);
+      const region = await regionOf(db, customerId);
       const d = {
         customerName: me.rows[0].name, phone, address, notes: String(b.notes || '').slice(0, 500), providerName: 'طلبات ماركت', providerType: 'custom', providerOwnerId: '', items, customText,
         market: true, marketBase: base, subtotal: 0, deliveryFee: 0, errandQuote: 'open',
-        regionName: region ? region.name : undefined, ...(await flagData(db, Number(req.auth.sub), dest)),
+        regionName: region ? region.name : undefined, ...(await flagData(db, customerId, dest)),
         history: [{ status: 'pending', at: Date.now() }, { status: 'accepted', at: Date.now() }],
       };
       let o = (await db.query("INSERT INTO orders(customer_user_id, provider_id, status, total, region_id, data) VALUES($1,NULL,'accepted',0,$2,$3) RETURNING *",
-        [Number(req.auth.sub), region ? region.id : null, JSON.stringify(d)])).rows[0];
+        [customerId, region ? region.id : null, JSON.stringify({ ...d, ...(placedBy ? { placedBy } : {}) })])).rows[0];
       const inv = (await db.query("INSERT INTO invoices(customer_user_id, order_id, kind, total, data) VALUES($1,$2,'delivery',0,$3) RETURNING *", [
-        Number(req.auth.sub), o.id,
+        customerId, o.id,
         JSON.stringify({ number: `INV-${o.order_number}`, customerName: d.customerName, phone, address, parts: [{ orderId: String(o.id), providerId: 'custom', providerName: 'طلبات ماركت', providerType: 'custom', items, customText, subtotal: 0, deliveryFee: 0 }] }),
       ])).rows[0];
       o = (await db.query('UPDATE orders SET updated_at=NOW(), data=$1 WHERE id=$2 RETURNING *', [JSON.stringify({ ...o.data, groupId: String(inv.id), invoiceId: String(inv.id) }), o.id])).rows[0];
@@ -791,12 +805,13 @@ module.exports = function registerOrderRoutes(app, { pool, auth, authAny, roles,
 
   /* ---------- free-text requests (supermarket / pharmacy): the shop prices them ---------- */
   const MAX_IMAGE = 600000; // characters of base64 text
-  app.post('/api/orders/request', auth, roles('customer'), guard(async (req, res) => {
+  app.post('/api/orders/request', auth, roles('customer', 'admin'), guard(async (req, res) => {
+    const { customerId, placedBy } = await forCustomer(req, req.body || {});
     await requireOpen();
-    await regionClose.assertOpen(pool, Number(req.auth.sub), fail); // the customer's area is closed for a while (switch "regionClose")
+    await regionClose.assertOpen(pool, customerId, fail); // the customer's area is closed for a while (switch "regionClose")
     const b = req.body || {};
     const dest = await destRule(b);
-    await rememberSpot(Number(req.auth.sub), dest);
+    await rememberSpot(customerId, dest);
     const providerId = positiveId(b.providerId);
     const text = String(b.text || '').trim().slice(0, 1500);
     const image = typeof b.image === 'string' && b.image ? b.image : null;
@@ -808,23 +823,23 @@ module.exports = function registerOrderRoutes(app, { pool, auth, authAny, roles,
     const vehicle = await vehicleOf(pool, b);
     const p = await pool.query('SELECT * FROM providers WHERE id=$1 AND deleted_at IS NULL', [providerId]);
     const prov = p.rows[0];
-    if (prov && Number(prov.owner_user_id) === Number(req.auth.sub)) throw fail(409, 'مينفعش تطلب من متجرك إنت. ارجع لحسابك كمقدم خدمة');
+    if (prov && Number(prov.owner_user_id) === customerId) throw fail(409, 'مينفعش تطلب من متجرك إنت. ارجع لحسابك كمقدم خدمة');
     if (!prov || prov.status !== 'active' || !prov.is_open) throw fail(409, 'المتجر مغلق حالياً');
     if (!services.acceptsRequests(prov.type) && !(['request', 'menu'].includes(prov.order_mode) && await extrasLib.featureOn(pool, 'menu'))) throw fail(400, 'هذا النوع لا يقبل الطلبات المكتوبة');
     if (!services.isActive(prov.type)) throw fail(409, 'هذه الخدمة متوقفة حالياً');
     await gatesLib.assertOpen(pool, [prov.type], fail, services.listJson());
     const out = await withTx(async db => {
-      const me = await db.query('SELECT name FROM users WHERE id=$1', [Number(req.auth.sub)]);
-      const region = await regionOf(db, Number(req.auth.sub));
-      const fee = await deliveryFeeFor(db, prov, region, prov.delivery_fee, Number(req.auth.sub), dest, vehicle);
+      const me = await db.query('SELECT name FROM users WHERE id=$1', [customerId]);
+      const region = await regionOf(db, customerId);
+      const fee = await deliveryFeeFor(db, prov, region, prov.delivery_fee, customerId, dest, vehicle);
       const byCourier = await courierPriced(db, prov);
       const d = {
         customerName: me.rows[0].name, phone, address, notes: '', providerName: prov.name, providerType: prov.type, providerOwnerId: String(prov.owner_user_id),
-        items: [], subtotal: 0, deliveryFee: fee, ...(vehicle ? { vehicle } : {}), ...(byCourier ? { feeByCourier: true, feeState: 'open' } : {}), regionName: region ? region.name : undefined, providerRegionName: await providerRegionName(db, prov.id), ...(await flagData(db, Number(req.auth.sub), dest)), ...((await premiumLib.benefits(db, Number(req.auth.sub))).priority ? { premium: true } : {}),
+        items: [], subtotal: 0, deliveryFee: fee, ...(vehicle ? { vehicle } : {}), ...(byCourier ? { feeByCourier: true, feeState: 'open' } : {}), regionName: region ? region.name : undefined, providerRegionName: await providerRegionName(db, prov.id), ...(await flagData(db, customerId, dest)), ...((await premiumLib.benefits(db, customerId)).priority ? { premium: true } : {}),
         request: { text, hasImage: !!image }, ...(voice ? { hasVoice: true, voiceSecs: voice.seconds } : {}), history: [{ status: 'pending', at: Date.now() }],
       };
       const o = (await db.query('INSERT INTO orders(customer_user_id, provider_id, status, total, region_id, data) VALUES($1,$2,\'pending\',0,$3,$4) RETURNING *',
-        [Number(req.auth.sub), prov.id, region ? region.id : null, JSON.stringify(d)])).rows[0];
+        [customerId, prov.id, region ? region.id : null, JSON.stringify({ ...d, ...(placedBy ? { placedBy } : {}) })])).rows[0];
       if (image) await db.query('INSERT INTO order_images(order_id, image) VALUES($1,$2)', [o.id, image]);
       if (voice) await voiceLib.save(db, o.id, voice);
       await sysMsg(db, o.id, services.tplOf(prov.type) === 'maker' ? 'تم إرسال طلبك للصانع، وسيقبله أو يعتذر عنه ويحدد السعر وموعد التسليم 🧵' : 'تم إرسال طلبك للمتجر، وسيقوم بتسعيره وإرسال الفاتورة إليك 📝');
@@ -903,6 +918,12 @@ module.exports = function registerOrderRoutes(app, { pool, auth, authAny, roles,
       return { order: r.rows[0], invoice: inv };
     });
     await notify([out.order.customer_user_id], out.order.status === 'unavailable' ? 'الأصناف غير متوفرة' : 'المتجر حدد سعر طلبك 🧾', out.order.status === 'unavailable' ? ((out.order.data || {}).providerName || '') : `${Number(out.order.total)} ج.م شامل التوصيل — راجع الفاتورة ووافق`, `order-${out.order.id}`);
+    // the shop has answered (priced it, or said it is unavailable): a bell still ringing for it on this order stops now
+    if (app.bellsAfterAction) {
+      const po = await pool.query('SELECT owner_user_id FROM providers WHERE id=$1', [out.order.provider_id]);
+      const owner = po.rowCount ? Number(po.rows[0].owner_user_id) : 0;
+      if (owner) await app.bellsAfterAction(id, owner, 'accept');
+    }
     res.json({ order: orderJsonFor(out.order, req.auth.role), invoice: invoiceJson(out.invoice) });
   }));
 
@@ -1373,7 +1394,8 @@ module.exports = function registerOrderRoutes(app, { pool, auth, authAny, roles,
   }));
 
   /* ---------- clinic bookings ---------- */
-  app.post('/api/appointments/book', auth, roles('customer'), guard(async (req, res) => {
+  app.post('/api/appointments/book', auth, roles('customer', 'admin'), guard(async (req, res) => {
+    const { customerId, placedBy } = await forCustomer(req, req.body || {});
     await requireOpen();
     const b = req.body || {};
     const doctorId = positiveId(b.doctorId);
@@ -1391,7 +1413,7 @@ module.exports = function registerOrderRoutes(app, { pool, auth, authAny, roles,
        FROM products pr JOIN providers p ON p.id=pr.provider_id WHERE pr.id=$1`, [doctorId]);
     if (!d.rowCount) throw fail(404, 'الطبيب غير موجود');
     const doc = d.rows[0];
-    if (doc && Number(doc.owner_user_id) === Number(req.auth.sub)) throw fail(409, 'مينفعش تطلب من متجرك إنت. ارجع لحسابك كمقدم خدمة');
+    if (doc && Number(doc.owner_user_id) === customerId) throw fail(409, 'مينفعش تطلب من متجرك إنت. ارجع لحسابك كمقدم خدمة');
     if (doc.deleted_at || doc.pstatus !== 'active' || !doc.is_open || !doc.available) throw fail(409, 'العيادة لا تستقبل حجوزات حالياً');
     const slots = doc.data && Array.isArray(doc.data.slots) ? doc.data.slots : null;
     if (slots && !slots.includes(time)) throw fail(400, 'هذا الموعد غير متاح لدى الطبيب');
@@ -1402,9 +1424,9 @@ module.exports = function registerOrderRoutes(app, { pool, auth, authAny, roles,
       const r = await pool.query(
         `INSERT INTO appointments(customer_user_id, provider_id, doctor_product_id, appointment_date, appointment_time, status, fee, data)
          VALUES($1,$2,$3,$4,$5,'pending',$6,$7) RETURNING id`,
-        [Number(req.auth.sub), doc.pid, doc.id, date, time, Number(doc.price), JSON.stringify({
-          patientName, phone, clinicName: doc.pname, clinicOwnerId: String(doc.owner_user_id), clinicAddress: doc.paddr || '', doctorName: doc.name,
-          specialty: (doc.data && doc.data.category) || '', notes: String(b.notes || '').slice(0, 500), ...(await flagData(pool, Number(req.auth.sub))) })]);
+        [customerId, doc.pid, doc.id, date, time, Number(doc.price), JSON.stringify({
+          patientName, phone, ...(placedBy ? { placedBy } : {}), clinicName: doc.pname, clinicOwnerId: String(doc.owner_user_id), clinicAddress: doc.paddr || '', doctorName: doc.name,
+          specialty: (doc.data && doc.data.category) || '', notes: String(b.notes || '').slice(0, 500), ...(await flagData(pool, customerId)) })]);
       const a = await pool.query(`${APPT_SQL} WHERE a.id=$1`, [r.rows[0].id]);
       await notify([doc.owner_user_id], 'حجز جديد 📅', `${patientName} — ${date} ${time}`, `appt-${r.rows[0].id}`);
       res.status(201).json({ appointment: apptJson(a.rows[0]) });
@@ -1465,7 +1487,8 @@ module.exports = function registerOrderRoutes(app, { pool, auth, authAny, roles,
     ]);
     return String(inv.rows[0].id);
   };
-  app.post('/api/appointments/request', auth, roles('customer'), guard(async (req, res) => {
+  app.post('/api/appointments/request', auth, roles('customer', 'admin'), guard(async (req, res) => {
+    const { customerId, placedBy } = await forCustomer(req, req.body || {});
     await requireOpen();
     if (!(await extrasLib.featureOn(pool, 'clinicSchedule'))) throw fail(409, 'الميزة غير متاحة حاليًا');
     const b = req.body || {};
@@ -1480,15 +1503,15 @@ module.exports = function registerOrderRoutes(app, { pool, auth, authAny, roles,
        FROM products pr JOIN providers p ON p.id=pr.provider_id WHERE pr.id=$1`, [doctorId]);
     if (!d.rowCount) throw fail(404, 'الطبيب غير موجود');
     const doc = d.rows[0];
-    if (doc && Number(doc.owner_user_id) === Number(req.auth.sub)) throw fail(409, 'مينفعش تطلب من متجرك إنت. ارجع لحسابك كمقدم خدمة');
+    if (doc && Number(doc.owner_user_id) === customerId) throw fail(409, 'مينفعش تطلب من متجرك إنت. ارجع لحسابك كمقدم خدمة');
     if (doc.deleted_at || doc.pstatus !== 'active' || !doc.is_open || !doc.available) throw fail(409, 'العيادة لا تستقبل حجوزات حالياً');
     if (!doc.pmeta || doc.pmeta.bookMode !== 'clinic') throw fail(409, 'هذه العيادة تحجز بالطريقة العادية');
     const r = await pool.query(
       `INSERT INTO appointments(customer_user_id, provider_id, doctor_product_id, appointment_date, appointment_time, status, fee, data)
        VALUES($1,$2,$3,CURRENT_DATE,'بانتظار-'||substr(md5(random()::text),1,8),'pending',$4,$5) RETURNING id`,
-      [Number(req.auth.sub), doc.pid, doc.id, Number(doc.price), JSON.stringify({
-        kind: 'clinic_set', stage: 'awaiting', patientName, phone, clinicName: doc.pname, clinicOwnerId: String(doc.owner_user_id), clinicAddress: doc.paddr || '', doctorName: doc.name,
-        specialty: (doc.data && doc.data.category) || '', notes: String(b.notes || '').slice(0, 500), ...(await flagData(pool, Number(req.auth.sub))) })]);
+      [customerId, doc.pid, doc.id, Number(doc.price), JSON.stringify({
+        kind: 'clinic_set', stage: 'awaiting', patientName, phone, ...(placedBy ? { placedBy } : {}), clinicName: doc.pname, clinicOwnerId: String(doc.owner_user_id), clinicAddress: doc.paddr || '', doctorName: doc.name,
+        specialty: (doc.data && doc.data.category) || '', notes: String(b.notes || '').slice(0, 500), ...(await flagData(pool, customerId)) })]);
     const a = await pool.query(`${APPT_SQL} WHERE a.id=$1`, [r.rows[0].id]);
     await notify([doc.owner_user_id], 'طلب كشف جديد 📅', `${patientName} — حدد له اليوم والساعة`, `appt-${r.rows[0].id}`);
     res.status(201).json({ appointment: apptJson(a.rows[0]) });

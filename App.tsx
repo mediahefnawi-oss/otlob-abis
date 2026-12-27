@@ -68,7 +68,7 @@ if (Platform.OS !== 'web') {
 }
 
 if (Platform.OS === 'web' && typeof window !== 'undefined') {
-  window.addEventListener('error', (ev: any) => reportError('web', ev && (ev.error || ev.message)));
+  window.addEventListener('error', (ev: any) => reportError('web', (ev && ev.error) || { message: `${(ev && ev.message) || 'script error'} @ ${(ev && ev.filename) || ''}:${(ev && ev.lineno) || 0}:${(ev && ev.colno) || 0}`, stack: '' }));
   window.addEventListener('unhandledrejection', (ev: any) => reportError('web-promise', ev && ev.reason));
 }
 

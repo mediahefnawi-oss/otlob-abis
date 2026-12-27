@@ -365,7 +365,7 @@ export async function apiSync(tag?: string | null) {
 export async function apiCheckout(input: { name: string; phone: string; address: string; notes: string; lines: { productId: string; qty: number; size?: string; opts?: string[] }[]; coupon?: string; scheduledFor?: number; pool?: boolean; destMode?: string; destLat?: number; destLng?: number; forCustomerId?: string }) {
   return apiRequest<{ invoice: any; orders: any[]; address: string }>('/api/orders/checkout', { method: 'POST', body: JSON.stringify(input) });
 }
-export async function apiCustomOrder(input: { text: string; voice?: { audio: string; seconds: number } | null; phone: string; address: string; destMode?: string; destLat?: number; destLng?: number }) {
+export async function apiCustomOrder(input: { text: string; voice?: { audio: string; seconds: number } | null; forCustomerId?: string; phone: string; address: string; destMode?: string; destLat?: number; destLng?: number }) {
   return apiRequest<{ invoice: any; orders: any[] }>('/api/orders/custom', { method: 'POST', body: JSON.stringify(input) });
 }
 export async function apiOrderAction(id: string | number, action: string, reason?: string, extra?: { ready?: boolean; readyDate?: string; readyTime?: string; gift?: { kind: 'amount' | 'percent'; value: number; days: number } }) {
@@ -374,7 +374,7 @@ export async function apiOrderAction(id: string | number, action: string, reason
 export async function apiSendMessage(orderId: string | number, text: string) {
   return apiRequest<{ message: any }>(`/api/orders/${encodeURIComponent(String(orderId))}/messages`, { method: 'POST', body: JSON.stringify({ text }) });
 }
-export async function apiBookAppointment(input: { doctorId: string; date: string; time: string; patientName: string; phone: string; notes: string }) {
+export async function apiBookAppointment(input: { doctorId: string; forCustomerId?: string; date: string; time: string; patientName: string; phone: string; notes: string }) {
   return apiRequest<{ appointment: any }>('/api/appointments/book', { method: 'POST', body: JSON.stringify(input) });
 }
 export async function apiLabRequest(input: { providerId: string; reason: string; rx?: string | null; patientName: string; phone: string }) {
@@ -399,7 +399,7 @@ export async function apiCatalog<T = any>() {
 }
 
 /** Free-text requests to supermarkets / pharmacies, priced by the shop. */
-export async function apiPlaceRequest(input: { providerId: string; text: string; image?: string | null; voice?: { audio: string; seconds: number } | null; phone: string; address: string; destMode?: string; destLat?: number; destLng?: number }) {
+export async function apiPlaceRequest(input: { providerId: string; text: string; image?: string | null; voice?: { audio: string; seconds: number } | null; forCustomerId?: string; phone: string; address: string; destMode?: string; destLat?: number; destLng?: number }) {
   return apiRequest<{ order: any }>('/api/orders/request', { method: 'POST', body: JSON.stringify(input) });
 }
 export async function apiQuote(orderId: string | number, input: { items?: { name: string; price: number; qty: number }[]; price?: number; unavailable?: boolean; note?: string; readyDate?: string; readyTime?: string }) {
@@ -560,7 +560,7 @@ export const apiChatReports = () => apiRequest<{ reports: { id: string; at: numb
 export const apiProviderChatOff = (providerId: string, disabled: boolean) => apiRequest<{ ok: boolean }>(`/api/admin/providers/${encodeURIComponent(providerId)}/chat`, { method: 'PATCH', body: JSON.stringify({ disabled }) });
 
 /** Clinics that set the visit time themselves: the customer asks, the clinic writes the day and time, the customer accepts. */
-export const apiApptRequest = (input: { doctorId: string; patientName: string; phone: string; notes: string }) => apiRequest<{ appointment: any }>('/api/appointments/request', { method: 'POST', body: JSON.stringify(input) });
+export const apiApptRequest = (input: { doctorId: string; forCustomerId?: string; patientName: string; phone: string; notes: string }) => apiRequest<{ appointment: any }>('/api/appointments/request', { method: 'POST', body: JSON.stringify(input) });
 export const apiApptPropose = (id: string, date: string, time: string) => apiRequest<{ appointment: any }>(`/api/appointments/${encodeURIComponent(id)}/propose`, { method: 'POST', body: JSON.stringify({ date, time }) });
 export const apiApptAccept = (id: string) => apiRequest<{ appointment: any }>(`/api/appointments/${encodeURIComponent(id)}/accept`, { method: 'POST', body: '{}' });
 export const apiBookMode = (providerId: string, mode: 'customer' | 'clinic') => apiRequest<{ ok: boolean }>(`/api/providers/${encodeURIComponent(providerId)}/book-mode`, { method: 'PATCH', body: JSON.stringify({ mode }) });
@@ -621,7 +621,7 @@ export type MarketSize = { label: string; price: number | null; salePrice?: numb
 export type MarketOption = { label: string; price: number };
 export type MarketProduct = { id: number; name: string; category: string; description?: string; sizes?: MarketSize[]; options?: MarketOption[]; soldOut?: boolean; price: number | null; discountPct?: number | null; offerText?: string; offerUntil?: string | null; salePrice?: number | null; onOffer?: boolean; emoji: string; available: boolean; sort: number; image: string | null };
 export const apiMarketProducts = () => apiRequest<{ products: MarketProduct[]; fee: number; offerText?: string }>('/api/market-products');
-export const apiMarketOrder = (input: { lines: { productId: string; qty: number; size?: string; opts?: string[] }[]; phone: string; address: string; notes?: string; destMode?: string; destLat?: number; destLng?: number }) =>
+export const apiMarketOrder = (input: { lines: { productId: string; qty: number; size?: string; opts?: string[] }[]; forCustomerId?: string; phone: string; address: string; notes?: string; destMode?: string; destLat?: number; destLng?: number }) =>
   apiRequest<{ orders: any[]; invoice: any }>('/api/orders/market', { method: 'POST', body: JSON.stringify(input) });
 export const marketImageUrl = (p: { image: string | null }) => (p.image ? `${API_BASE}${p.image}` : '');
 export const apiAdminMarketList = () => apiRequest<{ products: MarketProduct[] }>('/api/admin/market-products');
