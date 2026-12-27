@@ -564,6 +564,8 @@ export const apiApptRequest = (input: { doctorId: string; forCustomerId?: string
 export const apiApptPropose = (id: string, date: string, time: string) => apiRequest<{ appointment: any }>(`/api/appointments/${encodeURIComponent(id)}/propose`, { method: 'POST', body: JSON.stringify({ date, time }) });
 export const apiApptAccept = (id: string) => apiRequest<{ appointment: any }>(`/api/appointments/${encodeURIComponent(id)}/accept`, { method: 'POST', body: '{}' });
 export const apiBookMode = (providerId: string, mode: 'customer' | 'clinic') => apiRequest<{ ok: boolean }>(`/api/providers/${encodeURIComponent(providerId)}/book-mode`, { method: 'PATCH', body: JSON.stringify({ mode }) });
+/** «عندنا معمل»: the clinic opens its own lab (same lab flow, belonging to the clinic). */
+export const apiProviderLab = (providerId: string, input: { enabled: boolean; name?: string; phone?: string; address?: string }) => apiRequest<{ lab: { id: string; name: string; phone: string; address: string } | null }>(`/api/providers/${encodeURIComponent(providerId)}/lab`, { method: 'PATCH', body: JSON.stringify(input) });
 
 /** Prescription forwarding (clinic -> patient -> pharmacy). */
 export type RxRow = { id: string; number: string; patientName: string; clinicName: string; pharmacyId: string; pharmacyName: string; meds: string; price?: number | null; hasImage: boolean; status: 'issued' | 'sent' | 'ready' | 'picked_up' | 'delivery' | 'cancelled' | 'expired'; expiresAt: number; createdAt: number; role: string; needsAction?: boolean };

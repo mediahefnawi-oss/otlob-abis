@@ -15,9 +15,10 @@ import { ProviderLogo, ProductThumb, ProductPicture, LogoPicker } from '../compo
 import { ProviderFinanceCard, ProviderDaysCard } from '../components/Finance';
 import { useRC } from './customer';
 import { ProfileScreen } from './shared';
-import { useStore, useMe, orderAction, apptAction, saveProduct, deleteProduct, updateProvider, availableCouriers } from '../lib/store';
+import { useStore, useMe, orderAction, apptAction, saveProduct, deleteProduct, updateProvider, availableCouriers, syncRemote } from '../lib/store';
 import { TYPES, money, fmtDateTime, isToday, isoDay, SPECIALTIES, ALL_SLOTS, SPEC_EMOJI, isBooking, isMakerTpl, etaParts } from '../lib/format';
-import { Product } from '../lib/types';
+import { Product, Provider } from '../lib/types';
+import { apiProviderLab } from '../lib/api';
 
 const useMyProvider = () => {
   const me = useMe()!;
@@ -366,6 +367,47 @@ export function ProviderInvoicesScreen({ navigation }: any) {
 }
 
 /* ---------------- Profile ---------------- */
+/** «عندنا معمل»: the clinic opens its own lab. Turning it on creates a real lab provider (same lab flow) that belongs to this clinic. */
+function ClinicLabCard({ prov }: { prov: Provider }) {
+  const { db } = useStore();
+  const lab = db.providers.find((x) => x.parentId === prov.id && x.type === 'lab' && x.status === 'active');
+  const [on, setOn] = useState(!!lab);
+  const [name, setName] = useState(lab ? lab.name : '');
+  const [phone, setPhone] = useState(lab ? lab.phone : prov.phone);
+  const [address, setAddress] = useState(lab ? lab.address : prov.address);
+  const [busy, setBusy] = useState(false);
+  const save = async (enabled: boolean) => {
+    if (enabled && name.trim().length < 2) return toast('اكتب اسم المعمل', 'err');
+    setBusy(true);
+    try {
+      await apiProviderLab(prov.id, { enabled, name: name.trim(), phone: phone.trim(), address: address.trim() });
+      toast(enabled ? 'تم تشغيل معمل العيادة ✅' : 'تم إيقاف معمل العيادة');
+      setOn(enabled);
+      await syncRemote(false);
+    } catch (e: any) { toast((e && e.message) || 'تعذر الحفظ', 'err'); }
+    setBusy(false);
+  };
+  return (
+    <Card style={{ gap: 12 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+        <View style={{ flex: 1 }}>
+          <T w="bold" size={14}>عندنا معمل</T>
+          <T size={11.5} color={C.sub}>يشغّل قسم «المعمل والتحاليل» جوه صفحة العيادة، وبيتعامل بنفس خطوات المعمل</T>
+        </View>
+        <Toggle value={on} onValueChange={(v) => { setOn(v); if (!v) save(false); else if (name.trim().length >= 2) save(true); }} />
+      </View>
+      {on && (
+        <>
+          <Field label="اسم المعمل" value={name} onChangeText={setName} icon="pulse" placeholder="مثال: معمل العيادة" />
+          <Field label="تليفون المعمل" value={phone} onChangeText={setPhone} icon="call" keyboardType="phone-pad" />
+          <Field label="عنوان المعمل" value={address} onChangeText={setAddress} icon="location" />
+          <Btn title="حفظ بيانات المعمل" icon="checkmark" loading={busy} onPress={() => save(true)} />
+        </>
+      )}
+    </Card>
+  );
+}
+
 export function ProviderProfileScreen({ navigation }: any) {
   const { prov, db } = useMyProvider();
   const [sheet, setSheet] = useState(false);
@@ -380,6 +422,7 @@ export function ProviderProfileScreen({ navigation }: any) {
   const extra = (
     <>
       <ClinicModeCard prov={prov} />
+      {prov.type === 'clinic' && <ClinicLabCard prov={prov} />}
       <ShopChatInbox />
       {db.settings.features?.menu && <MenuManager providerId={prov.id} />}
       <Card style={{ gap: 12 }}>
