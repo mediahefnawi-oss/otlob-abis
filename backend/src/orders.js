@@ -319,13 +319,13 @@ module.exports = function registerOrderRoutes(app, { pool, auth, authAny, roles,
 
 
   /* ---------- phone notifications (Web Push); a failed push never fails the request ---------- */
-  const notify = (ids, title, body, tag, ring) => {
+  const notify = (ids, title, body, tag, ring, extra) => {
     const list = (ids || []).filter(Boolean);
     if (!pushToUsers || !list.length) return Promise.resolve();
     // The customer must not wait for phones to be notified: give the push at most 1.5s, then answer (it keeps going on its own).
     let t;
     const slow = new Promise(r => { t = setTimeout(r, 1500); });
-    const job = pushToUsers(list, { title, body, tag, url: '/', requireInteraction: true, ...(ring ? { ring: true } : {}) }).catch(() => {});
+    const job = pushToUsers(list, { title, body, tag, url: '/', requireInteraction: true, ...(ring ? { ring: true } : {}), ...(extra || {}) }).catch(() => {});
     return Promise.race([job, slow]).finally(() => clearTimeout(t));
   };
   async function onlineCourierIds(vehicle) {
@@ -336,12 +336,12 @@ module.exports = function registerOrderRoutes(app, { pool, auth, authAny, roles,
     try {
       const rows = all.filter(x => !holdsCouriers(x));
       const jobs = [];
-      for (const r of rows.filter(x => x.courier_user_id)) jobs.push(notify([r.courier_user_id], 'تم تعيين طلب لك 🛵', `${(r.data || {}).providerName || ''} — ${(r.data || {}).regionName || (r.data || {}).address || ''}`, `order-${r.id}`, true));
+      for (const r of rows.filter(x => x.courier_user_id)) jobs.push(notify([r.courier_user_id], 'تم تعيين طلب لك 🛵', `${(r.data || {}).providerName || ''} — ${(r.data || {}).regionName || (r.data || {}).address || ''}`, `order-${r.id}`, true, { channel: 'courier' }));
       const open = rows.filter(x => !x.courier_user_id);
       if (open.length) {
         const d = open[0].data || {};
         const ids = await onlineCourierIds(d.vehicle);
-        jobs.push(notify(ids, open.length > 1 ? `${open.length} طلبات توصيل جديدة 🛵` : 'طلب توصيل جديد 🛵', `${d.regionName ? `منطقة ${d.regionName}` : d.address || ''} — ${d.providerName || ''}`, `offer-${open[0].id}`, true));
+        jobs.push(notify(ids, open.length > 1 ? `${open.length} طلبات توصيل جديدة 🛵` : 'طلب توصيل جديد 🛵', `${d.regionName ? `منطقة ${d.regionName}` : d.address || ''} — ${d.providerName || ''}`, `offer-${open[0].id}`, true, { channel: 'courier' }));
       }
       await Promise.allSettled(jobs);
     } catch (e) { console.error('notifyCouriers failed:', e.message); }
@@ -357,6 +357,20 @@ module.exports = function registerOrderRoutes(app, { pool, auth, authAny, roles,
         await notify(ids, `🆕 طلب جديد في ${d.regionName || 'منطقتك'}`, `#${r.order_number} ${d.providerName || ''}${Number(r.total) ? ' — ' + Number(r.total) + ' ج.م' : ''}`, `sup-${r.id}`, false);
       }
     } catch (e) { console.error('notifySupervisors failed:', e.message); }
+  }
+  /** The app owner follows every new order on his phone, the same way the shop does. */
+  async function notifyAdminsNewOrder(rows) {
+    try {
+      const list = (rows || []).filter(Boolean);
+      if (!list.length) return;
+      const ids = (await pool.query("SELECT id FROM users WHERE role='admin' AND status='active' AND deleted_at IS NULL")).rows.map(x => x.id);
+      if (!ids.length) return;
+      await Promise.allSettled(list.map(r => {
+        const d = r.data || {};
+        // the app owner's own notification: a different title, a different tag (so it never replaces a shop's) and its own vibration
+        return notify(ids, `🛒 طلب جديد على أطلب أبيس #${r.order_number}`, `${d.providerName || ''} — ${Number(r.total) || 0} ج.م · ${d.regionName || d.address || ''} · ${d.customerName || 'عميل'}`, `owner-order-${r.id}`, true, { owner: true, vibrate: [200, 100, 200, 100, 400] });
+      }));
+    } catch (e) { console.error('notifyAdminsNewOrder failed:', e.message); }
   }
   async function notifyAction(action, row, actorRole) {
     try {
@@ -676,7 +690,8 @@ module.exports = function registerOrderRoutes(app, { pool, auth, authAny, roles,
     });
     await Promise.allSettled([
       ...out.poolChanges.map(c => notify([c.row.customer_user_id], 'جار قرّب طلب من نفس المحل 🤝', `رسوم توصيلك بقت ${c.to} ج.م بدل ${c.from} ج.م`, `order-${c.row.id}`)),
-      ...out.orders.map(r => notify([(r.data || {}).providerOwnerId], (r.data || {}).scheduledFor ? 'طلب مجدول جديد ⏰' : 'طلب جديد 🔔', `${name} — ${Number(r.total)} ج.م${(r.data || {}).scheduledFor ? ' — ' + schedText(r.data.scheduledFor) : ''}`, `order-${r.id}`, true)),
+      ...out.orders.map(r => notify([(r.data || {}).providerOwnerId], (r.data || {}).scheduledFor ? 'طلب مجدول جديد ⏰' : 'طلب جديد 🔔', `${name} — ${Number(r.total)} ج.م${(r.data || {}).scheduledFor ? ' — ' + schedText(r.data.scheduledFor) : ''}`, `order-${r.id}`, true, { channel: 'provider' })),
+      notifyAdminsNewOrder(out.orders),
       notifyCouriers(out.orders.filter(r => r.status !== 'pending')),
       notifySupervisors(out.orders),
     ]);
@@ -729,6 +744,7 @@ module.exports = function registerOrderRoutes(app, { pool, auth, authAny, roles,
     });
     await notifyCouriers([out.o]);
     await notifySupervisors([out.o]);
+    await notifyAdminsNewOrder([out.o]);
     res.status(201).json({ invoice: invoiceJson(out.inv), orders: [orderJson(out.o)] });
   }));
 
@@ -799,6 +815,7 @@ module.exports = function registerOrderRoutes(app, { pool, auth, authAny, roles,
     });
     await notifyCouriers([out.o]);
     await notifySupervisors([out.o]);
+    await notifyAdminsNewOrder([out.o]);
     res.status(201).json({ invoice: invoiceJson(out.inv), orders: [orderJson(out.o)] });
   }));
 
@@ -847,6 +864,7 @@ module.exports = function registerOrderRoutes(app, { pool, auth, authAny, roles,
     });
     await notify([prov.owner_user_id], 'طلب مكتوب جديد 📝', `${(out.data || {}).customerName || ''} — يحتاج تسعير`, `order-${out.id}`);
     await notifySupervisors([out]);
+    await notifyAdminsNewOrder([out]);
     res.status(201).json({ order: orderJson(out) });
   }));
 

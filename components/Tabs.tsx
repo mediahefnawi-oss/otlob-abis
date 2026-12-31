@@ -15,6 +15,7 @@ export interface TabDef {
   label: string;
   icon: string;
   badge?: number;
+  hidden?: boolean; // kept reachable through go() but not drawn in the bar
   render: (go: (k: string) => void) => ReactNode;
 }
 
@@ -65,7 +66,7 @@ export function TabHost({ tabs, initial }: { tabs: TabDef[]; initial?: string })
             </View>
           )}
           <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff', borderRadius: 30, padding: dock ? 8 : 6, gap: 4, ...shadow }}>
-            {tabs.map((t, i) => {
+            {tabs.filter((t) => !t.hidden).map((t, i) => {
               const a = t.key === active;
               // the dock keeps the middle of the bar for the circle, so the four tabs sit on either side of it
               const gap = dock && i === 2 ? <View key="dock-gap" style={{ width: DOCK_BUMP + 8 }} /> : null;
@@ -96,7 +97,7 @@ export function TabHost({ tabs, initial }: { tabs: TabDef[]; initial?: string })
           borderTopLeftRadius: 24, borderTopRightRadius: 24, ...shadow, shadowOffset: { width: 0, height: -3 }, paddingHorizontal: 6,
         }}
       >
-        {tabs.map((t) => {
+        {tabs.filter((t) => !t.hidden).map((t) => {
           const a = t.key === active;
           return (
             <Pressable key={t.key} onPress={() => go(t.key)} style={{ flex: 1, alignItems: 'center', gap: 2, paddingVertical: 2 }}>

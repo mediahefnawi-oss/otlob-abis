@@ -440,6 +440,8 @@ export async function apiAdminDeleteAd(id: string | number) {
 /** Provider logos and product pictures (separate files, versioned by ?v= so the browser caches them). */
 export const providerLogoUrl = (p: { id: string; logoV?: number }) => (p.logoV ? `${API_BASE}/api/providers/${encodeURIComponent(p.id)}/logo?v=${p.logoV}` : '');
 export const productImageUrl = (p: { id: string; imageV?: number }) => (p.imageV ? `${API_BASE}/api/products/${encodeURIComponent(p.id)}/image?v=${p.imageV}` : '');
+/** The 400px WebP copy the server keeps for lists (about 1/8 of the bytes); the original stays for the full view. */
+export const productThumbUrl = (p: { id: string; imageV?: number }) => (p.imageV ? `${API_BASE}/thumbs/${encodeURIComponent(p.id)}-${p.imageV}.webp` : '');
 export async function apiSetProviderLogo(id: string | number, image: string | null) {
   const path = `/api/providers/${encodeURIComponent(String(id))}/logo`;
   return image ? apiRequest<{ logoV: number }>(path, { method: 'PUT', body: JSON.stringify({ image }) }) : apiRequest<{ logoV: number }>(path, { method: 'DELETE' });

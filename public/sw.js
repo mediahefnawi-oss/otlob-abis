@@ -21,9 +21,16 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const url = (event.notification.data && event.notification.data.url) || '/';
+  const data = event.notification.data || {};
+  // an order notification carries its order in the tag (order-<id>): the tap opens that order, not just the app
+  const tag = String(data.tag || '');
+  const orderId = data.orderId || (tag.startsWith('order-') ? tag.slice(6) : '');
+  const url = orderId ? '/?order=' + encodeURIComponent(orderId) : (data.url || '/');
   event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
-    for (const c of list) { if ('focus' in c) return c.focus(); }
+    for (const c of list) {
+      if ('navigate' in c) return c.navigate(url).then((w) => (w || c).focus()).catch(() => c.focus());
+      if ('focus' in c) return c.focus();
+    }
     return self.clients.openWindow(url);
   }));
 });

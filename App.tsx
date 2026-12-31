@@ -36,6 +36,8 @@ import {
 import { OrderDetailScreen, ApptDetailScreen, InvoiceScreen, ChatScreen, SupportScreen, ProfileScreen } from './screens/shared';
 import { ProviderOrdersScreen, ProviderCatalogScreen, ProviderInvoicesScreen, ProviderProfileScreen } from './screens/provider';
 import { CourierWorkScreen, CourierOrdersScreen, CourierProfileScreen } from './screens/courier';
+import { OpsEarnings, OpsAccount, OpsProviderHome, OpsProviderOrders, OpsProviderAccount } from './components/OpsScreens';
+import { opsNewOn } from './lib/ops';
 import {
   AdminDashboardScreen, AdminProvidersScreen, AdminCouriersScreen, AdminOrdersScreen, AdminDetailScreen, AdminSettingsScreen, AdminCustomersScreen, AdminCustomerScreen, AdminSupervisorsScreen, AdminManagersScreen, AdminSupportScreen, SupervisorOrdersScreen,
 } from './screens/admin';
@@ -104,6 +106,16 @@ function Main({ navigation }: any) {
     toast('طلب جديد معيّن لك 🛵', 'ok');
     if (navigationRef.isReady()) navigationRef.navigate('OrderDetail', { id: fresh[0] });
   }, [myLive, me.id]);
+  // a notification tapped on the web opens /?order=<id>: show that order, then drop the parameter
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+    const m = /[?&]order=([0-9]+)/.exec(window.location.search || '');
+    if (!m) return;
+    const id = m[1];
+    const t = setTimeout(() => { if (navigationRef.isReady()) navigationRef.navigate('OrderDetail', { id }); }, 800);
+    try { window.history.replaceState(null, '', window.location.pathname + window.location.hash); } catch { /* ignore */ }
+    return () => clearTimeout(t);
+  }, [me.id]);
   const supUnread = useSupportUnread(me.role !== 'admin' && (me.role !== 'supervisor' || !!me.supportChat));
 
   let tabs: TabDef[] = [];
@@ -126,7 +138,18 @@ function Main({ navigation }: any) {
     const pending = prov ? (isBooking(prov.type) ? db.appointments.filter((a) => a.providerId === prov.id && (a.lab ? a.lab.stage === 'new' || a.lab.stage === 'confirmed' : a.status === 'pending')).length : db.orders.filter((o) => o.providerId === prov.id && ['pending', 'accepted'].includes(o.status)).length) : 0;
     const clinic = isBooking(prov?.type);
     const noCatalog = (isRequestOnly(prov?.type) && prov?.orderMode !== 'cart') || isLab(prov?.type); // these have no menu: written requests only / a medical lab
-    tabs = [
+    // the owner's «opsNew» switch gives the shop the approved mockup bar: الرئيسية / الطلبات / المبيعات / الحساب,
+    // and keeps the daily tools (products, invoices, support, shop settings) one tap away from the home screen.
+    tabs = opsNewOn(db.settings.features) ? [
+      { key: 'home', label: 'الرئيسية', icon: 'home', render: (go) => <OpsProviderHome navigation={navigation} go={go} /> },
+      { key: 'orders', label: clinic ? 'الحجوزات' : 'الطلبات', icon: clinic ? 'calendar' : 'receipt', badge: pending, render: (go) => <OpsProviderOrders navigation={navigation} go={go} /> },
+      { key: 'sales', label: 'المبيعات', icon: 'wallet', render: () => <OpsEarnings role="provider" /> },
+      { key: 'profile', label: 'الحساب', icon: 'person', render: (go) => <OpsProviderAccount navigation={navigation} go={go} /> },
+      { key: 'catalog', hidden: true, label: clinic ? 'الأطباء' : 'المنتجات', icon: 'pricetags', render: () => <ProviderCatalogScreen /> },
+      { key: 'invoices', hidden: true, label: 'الفواتير', icon: 'document-text', render: () => <ProviderInvoicesScreen navigation={navigation} /> },
+      { key: 'support', hidden: true, label: 'الدعم', icon: 'headset', render: () => <SupportScreen navigation={{ canGoBack: () => false }} /> },
+      { key: 'settings', hidden: true, label: 'إعدادات المحل', icon: 'settings', render: () => <ProviderProfileScreen navigation={navigation} /> },
+    ] : [
       { key: 'orders', label: clinic ? 'الحجوزات' : 'الطلبات', icon: clinic ? 'calendar' : 'receipt', badge: pending, render: () => <ProviderOrdersScreen navigation={navigation} /> },
       ...(noCatalog ? [] : [{ key: 'catalog', label: clinic ? 'الأطباء' : 'المنتجات', icon: clinic ? 'people' : 'pricetags', render: () => <ProviderCatalogScreen /> }]),
       { key: 'invoices', label: 'الفواتير', icon: 'document-text', render: () => <ProviderInvoicesScreen navigation={navigation} /> },
@@ -135,9 +158,15 @@ function Main({ navigation }: any) {
     ];
   } else if (me.role === 'courier') {
     const offers = me.available ? db.orders.filter((o) => !o.courierId && ['pending', 'accepted', 'ready'].includes(o.status)).length : 0;
-    tabs = [
+    // the owner's «opsNew» switch changes the courier bar to the approved mockup: الرئيسية / الطلبات / الأرباح / الحساب
+    tabs = opsNewOn(db.settings.features) ? [
+      { key: 'work', label: 'الرئيسية', icon: 'home', render: (go) => <CourierWorkScreen navigation={navigation} go={go} /> },
+      { key: 'orders', label: 'الطلبات', icon: 'receipt', badge: offers, render: (go) => <CourierOrdersScreen navigation={navigation} go={go} /> },
+      { key: 'earnings', label: 'الأرباح', icon: 'wallet', render: () => <OpsEarnings role="courier" /> },
+      { key: 'profile', label: 'الحساب', icon: 'person', render: (go) => <OpsAccount navigation={navigation} go={go} /> },
+    ] : [
       { key: 'work', label: 'العمل', icon: 'bicycle', render: (go) => <CourierWorkScreen navigation={navigation} go={go} /> },
-      { key: 'orders', label: 'الطلبات', icon: 'receipt', badge: offers, render: () => <CourierOrdersScreen navigation={navigation} /> },
+      { key: 'orders', label: 'الطلبات', icon: 'receipt', badge: offers, render: (go) => <CourierOrdersScreen navigation={navigation} go={go} /> },
       { key: 'support', label: 'الدعم', icon: 'headset', badge: supUnread, render: () => <SupportScreen navigation={{ canGoBack: () => false }} /> },
       { key: 'profile', label: 'حسابي', icon: 'person', render: () => <CourierProfileScreen navigation={navigation} /> },
     ];
@@ -353,7 +382,7 @@ export default function App() {
         {wide && <SideNav />}
         <View style={{ flex: 1, backgroundColor: side ? C.bg : C.dark }}>
         <View style={{ flex: 1, width: '100%', maxWidth: side ? 940 : 520, alignSelf: 'center', backgroundColor: C.bg, overflow: 'hidden' }}>
-          <ErrorBoundary><SoundGate /></ErrorBoundary>
+          <ErrorBoundary>{!(appDb && opsNewOn(appDb.settings.features)) && <SoundGate />}</ErrorBoundary>
           <ErrorBoundary><BroadcastInbox /></ErrorBoundary>
           <ErrorBoundary><LocationGate /></ErrorBoundary>
           <ErrorBoundary><SyncBanner /></ErrorBoundary>

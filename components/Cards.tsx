@@ -1,4 +1,6 @@
 import { feeFor, deliveryOpen, useStore, useMe } from '../lib/store';
+import { OpsOrderCard } from './OpsScreens';
+import { opsNewOn } from '../lib/ops';
 import { ProviderLogo } from './Brand';
 import { CourierAvatar } from './CourierPhoto';
 import { schedLabel } from './Schedule';
@@ -85,6 +87,8 @@ export function ProviderCard({ p, onPress }: { p: Provider; onPress: () => void 
 export function OrderCard({ o, onPress, perspective, children }: { o: Order; onPress: () => void; perspective: 'customer' | 'provider' | 'courier' | 'admin'; children?: React.ReactNode }) {
   const t = o.providerType === 'custom' ? null : TYPES[o.providerType];
   const { db } = useStore();
+  // the new card for the courier and the shop, only while the owner's «opsNew» switch is on
+  if (opsNewOn(db.settings.features) && (perspective === 'courier' || perspective === 'provider')) return <OpsOrderCard o={o} onPress={onPress} perspective={perspective}>{children}</OpsOrderCard>;
   const prov = o.providerId ? db.providers.find((x) => x.id === o.providerId) : undefined;
   const kind = o.market ? { e: '🧺', l: 'طلب طلبات ماركت', g: true } : o.providerType === 'custom' ? { e: '🎁', l: 'طلب اطلب إيه نجيبهولك', g: true } : { e: t?.emoji || '🛒', l: `طلب من ${t?.label || 'محل'}`, g: false };
   return (

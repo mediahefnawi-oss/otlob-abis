@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, PanResponder, Platform, Pressable, Text, useWindowDimensions, View } from 'react-native';
 import { Image } from 'expo-image';
-import { useStore } from '../lib/store';
+import { useStore, useMe } from '../lib/store';
 import { ensureMascotPrefs, mascotPrefs, subscribeMascotPrefs } from '../lib/mascotPrefs';
 import { useActiveTab } from '../lib/wide';
 import { navigationRef } from '../lib/nav';
@@ -225,6 +225,7 @@ export function setMascotScroll(y: number) { if (y !== scrollState) { scrollStat
  * him on every screen. It reads the spot the home screen measured; sheets and dialogs are modals and stay above her.
  */
 export function MascotOverlay() {
+  const me = useMe();
   const { enabled, placement, m } = useMascotCfg();
   const tab = useActiveTab();
   const [route, setRoute] = useState<string | null>(null);
@@ -245,7 +246,9 @@ export function MascotOverlay() {
   // The dock placement belongs to the tab bar, not to this layer.
   const onHome = route == null ? tab === 'home' : (route === 'Main' && tab === 'home');
   if (!enabled || placement === 'dock' || (m.place !== 'all' && !onHome)) return null;
-  return <MascotLayer spot={spotState} />;
+  // on the courier's and the shop's screens she rests in the empty corner above the bar, so she never covers the numbers
+  const staff = me?.role === 'provider' || me?.role === 'courier';
+  return <MascotLayer spot={spotState} staff={staff} />;
 }
 
 /** where an element sits on the screen right now: measureInWindow where the platform has it, the DOM rect on web */
@@ -351,10 +354,12 @@ export function MascotBesideSearch({ children, onSpot }: { children: React.React
  * dragged anywhere on the screen. The layer itself takes no touches (box-none); only her own box does, so taps and
  * scrolls everywhere else still reach the app. The layer clips at the screen edge, so she can never widen the page.
  */
-export function MascotLayer({ spot }: { spot: { x: number; y: number } | null }) {
+export function MascotLayer({ spot, staff }: { spot: { x: number; y: number } | null; staff?: boolean }) {
   const { size, frame, enabled, drag, stay, staySec } = useMascotCfg();
   const { width: winW, height: winH } = useWindowDimensions();
   if (!enabled || !spot) return null;
+  // the staff screens: the empty corner above the tab bar, clear of the profile strip and the numbers
+  if (staff) spot = { x: 10, y: Math.max(120, winH - Math.round(size) - 150) };
   const w = Math.round(size * 0.72);
   const h = size;
   const edge = 4;

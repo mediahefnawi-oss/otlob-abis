@@ -25,7 +25,30 @@ async function setup() {
   try {
     await n.setNotificationChannelAsync('orders2', { name: 'طلبات جديدة (رنة طويلة)', importance: n.AndroidImportance.MAX, vibrationPattern: [0, 600, 300, 600, 300, 600], sound: 'order_ring.wav', lockscreenVisibility: 1, bypassDnd: false });
   } catch {}
+  wireTap(n);
+  // one channel per role. The tone is the app's own order_ring.wav for every role (Ahmed's decision):
+  // roles are told apart by the channel name, its importance and its vibration pattern, not by the sound.
+  try { await n.setNotificationChannelAsync('owner', { name: 'طلبات المالك', importance: n.AndroidImportance.MAX, vibrationPattern: [200, 100, 200, 100, 400], sound: 'order_ring.wav', lockscreenVisibility: 1 }); } catch {}
+  try { await n.setNotificationChannelAsync('provider', { name: 'طلبات المحل', importance: n.AndroidImportance.MAX, vibrationPattern: [0, 300, 150, 300, 150, 400], sound: 'order_ring.wav', lockscreenVisibility: 1 }); } catch {}
+  try { await n.setNotificationChannelAsync('courier', { name: 'طلبات التوصيل', importance: n.AndroidImportance.MAX, vibrationPattern: [0, 700, 300, 700, 300, 700, 300, 700], sound: 'order_ring.wav', lockscreenVisibility: 1, bypassDnd: false }); } catch {}
   return n;
+}
+
+/** A tap on a notification opens its order (the payload's tag is order-<id>), once for the whole app. */
+let tapWired = false;
+function wireTap(n: any) {
+  if (tapWired) return;
+  tapWired = true;
+  try {
+    n.addNotificationResponseReceivedListener((res: any) => {
+      const d = (res && res.notification && res.notification.request && res.notification.request.content && res.notification.request.content.data) || {};
+      const tag = String(d.tag || '');
+      const id = d.orderId || (tag.startsWith('order-') ? tag.slice(6) : '');
+      if (!id) return;
+      const { navigationRef } = require('./nav');
+      if (navigationRef.isReady()) navigationRef.navigate('OrderDetail', { id: String(id) });
+    });
+  } catch { /* notifications unavailable: nothing to wire */ }
 }
 
 export async function pushState(): Promise<PushState> {

@@ -9,6 +9,8 @@ import { C, shadow } from '../lib/theme';
 import { CourierFinanceCard } from '../components/Finance';
 import { T, Icon, Card, Btn, Header, Empty, Segmented, Appear, Stat, confirmDialog, toast, SectionTitle } from '../components/ui';
 import { OrderCard } from '../components/Cards';
+import { OpsCourierHome, OpsCourierOrders } from '../components/OpsScreens';
+import { opsNewOn } from '../lib/ops';
 import { ErrandQuoteButton } from '../components/Quote';
 import { useRC } from './customer';
 import { ProfileScreen } from './shared';
@@ -40,6 +42,8 @@ function useCourierLists() {
 export function CourierWorkScreen({ go }: any) {
   const nav: any = useNavigation();
   const { db } = useStore();
+  // the new courier home, only while the owner's «opsNew» switch is on
+  if (opsNewOn(db.settings.features)) return <OpsCourierHome go={go} />;
   const { me, offers, mine, done } = useCourierLists();
   const doneToday = done.filter((o) => isToday(o.updatedAt));
   const earn = doneToday.reduce((s, o) => s + (o.courierFee ?? o.deliveryFee), 0);
@@ -126,8 +130,9 @@ export function CourierWorkScreen({ go }: any) {
 }
 
 /** A full-height page for the orders: available / mine / completed, loaded 15 at a time. */
-export function CourierOrdersScreen({ navigation }: any) {
+export function CourierOrdersScreen({ navigation, go }: any) {
   const rc = useRC();
+  const { db } = useStore();
   const { me, offers, mine, done } = useCourierLists();
   const [seg, setSeg] = useState<'offers' | 'mine' | 'done'>(segBus.seg);
   const [limit, setLimit] = useState(PAGE);
@@ -155,6 +160,8 @@ export function CourierOrdersScreen({ navigation }: any) {
     onConfirm: () => { orderAction(item.id, 'deliver', me); toast('اكتمل الطلب 💚'); },
   });
 
+  // the new courier orders screen (map + profile strip + the mockup cards), only while «opsNew» is on
+  if (opsNewOn(db.settings.features)) return <OpsCourierOrders navigation={navigation} go={go} />;
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       <Header title="الطلبات" subtitle={on ? 'أنت متاح لاستقبال الطلبات' : 'أنت غير متاح حالياً'}>

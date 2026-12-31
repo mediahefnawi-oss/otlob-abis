@@ -31,6 +31,9 @@ import { OrderMapCard, MyLocationCard } from '../components/Location';
 import { RateOrderCard } from '../components/Ratings';
 import { MyCouponsSheet } from '../components/Coupons';
 import { VoicePlayer } from '../components/Voice';
+import { OrderActionsBlock } from '../components/OrderActions';
+import { OpsOrderDetail } from '../components/OpsScreens';
+import { opsNewOn } from '../lib/ops';
 
 /* ---------------- Order detail (all roles) ---------------- */
 const STEPS: OrderStatus[] = ['pending', 'accepted', 'ready', 'picked_up', 'on_the_way', 'arrived', 'delivered'];
@@ -52,6 +55,8 @@ export function OrderDetailScreen({ navigation, route }: any) {
   useEffect(() => { if (o && me.role === 'provider') markOrderOpened(o.id); }, [o?.id, me.role]);
   // an order the system gave a courier is confirmed the moment he opens it
   useEffect(() => { if (o && me.role === 'courier' && o.autoPending && o.courierId === me.id) ackOrder(o.id); }, [o?.id, o?.autoPending, me.role]);
+  // the new courier / shop screens — only while the owner's «opsNew» switch is on; off = this screen exactly as it is
+  if (opsNewOn(db.settings.features) && (me.role === 'courier' || me.role === 'provider')) return <OpsOrderDetail navigation={navigation} route={route} />;
   if (!o) return <View style={{ flex: 1 }}><Header title="الطلب" onBack={() => navigation.goBack()} /><Empty title="الطلب غير موجود" /></View>;
   const st = ORDER_STATUS[o.status];
   const dead = ['rejected', 'cancelled', 'unavailable'].includes(o.status);
@@ -500,32 +505,6 @@ export function InvoiceScreen({ navigation, route }: any) {
 
 /* ---------------- Chat ---------------- */
 /** A small live chat inside the order screen: the last messages, a box to write in, and a button for the full conversation. */
-function OrderChatCard({ orderId, me, messages, onOpen }: { orderId: string; me: any; messages: any[]; onOpen: () => void }) {
-  const msgs = messages.filter((m) => m.orderId === orderId).sort((a, b) => a.createdAt - b.createdAt);
-  const last = msgs.slice(-3);
-  return (
-    <Card style={{ gap: 8 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-        <Icon name="chatbubbles" size={18} color={C.dark3} />
-        <T w="black" size={14.5} style={{ flex: 1 }}>{me.role === 'customer' ? 'محادثة مع المتجر والمندوب' : me.role === 'provider' ? 'محادثة مع العميل' : 'محادثة العميل'}</T>
-        <Pressable onPress={onOpen}><T w="bold" size={12} color={C.green}>فتح المحادثة كاملة</T></Pressable>
-      </View>
-      {last.length === 0 && <T size={12} color={C.sub}>اكتب رسالتك وستصل فوراً.</T>}
-      {last.map((m) => (
-        <View key={m.id} style={{ alignSelf: m.senderId === me.id ? 'flex-start' : 'flex-end', maxWidth: '85%', backgroundColor: m.senderRole === 'system' ? 'rgba(0,33,26,0.06)' : m.senderId === me.id ? C.goldSoft : '#F3F4EE', borderRadius: 14, paddingHorizontal: 12, paddingVertical: 7 }}>
-          {m.senderId !== me.id && m.senderRole !== 'system' && <T w="bold" size={10.5} color={C.goldDeep}>{m.senderName}</T>}
-          <T size={13}>{m.text}</T>
-        </View>
-      ))}
-      {/* typing happens on the full chat screen, where the box always rises above the keyboard (a box inside this scrolling page was hidden behind it) */}
-      <Pressable onPress={onOpen} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <View style={{ flex: 1, backgroundColor: '#F3F4EE', borderRadius: 20, paddingHorizontal: 14, paddingVertical: 11 }}><T size={13} color="#9AA8A2">اكتب رسالة...</T></View>
-        <View style={{ backgroundColor: C.green, width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' }}><Icon name="send" size={16} color="#fff" /></View>
-      </Pressable>
-    </Card>
-  );
-}
-
 export function ChatScreen({ navigation, route }: any) {
   const { db } = useStore();
   const me = useMe()!;

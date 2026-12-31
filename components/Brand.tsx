@@ -3,7 +3,7 @@ import { View, Image, Pressable, Text, Modal, useWindowDimensions } from 'react-
 import { C } from '../lib/theme';
 import { Provider, Product } from '../lib/types';
 import { TYPES } from '../lib/format';
-import { providerLogoUrl, productImageUrl } from '../lib/api';
+import { providerLogoUrl, productImageUrl, productThumbUrl } from '../lib/api';
 import { pickImage, canPickImage } from '../lib/pickImage';
 import { setProviderLogo } from '../lib/store';
 import { T, Icon, EmojiBubble, Btn, toast } from './ui';
@@ -42,10 +42,12 @@ export function ProviderLogo({ p, size = 44, zoomable = false, flat = false }: {
 
 /** A product picture, or its emoji when it has none. */
 export function ProductThumb({ p, size = 52, bg, emoji }: { p: Pick<Product, 'id' | 'emoji' | 'imageV'>; size?: number; bg: string; emoji?: string }) {
-  const [bad, setBad] = useState(false);
-  const uri = productImageUrl(p);
-  if (!uri || bad) return <EmojiBubble emoji={emoji || p.emoji} size={size} bg={bg} />;
-  return <Image source={{ uri }} onError={() => setBad(true)} resizeMode="cover" style={{ width: size, height: size, borderRadius: size * 0.28, backgroundColor: C.line }} />;
+  // the small WebP copy first (a fraction of the bytes), the original if it is missing, the emoji if there is no picture at all
+  const [stage, setStage] = useState(0);
+  const full = productImageUrl(p);
+  const uri = stage === 0 ? productThumbUrl(p) : stage === 1 ? full : '';
+  if (!full || !uri) return <EmojiBubble emoji={emoji || p.emoji} size={size} bg={bg} />;
+  return <Image source={{ uri }} onError={() => setStage(stage + 1)} resizeMode="cover" style={{ width: size, height: size, borderRadius: size * 0.28, backgroundColor: C.line }} />;
 }
 
 /**
