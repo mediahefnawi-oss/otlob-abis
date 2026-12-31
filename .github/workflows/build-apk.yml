@@ -2,6 +2,9 @@ name: build-apk
 
 on:
   workflow_dispatch:
+  push:
+    tags:
+      - 'apk-*'
 
 permissions:
   contents: write
