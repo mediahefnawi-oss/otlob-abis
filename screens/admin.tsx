@@ -14,7 +14,7 @@ import { useRC } from './customer';
 import { ProfileScreen } from './shared';
 import { ProviderFormSheet, CatalogEditor } from '../components/OwnerTools';
 import {
-  useStore, useMe, updateSettings, setProviderStatus, setUserStatus, resetAll, availableCouriers, adminDeleteProvider, adminDeleteCourier, adminDeleteCustomer, adminMoveProvider, adminSetOrderMode, adminSetChatOff, adminPinProvider, adminResetPassword, setProviderFeatured, setProviderRegion, setCustomerFlag, setActingFor, createSupervisor, updateSupervisor, deleteSupervisor, createManager, updateManager, deleteManager, setUserRole,
+  useStore, useMe, updateSettings, refresh as refreshStore, setProviderStatus, setUserStatus, resetAll, availableCouriers, adminDeleteProvider, adminDeleteCourier, adminDeleteCustomer, adminMoveProvider, adminSetOrderMode, adminSetChatOff, adminPinProvider, adminResetPassword, setProviderFeatured, setProviderRegion, setCustomerFlag, setActingFor, createSupervisor, updateSupervisor, deleteSupervisor, createManager, updateManager, deleteManager, setUserRole,
 } from '../lib/store';
 import { TYPES, money, fmtDateTime, fmtDate, DAYS, isoDay, ORDER_STATUS, FLAGS, inStaffQueue, isBooking, hasProducts, typeKeys } from '../lib/format';
 import { RegionsManager, RegionPicker, RoutePricesManager } from '../components/Regions';
@@ -22,7 +22,7 @@ import { LoginImageManager, WelcomeScreenManager, AppIconManager, UpdateNoticeMa
 import { useCounters } from '../lib/finance';
 import { SupportInbox, useSupportUnread } from '../components/SupportChat';
 import { RidesTab, TripsAdminTab } from './adminExtra';
-import { apiAdminRideSummary } from '../lib/api';
+import { apiAdminRideSummary, apiSetFeature } from '../lib/api';
 import { AddCourierSheet } from '../components/AddCourier';
 import { ThemePicker } from '../components/ThemePicker';
 import { UiScaleCard } from '../components/UiScaleCard';
@@ -820,6 +820,17 @@ export function AdminSettingsScreen({ navigation }: any) {
   const canApp = can('settings_app'), canHome = can('settings_home'), canTheme = can('settings_theme');
   const canMap = can('settings_map'), canZones = can('settings_zones'), canBackup = can('settings_backup');
   const s = db.settings;
+  const [opsBusy, setOpsBusy] = useState(false);
+  // «شاشات المندوب والمحل الجديدة» lives here with the rest of the site settings, not in «تشغيل الميزات»
+  const flipOps = async (v: boolean) => {
+    setOpsBusy(true);
+    try {
+      await apiSetFeature('opsNew', v);
+      await refreshStore();
+      toast(v ? 'تم تشغيل شاشات المندوب والمحل الجديدة' : 'تم إيقافها — الشاشات القديمة زي ما هي');
+    } catch (e: any) { toast(e?.message || 'تعذر التنفيذ', 'err'); }
+    finally { setOpsBusy(false); }
+  };
   const [msg, setMsg] = useState(s.maintenanceMessage);
   const soonOn = !!parseSoon(s.maintenanceMessage);
   const [ann, setAnn] = useState(s.announcement);
@@ -843,6 +854,17 @@ export function AdminSettingsScreen({ navigation }: any) {
         </View>}
       </Card>
       {canApp && <PrivacyCard />}
+      </Section>}
+      {canApp && <Section icon="people" title="شاشات المندوب والمحل" sub="الشاشات الجديدة للمندوب والمحل — مقفولة = الشاشات القديمة زي ما هي">
+        <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12, opacity: opsBusy ? 0.5 : 1 }}>
+          <View style={{ flex: 1, gap: 2 }}>
+            <T w="black" size={14.5}>شاشات المندوب والمحل الجديدة</T>
+            <T size={12} color={C.sub}>خريطة وتراكر وأقسام للمندوب، وشاشات الطلبات والمبيعات للمحل. مقفولة = الشاشات القديمة زي ما هي.</T>
+          </View>
+          <View pointerEvents={opsBusy ? 'none' : 'auto'}>
+            <Toggle value={!!(s.features as any)?.opsNew} onValueChange={flipOps} />
+          </View>
+        </Card>
       </Section>}
       {canHome && <Section icon="happy" title="الشخصية" sub="شخصية الصفحة الرئيسية: تشغيل، الترحيب، الجمل، الحجم، المكان، السرعة، وتلميح كل شاشة">
         <MascotSettings />

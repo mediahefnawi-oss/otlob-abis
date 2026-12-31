@@ -32,7 +32,6 @@ const FEATURES = {
   searchSuggest: { label: 'الرئيسية الجديدة: اقتراحات البحث وآخر ما بحث عنه', on: false },
   reorder: { label: 'الرئيسية الجديدة: كارت «اطلب تاني»', on: false },
   providerNew: { label: 'صفحة المتجر الجديدة (غلاف وكارت عايم وتبويبات وعمودين) — مقفولة = الصفحة القديمة', on: false },
-  opsNew: { label: 'شاشات المندوب والمحل الجديدة', on: false },
   covers: { label: 'صور الكافر (الرئيسية الجديدة + صفحة مقدم الخدمة)', on: false },
   homeAddress: { label: 'شريط العنوان في الرئيسية القديمة', on: false },
   premium: { label: 'حسابات أبيس بريميم (المفتاح الرئيسي)', on: false },
@@ -49,6 +48,10 @@ const FEATURES = {
   ratings: { label: 'تقييم الطلبات والمحلات', on: true },
   support: { label: 'الدعم الفني (شات العميل مع الإدارة)', on: true },
 };
+/** switches that live on the site-settings screen (with the theme and the rest), not in «تشغيل الميزات» */
+const SITE_SWITCHES = {
+  opsNew: { label: 'شاشات المندوب والمحل الجديدة', on: false },
+};
 const MODES = ['cart', 'request', 'menu'];
 const MAX_MENU_IMAGE = 1500000; // characters of base64 text
 const MAX_MENU_PAGES = 8;
@@ -58,6 +61,7 @@ function mergeFeatures(stored) {
   const out = {};
   const s = stored && typeof stored === 'object' ? stored : {};
   for (const k of Object.keys(FEATURES)) out[k] = typeof s[k] === 'boolean' ? s[k] : FEATURES[k].on;
+  for (const k of Object.keys(SITE_SWITCHES)) out[k] = typeof s[k] === 'boolean' ? s[k] : SITE_SWITCHES[k].on;
   return out;
 }
 async function featuresOf(db) {
@@ -132,10 +136,11 @@ function register(app, { pool, auth, roles, asyncRoute, positiveId, services, cl
   app.patch('/api/admin/features', ...admin, guard(async (req, res) => {
     const b = req.body || {};
     const key = String(b.key || '');
-    if (!FEATURES[key]) throw fail(400, 'ميزة غير معروفة');
+    const def = FEATURES[key] || SITE_SWITCHES[key];
+    if (!def) throw fail(400, 'ميزة غير معروفة');
     if (typeof b.on !== 'boolean') throw fail(400, 'حدد تشغيل أو إيقاف');
     const before = !!(await featuresOf(pool))[key];
-    if (res.locals) res.locals.undo = { type: 'feature', key, label: FEATURES[key].label, before, now: b.on };
+    if (res.locals) res.locals.undo = { type: 'feature', key, label: def.label, before, now: b.on };
     try { await pool.query('UPDATE app_settings SET features = COALESCE(features, \'{}\'::jsonb) || jsonb_build_object($1::text, $2::boolean), updated_at=NOW() WHERE id=1', [key, b.on]); }
     catch (e) { if (e.code === '42703') throw fail(503, 'قاعدة البيانات لم تُحدَّث بعد'); throw e; }
     clearCaches();
