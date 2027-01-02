@@ -110,7 +110,26 @@ jobs:
         run: |
           sed -i 's/networkTimeout=.*/networkTimeout=120000/' gradle/wrapper/gradle-wrapper.properties
           for i in 1 2 3 4 5 6; do ./gradlew --version --no-daemon && break; echo "download failed, retry $i"; sleep 30; done
-          ./gradlew assembleRelease --no-daemon
+          # keep the whole gradle log on disk so a failure can be read later instead of guessed at
+          set -o pipefail
+          ./gradlew assembleRelease --no-daemon --stacktrace --info 2>&1 | tee /tmp/gradle-build.log
+      - name: Keep the build log when the build fails
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gradle-log
+          path: /tmp/gradle-build.log
+          retention-days: 30
+          if-no-files-found: ignore
+      - name: Publish the build log with the release when the build fails
+        if: failure()
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-log-${{ github.run_number }}
+          name: سجل بناء فاشل ${{ github.run_number }}
+          files: /tmp/gradle-build.log
+          prerelease: true
+          make_latest: false
       - name: Name the file
         run: cp android/app/build/outputs/apk/release/*.apk otlob-abis.apk
       - uses: actions/upload-artifact@v4
