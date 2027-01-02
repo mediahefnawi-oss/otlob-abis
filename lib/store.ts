@@ -224,6 +224,7 @@ function applySettings(c: CentralSettings | null | undefined) {
     homeBlocks: Array.isArray(c.homeBlocks) ? c.homeBlocks : [],
     homeLayout: c.homeLayout && typeof c.homeLayout === 'object' ? c.homeLayout : {},
     occasion: c.occasion && typeof c.occasion === 'object' ? c.occasion : null, // a seasonal look the owner turned on (or scheduled)
+    homeTheme: typeof c.homeTheme === 'string' ? c.homeTheme : '', // the home design the owner picked — without this the app always fell back to the old home
     panels: c.panels && typeof c.panels === 'object' ? c.panels : null, // the shape of the courier's and the shop's order lists
     screens: c.screens && typeof c.screens === 'object' ? c.screens : null, // the shape the owner picked for the screens (header + icons)
     mascot: c.mascot && typeof c.mascot === 'object' ? c.mascot : undefined, // the customer's character, set by the owner in the panel
