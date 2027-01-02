@@ -14,6 +14,8 @@ if (!/<\/head>/i.test(html) || !/<body[^>]*>/i.test(html)) { console.error('inje
 // open the connection to the API while the app file is still downloading (saves the TLS handshake time later)
 const api = (process.env.EXPO_PUBLIC_API_URL || '').replace(/\/$/, '');
 const pre = /^https:\/\/[A-Za-z0-9.-]+$/.test(api) ? '<link rel="preconnect" href="' + api + '" crossorigin><link rel="dns-prefetch" href="' + api + '">' : '';
-html = html.replace(/<\/head>/i, pre + css + '</head>').replace(/<body[^>]*>/i, (m) => m + div);
+// remember the address the page was opened with: the app reads it before it clears the # as it boots
+const keep = '<script>try{if(location.hash&&location.hash.length>2)sessionStorage.setItem("abis_deeplink",location.hash)}catch(e){}</script>';
+html = html.replace(/<\/head>/i, pre + css + keep + '</head>').replace(/<body[^>]*>/i, (m) => m + div);
 fs.writeFileSync(file, html);
 console.log('inject-splash: ok');

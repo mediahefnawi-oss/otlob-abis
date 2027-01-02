@@ -214,6 +214,11 @@ export type CentralSettings = {
   hours?: Hours;
   tzOffsetMin?: number;
   theme?: string;
+  homeTheme?: string;
+  banners?: OwnerBanner[];
+  homeTexts?: HomeTexts | null;
+  occasion?: { id: string; on: boolean; from: string; to: string; greeting: string; promo: string } | null;
+  panels?: { courier: string; provider: string } | null;
   features?: Record<string, boolean>;
   privacy?: { on: boolean; minutes: number };
   ui?: { phone: number; desktop: number };
@@ -422,6 +427,9 @@ export type ServerAd = { id: string; title: string; link: string; active: boolea
 export const appIconUrl = (v: number) => `${API_BASE}/api/app-icon?v=${v}`;
 export const catIconUrl = (type: string, v: number) => `${API_BASE}/api/cat-icon/${encodeURIComponent(type)}?v=${v}`;
 export const homeCoverUrl = (v: number) => `${API_BASE}/api/home-cover?v=${v}`;
+export type OwnerBanner = { id: string; slot: 'hero' | 'makers'; title: string; sub: string; btn?: string; active: boolean; screens: string[]; v: number };
+export type HomeTexts = { chips?: { id: string; label: string; on: boolean; sort: number }[]; svc?: Record<string, string>; badges?: Record<string, string> };
+export const bannerImageUrl = (id: string, v?: number) => `${API_BASE}/api/banner-image/${encodeURIComponent(id)}${v ? `?v=${v}` : ''}`;
 export const providerCoverUrl = (p: { id: string; coverV?: number }) => (p.coverV ? `${API_BASE}/api/provider-cover/${encodeURIComponent(p.id)}?v=${p.coverV}` : '');
 export const homeBlockImageUrl = (b: { id: string; imgV?: number }) => (b.imgV ? `${API_BASE}/api/home-block-image/${encodeURIComponent(b.id)}?v=${b.imgV}` : '');
 export const welcomeLogoUrl = (v: number) => `${API_BASE}/api/welcome-logo?v=${v}`;

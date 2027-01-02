@@ -9,6 +9,7 @@ import Animated, { FadeInDown, FadeIn } from 'react-native-reanimated';
 import { C, R, FONT, shadow } from '../lib/theme';
 import { sc, fs } from '../lib/scale';
 import { ORDER_STATUS, APPT_STATUS, ACCOUNT_STATUS, FLAGS } from '../lib/format';
+import { currentShape, headerPalette, resolveHeader, resolveCards, routeName, watchRoute } from '../lib/screenShape';
 
 /* ---------- text ---------- */
 type W = 'regular' | 'semi' | 'bold' | 'black';
@@ -80,7 +81,7 @@ export function Overlays() {
   }, []);
   return (
     <>
-      <View pointerEvents="none" style={[styles.toastWrap, { top: insets.top + 10 }]}>
+      <View pointerEvents="none" style={[styles.toastWrap, { bottom: insets.bottom + 84 }]}>
         {toasts.map((t) => (
           <Animated.View
             key={t.id}
@@ -119,11 +120,15 @@ export function Overlays() {
 
 /* ---------- buttons ---------- */
 export function Btn({
-  title, onPress, variant = 'gold', icon, small, disabled, loading, style, full,
+  title, onPress, variant = 'gold', icon, small, size, disabled, loading, style, full,
 }: {
   title: string; onPress?: () => void; variant?: 'gold' | 'dark' | 'outline' | 'danger' | 'soft' | 'green' | 'ghost';
-  icon?: string; small?: boolean; disabled?: boolean; loading?: boolean; style?: StyleProp<ViewStyle>; full?: boolean;
+  icon?: string; small?: boolean; size?: 'lg' | 'md' | 'sm'; disabled?: boolean; loading?: boolean; style?: StyleProp<ViewStyle>; full?: boolean;
 }) {
+  // lg = the one action that matters on the screen (accept, deliver): taller, bigger text, its own row.
+  // sm = a side action (reject, chat, call) that must never compete with it.
+  const big = size === 'lg';
+  const tiny = small || size === 'sm';
   const v = {
     gold: { bg: C.gold, fg: C.dark, bd: C.gold },
     dark: { bg: C.dark, fg: '#fff', bd: C.dark },
@@ -139,8 +144,8 @@ export function Btn({
       onPress={onPress}
       style={({ pressed }) => [
         {
-          backgroundColor: v.bg, borderColor: v.bd, borderWidth: 1.5, borderRadius: R.md,
-          paddingVertical: sc(small ? 8 : 14), paddingHorizontal: sc(small ? 14 : 20), flexDirection: 'row',
+          backgroundColor: v.bg, borderColor: v.bd, borderWidth: big ? 0 : 1.5, borderRadius: big ? R.lg : R.md,
+          paddingVertical: sc(big ? 18 : tiny ? 8 : 14), paddingHorizontal: sc(tiny ? 14 : 20), flexDirection: 'row',
           alignItems: 'center', justifyContent: 'center', gap: 8, opacity: disabled ? 0.45 : pressed ? 0.85 : 1,
           transform: [{ scale: pressed ? 0.98 : 1 }],
         },
@@ -148,28 +153,48 @@ export function Btn({
         style,
       ]}
     >
-      {loading ? <ActivityIndicator color={v.fg} /> : icon ? <Icon name={icon} size={small ? 16 : 19} color={v.fg} /> : null}
-      <T w="bold" size={small ? 12.5 : 15} color={v.fg}>{title}</T>
+      {loading ? <ActivityIndicator color={v.fg} /> : icon ? <Icon name={icon} size={tiny ? 16 : big ? 22 : 19} color={v.fg} /> : null}
+      <T w="black" size={tiny ? 12.5 : big ? 16.5 : 15} color={v.fg}>{title}</T>
     </Pressable>
   );
 }
 
-export const IconBtn = ({ icon, onPress, color = '#fff', bg = 'rgba(255,255,255,0.12)', badge }: { icon: string; onPress?: () => void; color?: string; bg?: string; badge?: number }) => (
-  <Pressable onPress={onPress} style={({ pressed }) => [styles.iconBtn, { backgroundColor: bg, opacity: pressed ? 0.7 : 1 }]}>
-    <Icon name={icon} size={20} color={color} />
-    {!!badge && (
-      <View style={styles.dotBadge}><T w="bold" size={9} color="#fff" align="center">{badge}</T></View>
-    )}
-  </Pressable>
-);
+/** true inside a light header, so its icons flip to dark ink instead of white */
+const LightHeader = React.createContext(false);
+
+export const IconBtn = ({ icon, onPress, color, bg, badge }: { icon: string; onPress?: () => void; color?: string; bg?: string; badge?: number }) => {
+  const light = React.useContext(LightHeader);
+  const round = currentShape().icons === 'round';
+  const c = color ?? (light ? '#0B2B20' : '#fff');
+  const b = bg ?? (light ? 'rgba(0,0,0,0.06)' : 'rgba(255,255,255,0.12)');
+  return (
+    <Pressable onPress={onPress} style={({ pressed }) => [styles.iconBtn, { backgroundColor: b, opacity: pressed ? 0.7 : 1 }, round && { borderRadius: 20 }]}>
+      <Icon name={icon} size={20} color={c} />
+      {!!badge && (
+        <View style={styles.dotBadge}><T w="bold" size={9} color="#fff" align="center">{badge}</T></View>
+      )}
+    </Pressable>
+  );
+};
 
 /* ---------- layout ---------- */
 export function Header({
   title, subtitle, onBack, right, children, bgImage,
 }: { title: string; subtitle?: string; onBack?: () => void; right?: ReactNode; children?: ReactNode; bgImage?: string }) {
   const insets = useSafeAreaInsets();
+  // شكل الهيدر من اختيار المالك: غامق ودهبي / أخضر / أبيض / دهبي — ولكل شاشة لونها لو المالك اختار
+  const [, bump] = useState(0);
+  useEffect(() => watchRoute(() => bump((x) => x + 1)), []);
+  const shape = currentShape();
+  const style = resolveHeader(routeName());
+  const pal = headerPalette(style);
+  const light = !bgImage && (style === 'light' || style === 'gold');
+  const bg = bgImage ? C.dark : pal.bg;
+  const titleColor = bgImage ? C.gold : pal.title;
+  const subColor = bgImage ? '#C9D8D2' : pal.sub;
   return (
-    <View style={[styles.header, { paddingTop: insets.top + 10, backgroundColor: C.dark }, !!bgImage && { overflow: 'hidden' }]}>
+    <LightHeader.Provider value={light}>
+    <View style={[styles.header, { paddingTop: insets.top + 10, backgroundColor: bg }, light && { borderBottomWidth: 1, borderBottomColor: pal.line }, !!bgImage && { overflow: 'hidden' }]}>
       {!!bgImage && (
         <>
           <Image source={{ uri: bgImage }} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} contentFit="cover" />
@@ -179,13 +204,14 @@ export function Header({
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         {onBack && <IconBtn icon="arrow-forward" onPress={onBack} />}
         <View style={{ flex: 1 }}>
-          <T w="black" size={19} color={C.gold} numberOfLines={1}>{title}</T>
-          {!!subtitle && <T size={12} color="#C9D8D2" numberOfLines={1}>{subtitle}</T>}
+          <T w="black" size={19} color={titleColor} numberOfLines={1}>{title}</T>
+          {!!subtitle && <T size={12} color={subColor} numberOfLines={1}>{subtitle}</T>}
         </View>
         {right}
       </View>
       {children}
     </View>
+    </LightHeader.Provider>
   );
 }
 
@@ -194,7 +220,16 @@ export const Screen = ({ children, style }: { children: ReactNode; style?: Style
 );
 
 export const Card = ({ children, style, onPress }: { children: ReactNode; style?: StyleProp<ViewStyle>; onPress?: () => void }) => {
-  const base = [styles.card, style];
+  // شكل الكروت من اختيار المالك: ظل ناعم / إطار رفيع / مسطّح — ولكل شاشة شكلها
+  const [, bump] = useState(0);
+  useEffect(() => watchRoute(() => bump((x) => x + 1)), []);
+  const look = resolveCards(routeName());
+  const lookStyle = look === 'line'
+    ? { shadowOpacity: 0, shadowRadius: 0, elevation: 0, borderWidth: 1, borderColor: C.line }
+    : look === 'flat'
+      ? { shadowOpacity: 0, shadowRadius: 0, elevation: 0, backgroundColor: 'transparent', borderWidth: 0 }
+      : null;
+  const base = [styles.card, lookStyle, style];
   if (onPress)
     return (
       <Pressable onPress={onPress} style={({ pressed }) => [...base, pressed && { opacity: 0.92, transform: [{ scale: 0.99 }] }]}>

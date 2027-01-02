@@ -90,7 +90,7 @@ const ago = (t: number) => { const m = Math.max(0, Math.round((Date.now() - t) /
 
 /** Inside the order screen: appears once a courier has the order, then follows him live until delivery.
  *  Customer and courier see the same road line (shop → home), the travelled part in green, the time left, the distance and the arrival time. */
-export function OrderMapCard({ orderId, active, role, courierName, courierPhone }: { orderId: string; active: boolean; role: string; courierName?: string; courierPhone?: string }) {
+export function OrderMapCard({ orderId, active, role, courierName, courierPhone, compact }: { orderId: string; active: boolean; role: string; courierName?: string; courierPhone?: string; compact?: boolean }) {
   const [t, setT] = useState<OrderTracking | null>(null);
   const [full, setFull] = useState<RouteRes | null>(null);
   const [live, setLive] = useState<RouteRes | null>(null);
@@ -135,6 +135,7 @@ export function OrderMapCard({ orderId, active, role, courierName, courierPhone 
     lines.push({ kind: 'todo', pts: live ? [[t.courier.lat, t.courier.lng], ...live.pts] : [[t.courier.lat, t.courier.lng], [target.lat, target.lng]] });
   }
 
+  if (compact) return <MapView markers={markers} lines={lines} fitKey={fit} height={188} focus={t.dest ? { lat: t.dest.lat, lng: t.dest.lng } : null} />;
   const fresh = !!t.courier && t.courier.fresh;
   const min = fresh ? (live ? live.min : t.etaMin) : null;
   const dist = fresh ? (live ? live.km : t.distanceKm) : null;

@@ -306,6 +306,12 @@ export interface Settings {
   delivery?: { mode: 'region' | 'km' | 'courier'; perKm: number; min: number; max: number; factor: number; courierMin?: number; courierMax?: number; vehiclesOn?: boolean }; // delivery price by area or by kilometre
   map?: { enabled: boolean; required: boolean }; // owner switch: maps + live location, and whether a delivery pin is required
   theme?: string; // colour theme picked by the owner
+  homeTheme?: string;
+  banners?: { id: string; slot: 'hero' | 'makers'; title: string; sub: string; btn?: string; active: boolean; screens: string[]; v: number }[];
+  homeTexts?: { chips?: { id: string; label: string; on: boolean; sort: number }[]; svc?: Record<string, string>; badges?: Record<string, string> } | null;
+  occasion?: { id: string; on: boolean; from: string; to: string; greeting: string; promo: string } | null;
+  panels?: { courier: string; provider: string } | null;
+  screens?: { header?: string; icons?: string; per?: Record<string, string>; cards?: string; cardsPer?: Record<string, string> } | null; // the shape the owner picked for the screens // the shape of the courier's and the shop's order lists // a seasonal look (رأس السنة / رمضان / العيد / عيد أطلب أبيس): by hand or between two dates // the customer home design the owner picked (see components/HomeThemes.tsx); empty = the current home
   features?: Record<string, boolean>; // the owner's feature switches
   privacy?: { on: boolean; minutes: number }; // shops/couriers lose the customer's data this long after delivery
   ui?: { phone: number; desktop: number }; // interface size picked by the owner (1 = original)

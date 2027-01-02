@@ -19,7 +19,7 @@ export interface TabDef {
   render: (go: (k: string) => void) => ReactNode;
 }
 
-export function TabHost({ tabs, initial }: { tabs: TabDef[]; initial?: string }) {
+export function TabHost({ tabs, initial, center }: { tabs: TabDef[]; initial?: string; center?: string }) {
   const insets = useSafeAreaInsets();
   const [active, setActive] = useState(initial || tabs[0].key);
   const [visited, setVisited] = useState<string[]>([initial || tabs[0].key]);
@@ -68,8 +68,24 @@ export function TabHost({ tabs, initial }: { tabs: TabDef[]; initial?: string })
           <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff', borderRadius: 30, padding: dock ? 8 : 6, gap: 4, ...shadow }}>
             {tabs.filter((t) => !t.hidden).map((t, i) => {
               const a = t.key === active;
+              // the centre tab (the cart in the owner's home themes) is a raised circle, the other tabs sit around it
+              if (center && t.key === center) {
+                return (
+                  <Pressable key={t.key} onPress={() => go(t.key)} style={{ width: 66, alignItems: 'center', marginTop: -24 }}>
+                    <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: C.green, alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: '#fff', ...shadow }}>
+                      <Icon name={t.icon} size={25} color="#fff" />
+                      {!!t.badge && (
+                        <View style={{ position: 'absolute', top: -3, right: -3, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: C.red, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 3 }}>
+                          <T w="bold" size={9.5} color="#fff" align="center">{t.badge}</T>
+                        </View>
+                      )}
+                    </View>
+                    <T w="bold" size={10.5} color={a ? C.dark : C.sub} align="center" style={{ marginTop: 2 }}>{t.label}</T>
+                  </Pressable>
+                );
+              }
               // the dock keeps the middle of the bar for the circle, so the four tabs sit on either side of it
-              const gap = dock && i === 2 ? <View key="dock-gap" style={{ width: DOCK_BUMP + 8 }} /> : null;
+              const gap = dock && !center && i === 2 ? <View key="dock-gap" style={{ width: DOCK_BUMP + 8 }} /> : null;
               return (
                 <React.Fragment key={t.key}>
                 {gap}

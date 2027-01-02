@@ -25,6 +25,12 @@ import { RidesTab, TripsAdminTab } from './adminExtra';
 import { apiAdminRideSummary, apiSetFeature } from '../lib/api';
 import { AddCourierSheet } from '../components/AddCourier';
 import { ThemePicker } from '../components/ThemePicker';
+import { HomeThemePicker } from '../components/HomeThemePicker';
+import { BannersEditor } from '../components/Banners';
+import { HomeTextsEditor } from '../components/HomeTexts';
+import { OccasionEditor } from '../components/Occasion';
+import { PanelShapeEditor } from '../components/PanelShape';
+import { ScreenShapeEditor } from '../components/ScreenShape';
 import { UiScaleCard } from '../components/UiScaleCard';
 import { PrivacyCard } from '../components/PrivacyCard';
 import { DeliveryModeCard } from '../components/DeliveryMode';
@@ -870,6 +876,12 @@ export function AdminSettingsScreen({ navigation }: any) {
         <MascotSettings />
       </Section>}
       {canTheme && <Section icon="color-palette" title="المظهر وحجم الواجهة" sub="لون التطبيق • حجم الخط والعناصر للموبايل والكمبيوتر">
+        <HomeThemePicker />
+        <BannersEditor />
+        <HomeTextsEditor />
+        <OccasionEditor />
+        <PanelShapeEditor />
+        <ScreenShapeEditor />
         <ThemePicker />
         <UiScaleCard />
       </Section>}

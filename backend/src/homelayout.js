@@ -4,6 +4,13 @@
  * the shape of each service icon and how the services are laid out (grid or one row you swipe).
  * Stored as one JSON object in app_settings.home_layout; an empty object = the original home, exactly as before.
  */
+const HOME_THEMES = ['green', 'green_rating', 'green_cream', 'gold', 'dark'];
+const OCCASIONS = ['newyear', 'ramadan', 'eid', 'abis'];
+const PANEL_SHAPES = ['classic', 'compact'];
+const SCREEN_HEADERS = ['dark', 'green', 'light', 'gold'];
+const ICON_SHAPES = ['square', 'round'];
+const CARD_SHAPES = ['soft', 'line', 'flat']; // how the courier's and the shop's order lists look // the seasonal looks the owner turns on by hand or by dates
+const BANNER_SCREENS = ['home', 'menu', 'cart', 'orders', 'profile']; // the screens an owner banner can appear on
 const SECTIONS = ['ads', 'today', 'favorites', 'announce', 'services', 'marketOffers', 'makers', 'market', 'rides', 'trips', 'active', 'errand', 'nearby', 'top'];
 const SHAPES = ['tile', 'rect', 'wide', 'round', 'text'];
 const MODES = ['grid', 'row'];
@@ -24,6 +31,92 @@ function cleanLayout(raw) {
   if (raw.hidden !== undefined) {
     if (!Array.isArray(raw.hidden) || raw.hidden.length > 60) return null;
     out.hidden = [...new Set(raw.hidden.filter(okId))];
+  }
+  if (raw.theme !== undefined) { // the home design the owner picked (components/HomeThemes.tsx); empty = the current home
+    if (typeof raw.theme !== 'string' || raw.theme.length > 24) return null;
+    if (raw.theme && !HOME_THEMES.includes(raw.theme)) return null;
+    out.theme = raw.theme;
+  }
+  if (raw.occasion !== undefined) { // a seasonal look (رأس السنة / رمضان / العيد / عيد أطلب أبيس): on by hand or between two dates
+    const o = raw.occasion;
+    if (!o || typeof o !== 'object' || Array.isArray(o)) return null;
+    const day = v => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '');
+    out.occasion = {
+      id: typeof o.id === 'string' && OCCASIONS.includes(o.id) ? o.id : '',
+      on: !!o.on,
+      from: day(o.from),
+      to: day(o.to),
+      greeting: String(o.greeting || '').slice(0, 60),
+      promo: String(o.promo || '').slice(0, 90),
+    };
+  }
+  if (raw.panels !== undefined) { // the shape of the courier's and the shop's order lists
+    const pn = raw.panels;
+    if (!pn || typeof pn !== 'object' || Array.isArray(pn)) return null;
+    const pick = v => (PANEL_SHAPES.includes(v) ? v : '');
+    out.panels = { courier: pick(pn.courier), provider: pick(pn.provider) };
+  }
+  if (raw.screens !== undefined) {
+    const sc = raw.screens;
+    if (!sc || typeof sc !== 'object' || Array.isArray(sc)) return null;
+    out.screens = { header: SCREEN_HEADERS.includes(sc.header) ? sc.header : 'dark', icons: ICON_SHAPES.includes(sc.icons) ? sc.icons : 'square' };
+    if (sc.cards !== undefined) out.screens.cards = CARD_SHAPES.includes(sc.cards) ? sc.cards : 'soft';
+    if (sc.cardsPer && typeof sc.cardsPer === 'object' && !Array.isArray(sc.cardsPer)) {
+      const cp = {};
+      for (const k of Object.keys(sc.cardsPer).slice(0, 40)) { if (/^[A-Za-z]{1,24}$/.test(k) && CARD_SHAPES.includes(sc.cardsPer[k])) cp[k] = sc.cardsPer[k]; }
+      out.screens.cardsPer = cp;
+    }
+  }
+  if (raw.banners !== undefined) { // the owner's own banners: text, picture, on/off, and the screens each one shows on
+    if (!Array.isArray(raw.banners) || raw.banners.length > 6) return null;
+    const list = [];
+    for (const b of raw.banners) {
+      if (!b || typeof b !== 'object') return null;
+      const id = String(b.id || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 24);
+      if (!id) return null;
+      list.push({
+        id,
+        slot: b.slot === 'makers' ? 'makers' : 'hero',
+        title: String(b.title || '').slice(0, 60),
+        sub: String(b.sub || '').slice(0, 90),
+        btn: String(b.btn || '').slice(0, 24),
+        active: !!b.active,
+        screens: Array.isArray(b.screens) ? [...new Set(b.screens.filter((x) => BANNER_SCREENS.includes(x)))] : [],
+        v: Math.max(0, Math.floor(Number(b.v) || 0)),
+      });
+    }
+    out.banners = list;
+  }
+  if (raw.texts !== undefined) { // the words the customer reads on the home: chips, service lines, badges
+    const t = raw.texts;
+    if (!t || typeof t !== 'object' || Array.isArray(t)) return null;
+    const texts = {};
+    if (t.chips !== undefined) {
+      if (!Array.isArray(t.chips) || t.chips.length > 8) return null;
+      texts.chips = t.chips.map((c) => {
+        if (!c || typeof c !== 'object') return null;
+        const id = String(c.id || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 16);
+        if (!id) return null;
+        return { id, label: String(c.label || '').slice(0, 24), on: c.on !== false, sort: Math.max(0, Math.min(99, Math.floor(Number(c.sort) || 0))) };
+      }).filter(Boolean);
+    }
+    if (t.svc !== undefined) {
+      if (!t.svc || typeof t.svc !== 'object' || Array.isArray(t.svc)) return null;
+      texts.svc = {};
+      for (const k of Object.keys(t.svc).slice(0, 20)) {
+        if (!/^[a-z]{3,20}$/.test(k)) return null;
+        texts.svc[k] = String(t.svc[k] || '').slice(0, 40);
+      }
+    }
+    if (t.badges !== undefined) {
+      if (!t.badges || typeof t.badges !== 'object' || Array.isArray(t.badges)) return null;
+      texts.badges = {};
+      for (const k of Object.keys(t.badges).slice(0, 8)) {
+        if (!/^[a-z]{3,16}$/.test(k)) return null;
+        texts.badges[k] = String(t.badges[k] || '').slice(0, 24);
+      }
+    }
+    out.texts = texts;
   }
   if (raw.mode !== undefined) { if (!MODES.includes(raw.mode)) return null; out.mode = raw.mode; }
   if (raw.view !== undefined) { if (!VIEWS.includes(raw.view)) return null; out.view = raw.view; }
@@ -203,6 +296,29 @@ function register(app, { pool, auth, roles, asyncRoute, clearCaches }) {
     const { mascot, ...layout } = cur;
     res.json({ layout, mascot: publicMascot(mascot) });
   }));
+  // the picture of one owner banner (stored like the other site images, served with a version so the app can cache it)
+  app.get('/api/banner-image/:id', asyncRoute(async (req, res) => {
+    const id = String(req.params.id || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 24);
+    if (!id) return res.status(404).end();
+    const r = await pool.query('SELECT image, mime FROM site_images WHERE key=$1', [`banner_${id}`]);
+    if (!r.rowCount) return res.status(404).end();
+    res.set('Content-Type', r.rows[0].mime);
+    res.set('Cache-Control', req.query.v ? 'public, max-age=31536000, immutable' : 'public, max-age=300');
+    res.set('Cross-Origin-Resource-Policy', 'cross-origin');
+    res.send(r.rows[0].image);
+  }));
+  app.put('/api/admin/banner-image/:id', ...admin, asyncRoute(async (req, res) => {
+    const id = String(req.params.id || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 24);
+    if (!id) return res.status(400).json({ error: 'بانر غير معروف' });
+    const raw = String((req.body || {}).image || '');
+    const m = /^data:(image\/(?:jpeg|png));base64,([A-Za-z0-9+/=]+)$/.exec(raw);
+    if (!m || raw.length > 2600000) return res.status(400).json({ error: 'ارفع صورة صالحة (PNG أو JPG) بحجم أصغر' });
+    const r = await pool.query(
+      "INSERT INTO site_images(key, image, mime, updated_at) VALUES($1,$2,$3,NOW()) ON CONFLICT (key) DO UPDATE SET image=EXCLUDED.image, mime=EXCLUDED.mime, updated_at=NOW() RETURNING (EXTRACT(EPOCH FROM updated_at)*1000)::bigint AS v",
+      [`banner_${id}`, Buffer.from(m[2], 'base64'), m[1]]);
+    clearCaches();
+    res.json({ id, v: Number(r.rows[0].v) });
+  }));
   app.put('/api/admin/home-layout', ...admin, asyncRoute(async (req, res) => {
     const b = req.body || {};
     const cur = await readLayout();
@@ -223,4 +339,4 @@ function register(app, { pool, auth, roles, asyncRoute, clearCaches }) {
     res.json({ layout, mascot: publicMascot(mascot) });
   }));
 }
-module.exports = { cleanLayout, cleanMascot, publicMascot, DEFAULT_MASCOT, SECTIONS, SHAPES, MODES, VIEWS, SNOW_LEVELS, MASCOT_PLACEMENTS, MASCOT_FRAMES, register };
+module.exports = { OCCASIONS, PANEL_SHAPES, cleanLayout, cleanMascot, publicMascot, DEFAULT_MASCOT, SECTIONS, SHAPES, MODES, VIEWS, SNOW_LEVELS, MASCOT_PLACEMENTS, MASCOT_FRAMES, register };

@@ -2,9 +2,10 @@ import React, { useState } from 'react';
 import { View, FlatList, ScrollView, Pressable } from 'react-native';
 import { C, shadow } from '../lib/theme';
 import {
-  T, Icon, Toggle, Card, Btn, Header, Empty, Segmented, Stat, Appear, EmojiBubble, Sheet, Field, Chip, Pill, IconBubble, toast, confirmDialog, SectionTitle, IconBtn,
+  T, Icon, Toggle, Card, Btn, Header, Empty, Segmented, Stat, Appear, EmojiBubble, Sheet, Field, Chip, Pill, IconBubble, toast, confirmDialog, SectionTitle, IconBtn, openWhats,
 } from '../components/ui';
 import { OrderCard, ApptCard } from '../components/Cards';
+import { OrderRow } from '../components/OrderRow';
 import { MenuManager } from '../components/Menu';
 import { ClinicSetActions, ClinicModeCard } from '../components/ClinicSchedule';
 import { ShopChatInbox } from '../components/Chat';
@@ -15,8 +16,8 @@ import { ProviderLogo, ProductThumb, ProductPicture, LogoPicker } from '../compo
 import { ProviderFinanceCard, ProviderDaysCard } from '../components/Finance';
 import { useRC } from './customer';
 import { ProfileScreen } from './shared';
-import { useStore, useMe, orderAction, apptAction, saveProduct, deleteProduct, updateProvider, availableCouriers } from '../lib/store';
-import { TYPES, ORDER_STATUS, money, fmtDateTime, isToday, isoDay, SPECIALTIES, ALL_SLOTS, SPEC_EMOJI, isBooking, isMakerTpl, etaParts } from '../lib/format';
+import { useStore, useMe, orderAction, apptAction, saveProduct, deleteProduct, updateProvider, availableCouriers, refresh } from '../lib/store';
+import { TYPES, money, fmtDateTime, isToday, isoDay, SPECIALTIES, ALL_SLOTS, SPEC_EMOJI, isBooking, isMakerTpl, etaParts } from '../lib/format';
 import { Product, Provider } from '../lib/types';
 
 const useMyProvider = () => {
@@ -24,48 +25,39 @@ const useMyProvider = () => {
   const { db } = useStore();
   const mine = db.providers.filter((p) => p.ownerId === me.id);
   // a lab that belongs to a clinic shares its owner: the clinic's own screens always open on the clinic, never on its lab
-  return { me, db, prov: (mine.find((p) => !p.parentId) || mine[0])! };
+  // the shop can be missing for a moment (the catalog is still loading) or for good (the shop is not active):
+  // the screens below show that clearly instead of crashing
+  return { me, db, prov: (mine.find((p) => !p.parentId) || mine[0]) as Provider | undefined };
 };
 
-/** a clear screen for a shop that is not active (or not loaded yet): its state, plus its own orders read-only */
-export function ShopStateScreen({ me, db, prov }: { me?: any; db?: any; prov?: any }) {
-  const [show, setShow] = React.useState(false);
-  const state = prov && prov.status && prov.status !== 'active' ? prov.status : '';
-  const title = state === 'pending' ? 'متجرك قيد المراجعة' : state === 'suspended' ? 'متجرك موقوف' : state === 'rejected' ? 'طلب المتجر مرفوض' : 'بنجهّز بيانات متجرك…';
-  const body = state === 'pending'
-    ? 'طلبك وصلنا وهو تحت المراجعة. أول ما يتم التفعيل، متجرك يظهر للعملاء وتوصلك الطلبات هنا.'
-    : state === 'suspended'
-      ? 'المتجر موقوف دلوقتي ومش ظاهر للعملاء، ومش بيقدر يستقبل طلبات جديدة. كلّم الدعم عشان تعرف السبب ونرجّعه.'
-      : state === 'rejected'
-        ? 'مش قادرين نفعّل المتجر بالبيانات الحالية. كلّم الدعم عشان نراجع البيانات ونكمّل.'
-        : 'لحظات ويظهر متجرك هنا. لو الشاشة دي فضلت، اقفل التطبيق وافتحه تاني.';
-  const orders = ((db && db.orders) || []).filter((o: any) => prov && o.providerId === prov.id).sort((a: any, b: any) => b.createdAt - a.createdAt).slice(0, 30);
+const SHOP_STATE: Record<string, { title: string; body: string; icon: string; color: string }> = {
+  pending: { title: 'متجرك قيد المراجعة', body: 'طلبك وصلنا وهو تحت المراجعة. أول ما يتم التفعيل، متجرك يظهر للعملاء وتوصلك الطلبات هنا.', icon: 'hourglass', color: C.goldDeep },
+  rejected: { title: 'طلب المتجر مرفوض', body: 'مش قادرين نفعّل المتجر بالبيانات الحالية. تواصل مع الدعم عشان نراجع البيانات ونكمّل.', icon: 'close-circle', color: C.red },
+  suspended: { title: 'متجرك موقوف', body: 'المتجر موقوف دلوقتي ومش ظاهر للعملاء. تواصل مع الدعم عشان تعرف السبب ونرجّعه.', icon: 'pause-circle', color: C.red },
+};
+
+/** a clear screen for a shop that is not active yet (or not loaded yet) instead of a crash */
+export function ShopStateScreen({ me, db, prov }: { me: any; db: any; prov?: Provider }) {
+  const st = prov ? SHOP_STATE[prov.status] : undefined;
+  const title = st ? st.title : prov ? 'متجرك مش مفعّل' : 'بنجهّز بيانات متجرك…';
+  const body = st ? st.body : prov ? 'المتجر مش نشط دلوقتي. تواصل مع الدعم عشان نفعّله.' : 'لحظات ويظهر متجرك هنا. لو الشاشة دي فضلت، اضغط تحديث.';
+  const icon = st ? st.icon : prov ? 'alert-circle' : 'sync';
+  const color = st ? st.color : C.green;
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       <Header title="متجري" />
-      <ScrollView contentContainerStyle={{ padding: 20, gap: 12, alignItems: 'center' }}>
-        <View style={{ width: 74, height: 74, borderRadius: 24, backgroundColor: C.goldSoft, alignItems: 'center', justifyContent: 'center' }}>
-          <Icon name={state ? 'storefront' : 'sync'} size={34} color={C.goldDeep} />
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 12 }}>
+        <View style={{ width: 74, height: 74, borderRadius: 24, backgroundColor: color + '1A', alignItems: 'center', justifyContent: 'center' }}>
+          <Icon name={icon} size={34} color={color} />
         </View>
-        <T w="black" size={17} align="center">{title}</T>
+        <T w="black" size={17} align="center" color={C.text}>{title}</T>
         <T size={12.5} color={C.sub} align="center">{body}</T>
-        {!!orders.length && <Btn variant="soft" icon={show ? 'chevron-up' : 'receipt'} title={show ? 'إخفاء طلباتي' : `شوف طلباتي (${orders.length})`} onPress={() => setShow((v) => !v)} />}
-        {show && (
-          <View style={{ alignSelf: 'stretch', gap: 8, marginTop: 4 }}>
-            <T size={11} color={C.sub} align="center">قراءة فقط — مش متاح أي إجراء والمتجر مش نشط</T>
-            {orders.map((o: any) => (
-              <View key={o.id} style={{ backgroundColor: '#fff', borderRadius: 14, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 10, ...shadow }}>
-                <Icon name="receipt" size={18} color={C.goldDeep} />
-                <View style={{ flex: 1 }}>
-                  <T size={12} w="bold">طلب #{o.number} • {o.customerName || ''}</T>
-                  <T size={10} color={C.sub}>{money(o.total)} • {fmtDateTime(o.createdAt)}</T>
-                </View>
-                <T size={10.5} w="semi" color={C.sub}>{(ORDER_STATUS as any)[o.status]?.label || o.status}</T>
-              </View>
-            ))}
-          </View>
-        )}
-      </ScrollView>
+        <View style={{ flexDirection: 'row', gap: 10, marginTop: 6 }}>
+          <Btn variant="green" icon="refresh" title="تحديث" onPress={() => { refresh(); }} />
+          <Btn variant="soft" icon="headset" title="الدعم" onPress={() => openWhats(db.settings.supportPhone || '01004379508', 'مرحباً، بخصوص تفعيل المتجر')} />
+        </View>
+        {!!prov && <T size={10.5} color={C.sub} align="center" style={{ marginTop: 4 }}>اسم المتجر: {prov.name} • الحالة: {prov.status === 'pending' ? 'قيد المراجعة' : prov.status === 'suspended' ? 'موقوف' : prov.status}</T>}
+      </View>
     </View>
   );
 }
@@ -74,12 +66,16 @@ export function ShopStateScreen({ me, db, prov }: { me?: any; db?: any; prov?: a
 export function ProviderOrdersScreen({ navigation }: any) {
   const rc = useRC();
   const { me, db, prov } = useMyProvider();
+  // a shop that is not active can still read its orders, but it cannot act on them
+  const inactive = !!prov && prov.status !== 'active';
+  const st = prov ? (SHOP_STATE[prov.status] || { title: 'متجرك مش مفعّل', body: 'المتجر مش نشط دلوقتي. تواصل مع الدعم عشان نفعّله.', icon: 'alert-circle', color: C.green }) : { title: '', body: '', icon: 'alert-circle', color: C.green };
   const isClinic = isBooking(prov.type);
   const [seg, setSeg] = useState(isClinic ? 'pending' : 'new');
   const [rxFor, setRxFor] = useState<any>(null);
   const couriers = db.couriersOnline ?? availableCouriers(db).length;
 
   const orders = db.orders.filter((o) => o.providerId === prov.id).sort((a, b) => b.createdAt - a.createdAt);
+  const compact = (((db.settings as any).panels || {}).provider || 'compact') === 'compact';
   const appts = db.appointments.filter((a) => a.providerId === prov.id).sort((a, b) => b.createdAt - a.createdAt);
 
   const groups: Record<string, (o: any) => boolean> = {
@@ -125,6 +121,15 @@ export function ProviderOrdersScreen({ navigation }: any) {
           )}
         </View>
       </Header>
+      {inactive && (
+        <View style={{ margin: 16, marginBottom: 0, backgroundColor: st.color + '14', borderRadius: 16, padding: 12, flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
+          <Icon name={st.icon} size={20} color={st.color} />
+          <View style={{ flex: 1, gap: 2 }}>
+            <T size={12.5} w="black" color={st.color}>{st.title}</T>
+            <T size={10.5} color={C.sub}>{st.body}</T>
+          </View>
+        </View>
+      )}
       <View style={{ padding: 16, paddingBottom: 4 }}>
         {isClinic ? (
           <Segmented value={seg} onChange={setSeg} options={[
@@ -176,24 +181,35 @@ export function ProviderOrdersScreen({ navigation }: any) {
           data={orders.filter(groups[seg])}
           keyExtractor={(o) => o.id}
           refreshControl={rc}
-          contentContainerStyle={{ padding: 16, gap: 12 }}
+          contentContainerStyle={{ padding: compact ? 12 : 16, gap: compact ? 7 : 12 }}
           ListHeaderComponent={prov.type === 'pharmacy' ? <PharmacyRxInbox compact /> : null}
           ListEmptyComponent={<Empty icon="receipt" title="لا توجد طلبات هنا" text="ستظهر الطلبات الجديدة فور وصولها من العملاء" />}
-          renderItem={({ item, index }) => (
+          renderItem={({ item, index }) => compact ? (
+            <Appear i={Math.min(index, 8)}>
+              <OrderRow
+                o={item}
+                perspective="provider"
+                onPress={() => navigation.navigate('OrderDetail', { id: item.id })}
+                right={!inactive && item.status === 'pending' && !item.request && !isMakerTpl(item.providerType)
+                  ? <Btn size="sm" variant="green" title="قبول" onPress={() => { orderAction(item.id, 'accept', me); toast('تم قبول الطلب'); }} />
+                  : <Btn size="sm" variant="soft" title="تفاصيل" onPress={() => navigation.navigate('OrderDetail', { id: item.id })} />}
+              />
+            </Appear>
+          ) : (
             <Appear i={index}>
               <OrderCard o={item} perspective="provider" onPress={() => navigation.navigate('OrderDetail', { id: item.id })}>
                 <QuoteButtons o={item} />
                 <MakerOrderButtons o={item} />
-                {item.status === 'pending' && !item.request && !isMakerTpl(item.providerType) && (
-                  <View style={{ flexDirection: 'row', gap: 8 }}>
-                    <Btn small variant="green" icon="checkmark" title="قبول الطلب" style={{ flex: 2 }} onPress={() => { orderAction(item.id, 'accept', me); toast('تم قبول الطلب'); }} />
-                    <Btn small variant="danger" icon="close" title="رفض" style={{ flex: 1 }} onPress={() => confirmDialog({ title: 'رفض الطلب؟', danger: true, confirmText: 'رفض', onConfirm: () => { orderAction(item.id, 'reject', me, 'تعذر على المتجر تنفيذ الطلب'); toast('تم رفض الطلب'); } })} />
+                {!inactive && item.status === 'pending' && !item.request && !isMakerTpl(item.providerType) && (
+                  <View style={{ gap: 8 }}>
+                    <Btn size="lg" variant="green" icon="checkmark-circle" title="قبول الطلب" onPress={() => { orderAction(item.id, 'accept', me); toast('تم قبول الطلب'); }} />
+                    <Btn size="sm" variant="soft" icon="close" title="رفض الطلب" onPress={() => confirmDialog({ title: 'رفض الطلب؟', danger: true, confirmText: 'رفض', onConfirm: () => { orderAction(item.id, 'reject', me, 'تعذر على المتجر تنفيذ الطلب'); toast('تم رفض الطلب'); } })} />
                   </View>
                 )}
-                {item.status === 'accepted' && (
-                  <View style={{ flexDirection: 'row', gap: 8 }}>
-                    <Btn small icon="bag-check" title="الطلب جاهز للاستلام" style={{ flex: 2 }} onPress={() => { orderAction(item.id, 'ready', me); toast('تم إبلاغ المندوب بجاهزية الطلب'); }} />
-                    <Btn small variant="danger" icon="close" title="اعتذار" style={{ flex: 1 }} onPress={() => confirmDialog({ title: 'الاعتذار عن الطلب؟', message: 'سيتم إلغاء الطلب وإبلاغ العميل.', danger: true, confirmText: 'اعتذار', onConfirm: () => { orderAction(item.id, 'cancel', me); toast('تم إلغاء الطلب'); } })} />
+                {!inactive && item.status === 'accepted' && (
+                  <View style={{ gap: 8 }}>
+                    <Btn size="lg" variant="green" icon="bag-check" title="الطلب جاهز للاستلام" onPress={() => { orderAction(item.id, 'ready', me); toast('تم إبلاغ المندوب بجاهزية الطلب'); }} />
+                    <Btn size="sm" variant="soft" icon="close" title="اعتذار عن الطلب" onPress={() => confirmDialog({ title: 'الاعتذار عن الطلب؟', message: 'سيتم إلغاء الطلب وإبلاغ العميل.', danger: true, confirmText: 'اعتذار', onConfirm: () => { orderAction(item.id, 'cancel', me); toast('تم إلغاء الطلب'); } })} />
                   </View>
                 )}
               </OrderCard>
@@ -241,8 +257,8 @@ function ChoicesEditor({ title, hint, rows, onChange, priceOptional }: { title: 
 
 export function ProviderCatalogScreen() {
   const rc = useRC();
-  const { db, prov } = useMyProvider();
-  const isClinic = isBooking(prov.type);
+  const { me, db, prov } = useMyProvider();
+  const isClinic = isBooking(prov?.type);
   const items = db.products.filter((p) => p.providerId === prov.id);
   const [sheet, setSheet] = useState(false);
   const [editing, setEditing] = useState<Product | null>(null);
@@ -372,11 +388,11 @@ export function ProviderCatalogScreen() {
 export function ProviderInvoicesScreen({ navigation }: any) {
   const rc = useRC();
   const { me, db, prov } = useMyProvider();
-  const isClinic = isBooking(prov.type);
+  const isClinic = isBooking(prov?.type);
   const list = db.invoices
-    .filter((i) => (i.kind === 'booking' ? i.ownerId === me.id : i.parts.some((p) => p.providerId === prov.id)))
+    .filter((i) => (i.kind === 'booking' ? i.ownerId === me.id : i.parts.some((p) => p.providerId === prov?.id)))
     .sort((a, b) => b.createdAt - a.createdAt);
-  const amount = (i: (typeof list)[0]) => (i.kind === 'booking' ? i.total : i.parts.filter((p) => p.providerId === prov.id).reduce((s, p) => s + p.subtotal + p.deliveryFee, 0));
+  const amount = (i: (typeof list)[0]) => (i.kind === 'booking' ? i.total : i.parts.filter((p) => p.providerId === prov?.id).reduce((s, p) => s + p.subtotal + p.deliveryFee, 0));
   const total = list.reduce((s, i) => s + amount(i), 0);
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
@@ -412,7 +428,7 @@ export function ProviderInvoicesScreen({ navigation }: any) {
 
 /* ---------------- Profile ---------------- */
 export function ProviderProfileScreen({ navigation }: any) {
-  const { prov, db } = useMyProvider();
+  const { me, prov, db } = useMyProvider();
   const [sheet, setSheet] = useState(false);
   const [name, setName] = useState(prov.name);
   const [desc, setDesc] = useState(prov.desc);

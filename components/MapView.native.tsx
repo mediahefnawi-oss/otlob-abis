@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { mapHtml, MapMarker, MapLine } from '../lib/mapHtml';
 
 /** Phone: the Leaflet page inside a WebView (react-native-webview is added by the APK build). */
-export default function MapView({ markers, lines, fitKey, height = 220, pickable, onPick, focus }: { focus?: { lat: number; lng: number } | null; markers: MapMarker[]; lines?: MapLine[]; fitKey?: string | number; height?: number; pickable?: boolean; onPick?: (p: { lat: number; lng: number }) => void }) {
+export default function MapView({ markers, lines, fitKey, height = 220, pickable, onPick, onTap, focus }: { focus?: { lat: number; lng: number } | null; markers: MapMarker[]; lines?: MapLine[]; fitKey?: string | number; height?: number; pickable?: boolean; onPick?: (p: { lat: number; lng: number }) => void; onTap?: (id: string) => void }) {
   const WebView = require('react-native-webview').WebView;
   const ref = useRef<any>(null);
   const lastFit = useRef(fitKey);
@@ -17,7 +17,7 @@ export default function MapView({ markers, lines, fitKey, height = 220, pickable
       <WebView
         ref={ref} originWhitelist={['*']} source={{ html: first.current, baseUrl: 'https://otlobabis.com' }} javaScriptEnabled domStorageEnabled
         nestedScrollEnabled setSupportMultipleWindows={false}
-        onMessage={(e: any) => { try { const d = JSON.parse(e.nativeEvent.data); if (d.picked && onPick) onPick(d.picked); } catch { /* not ours */ } }}
+        onMessage={(e: any) => { try { const d = JSON.parse(e.nativeEvent.data); if (d.picked && onPick) onPick(d.picked); if (d.tapped && onTap) onTap(d.tapped); } catch { /* not ours */ } }}
         style={{ backgroundColor: '#E9EEE8' }}
       />
     </View>

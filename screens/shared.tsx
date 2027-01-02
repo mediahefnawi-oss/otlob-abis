@@ -250,15 +250,15 @@ const idx = (() => { const i = FLOW.indexOf(o.status); return i >= 0 ? i : o.sta
               <QuoteButtons o={o} />
               <MakerOrderButtons o={o} />
               {o.status === 'pending' && (!isRequest || me.role === 'admin') && !isMakerTpl(o.providerType) && (
-                <View style={{ flexDirection: 'row', gap: 10 }}>
-                  <Btn title="قبول الطلب" icon="checkmark" variant="green" style={{ flex: 1 }} onPress={() => act('accept')} />
-                  <Btn title="رفض" icon="close" variant="danger" style={{ flex: 1 }} onPress={() => confirmDialog({ title: 'رفض الطلب؟', message: 'سيتم إبلاغ العميل برفض الطلب', danger: true, confirmText: 'رفض', onConfirm: () => act('reject', 'تعذر على المتجر تنفيذ الطلب') })} />
+                <View style={{ gap: 8 }}>
+                  <Btn size="lg" title="قبول الطلب" icon="checkmark-circle" variant="green" onPress={() => act('accept')} />
+                  <Btn size="sm" title="رفض الطلب" icon="close" variant="soft" onPress={() => confirmDialog({ title: 'رفض الطلب؟', message: 'سيتم إبلاغ العميل برفض الطلب', danger: true, confirmText: 'رفض', onConfirm: () => act('reject', 'تعذر على المتجر تنفيذ الطلب') })} />
                 </View>
               )}
-              {o.status === 'accepted' && !isCustom && <Btn title="الطلب جاهز للاستلام" icon="bag-check" onPress={() => act('ready')} />}
+              {o.status === 'accepted' && !isCustom && <Btn size="lg" title="الطلب جاهز للاستلام" icon="bag-check" variant="green" onPress={() => act('ready')} />}
             </>
           )}
-          {iAmCourier && !o.courierId && ['accepted', 'ready'].includes(o.status) && <Btn title="قبول التوصيل" icon="bicycle" onPress={() => act('courier_accept')} />}
+          {iAmCourier && !o.courierId && ['accepted', 'ready'].includes(o.status) && <Btn size="lg" title="قبول التوصيل" icon="bicycle" variant="green" onPress={() => act('courier_accept')} />}
           {((iAmCourier && mine) || adminErrand) && isCustom && ['accepted', 'ready', 'quoted'].includes(o.status) && o.errandQuote !== 'approved' && <ErrandQuoteButton o={o} />}
           {me.role === 'admin' && o.status === 'quoted' && <Btn title="وافق على الفاتورة بدل العميل" icon="checkmark-circle" variant="green" onPress={() => confirmDialog({ title: 'الموافقة بدل العميل؟', message: `الإجمالي ${money(o.total)}. هيكمل الطلب على إنه العميل وافق.`, confirmText: 'موافق', onConfirm: () => act('approve_quote') })} />}
           {iAmCourier && mine && <CourierFeeButton o={o} />}

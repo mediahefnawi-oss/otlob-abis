@@ -293,26 +293,23 @@ export function MascotOnHeader({ headerH, width, onSpot }: { headerH: number; wi
  * The 'row' placement: she stands beside the search field on the same row and the field gets shorter for her.
  * Rendered by the home screen around its own search bar; null in every other placement.
  */
-export function MascotBesideSearch({ children, onSpot }: { children: React.ReactNode; onSpot?: (s: { x: number; y: number } | null) => void }) {
+export function MascotBesideSearch({ children, onSpot, slotId }: { children: React.ReactNode; onSpot?: (s: { x: number; y: number } | null) => void; slotId?: string }) {
   const { placement, size, enabled } = useMascotCfg();
   const holder = useRef<View>(null);
   const place = () => {
     if (!onSpot) return;
     // the slot can exist before the header has its final size: a measurement taken then puts her in the wrong place,
     // so a spot is only accepted once it looks like a real row position, and it is re-taken after layout and on resize
-    const take = (s: { x: number; y: number } | null) => { if (s && s.y > 20 && s.x >= 0) onSpot(s); };
+    const take = (s: { x: number; y: number } | null) => { if (s && s.y > -5 && s.x >= 0) onSpot(s); };
     if (Platform.OS === 'web') {
-      const el = document.querySelector('[data-testid="mascot-slot-row"]');
+      // the row exists twice while it is stuck to the top: the pinned copy is the one on screen, so it wins
+      const el = document.querySelector('[data-testid="mascot-slot-row"]') || document.querySelector('[data-testid="mascot-slot-row-inline"]');
       if (el) {
         const r = el.getBoundingClientRect();
         if (r.width > 0) {
-          // how far the page and every list above her are scrolled right now: added back, the measurement is the spot
-          // she rests in when everything is at the top, whatever the scroll happens to be at the moment she is measured
-          let scrolled = 0;
-          let n: any = el.parentElement;
-          while (n && n !== document.body) { scrolled += n.scrollTop || 0; n = n.parentElement; }
-          scrolled += window.scrollY || 0;
-          take({ x: Math.round(r.left), y: Math.round(r.top + scrolled) });
+          // the spot is where the row is on the screen right now, not where it started: the row scrolls with the page
+          // until it sticks to the top, and she stands beside it the whole way
+          take({ x: Math.round(r.left), y: Math.round(r.top) });
           return;
         }
       }
@@ -326,10 +323,11 @@ export function MascotBesideSearch({ children, onSpot }: { children: React.React
     const t1 = setTimeout(place, 250), t2 = setTimeout(place, 800), t3 = setTimeout(place, 1800);
     // scrolling never hides her: it only gives the slot another chance to be measured if it ever was not
     let tick: any = null;
-    const onScroll = () => { if (tick) return; tick = setTimeout(() => { tick = null; place(); }, 200); };
+    // every frame of the scroll: she is standing beside the row, so she has to move with it, not 200ms behind it
+    const onScroll = () => { if (tick) return; tick = requestAnimationFrame(() => { tick = null; place(); }); };
     if (Platform.OS === 'web' && typeof document !== 'undefined') document.addEventListener('scroll', onScroll, true);
     return () => {
-      clearTimeout(t1); clearTimeout(t2); clearTimeout(t3); if (tick) clearTimeout(tick);
+      clearTimeout(t1); clearTimeout(t2); clearTimeout(t3); if (tick) cancelAnimationFrame(tick);
       if (Platform.OS === 'web' && typeof document !== 'undefined') document.removeEventListener('scroll', onScroll, true);
     };
   }, [enabled, placement, size, winW]);
@@ -342,7 +340,7 @@ export function MascotBesideSearch({ children, onSpot }: { children: React.React
       <View style={{ width: w + 8, height: 1 }}>
         {/* her exact box, invisible: the layer draws her, but the header still holds the same space and this is the
             reference point that is measured, so her resting spot is the one she always had */}
-        <View ref={holder} testID="mascot-slot-row" onLayout={place} pointerEvents="none" style={{ position: 'absolute', left: 0, bottom: -4, width: w, height: size }} />
+        <View ref={holder} testID={slotId || 'mascot-slot-row'} onLayout={place} pointerEvents="none" style={{ position: 'absolute', left: 0, bottom: -4, width: w, height: size }} />
       </View>
       <View style={{ flex: 1 }}>{children}</View>
     </View>
@@ -357,6 +355,40 @@ export function MascotBesideSearch({ children, onSpot }: { children: React.React
 export function MascotLayer({ spot, staff }: { spot: { x: number; y: number } | null; staff?: boolean }) {
   const { size, frame, enabled, drag, stay, staySec } = useMascotCfg();
   const { width: winW, height: winH } = useWindowDimensions();
+  const layerRef = useRef<any>(null);
+  // web: the layer is pinned straight to the document with inline styles too, so no wrapper above her — a transform,
+  // a scroll container, a stacking context — can ever carry her with the page. She moves by his finger only.
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const el: any = layerRef.current;
+    if (!el || !el.style) return;
+    el.style.position = 'fixed';
+    el.style.top = '0';
+    el.style.left = '0';
+    el.style.right = '0';
+    el.style.bottom = '0';
+    el.style.zIndex = '2147483000';
+  });
+  // on a phone the browser's own address bar slides away as he scrolls: the visual viewport moves under a fixed element,
+  // so she would drift up and down with the bar while her layout spot never changed. This keeps her glued to what he
+  // actually sees, so she is still in every frame.
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+    const vv: any = (window as any).visualViewport;
+    if (!vv) return;
+    const pin = () => {
+      const el: any = layerRef.current;
+      if (!el || !el.style) return;
+      const dy = Math.round(Number(vv.offsetTop) || 0);
+      const dx = Math.round(Number(vv.offsetLeft) || 0);
+      el.style.transform = dy || dx ? `translate(${dx}px, ${dy}px)` : '';
+    };
+    pin();
+    vv.addEventListener('scroll', pin);
+    vv.addEventListener('resize', pin);
+    window.addEventListener('scroll', pin, { passive: true });
+    return () => { vv.removeEventListener('scroll', pin); vv.removeEventListener('resize', pin); window.removeEventListener('scroll', pin); };
+  }, []);
   if (!enabled || !spot) return null;
   // the staff screens: the empty corner above the tab bar, clear of the profile strip and the numbers
   if (staff) spot = { x: 10, y: Math.max(120, winH - Math.round(size) - 150) };
@@ -372,13 +404,12 @@ export function MascotLayer({ spot, staff }: { spot: { x: number; y: number } | 
     minY: -Math.max(0, top - edge),
     maxY: Math.max(0, winH - (top + h) - edge),
   };
-  // She stays where she is: fixed on the screen for as long as the home is up, never faded out with the header, never
-  // brought back by a scroll, and moved by nothing but his finger (leaving the home screen is decided above, by the
-  // active tab). On the web the layer is portalled into <body> and pinned to the viewport, so no wrapper above her can
-  // become her containing block. Nothing writes a transform to it either: the browser's own fixed positioning is the
-  // only thing that places it, so no correction can build up and carry her down the page as he scrolls.
+  // She stands on the header and the header itself is pinned to the top of the screen, so the page scrolls under both of
+  // them: she keeps her exact spot, is never carried down over a card, and moves by nothing but his finger. Leaving the
+  // home screen is decided above, by the active tab. On the web the layer is portalled into <body> and pinned to the
+  // viewport, so no wrapper above her can become her containing block.
   const layer = (
-    <View pointerEvents="box-none" style={{ position: (Platform.OS === 'web' ? 'fixed' : 'absolute') as any, left: 0, right: 0, top: 0, bottom: 0, overflow: 'hidden', zIndex: 40 }}>
+    <View ref={layerRef} pointerEvents="box-none" style={{ position: (Platform.OS === 'web' ? 'fixed' : 'absolute') as any, left: 0, right: 0, top: 0, bottom: 0, overflow: 'hidden', zIndex: 40 }}>
       <View style={{ position: 'absolute', left, top }}>
         <Her size={size} frame={frame} bounds={bounds} onSay={say} drag={drag} stay={stay} staySec={staySec} />
       </View>

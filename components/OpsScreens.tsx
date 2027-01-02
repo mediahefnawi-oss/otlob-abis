@@ -4,7 +4,7 @@ import { useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ScrollView } from './KScroll';
 import { C, R, shadow } from '../lib/theme';
-import { T, Icon, Card, Btn, Header, Logo, Sheet, Field, IconBubble, Pill, SectionTitle, openWhats, callPhone, toast, confirmDialog } from './ui';
+import { T, Icon, Card, Btn, Header, Logo, Sheet, Field, IconBubble, Pill, SectionTitle, Toggle, openWhats, callPhone, toast, confirmDialog } from './ui';
 import { money, ORDER_STATUS, fmtDateTime, isToday } from '../lib/format';
 import { useStore, useMe, setAvailable, orderAction, updateProvider, updateProfile, changePassword, switchMode, logout } from '../lib/store';
 import { pushState, openPushSettings } from '../lib/push';
@@ -12,6 +12,11 @@ import { OrderMapCard } from './Location';
 import { locationPermission, getPosition, openLocationSettings, type LocPerm } from '../lib/location';
 import { OrderActionsBlock } from './OrderActions';
 import { FeeApprovalCard, VehicleChangeCard } from './Delivery';
+import { CourierPhotoCard } from './CourierPhoto';
+import { ProviderFinanceCard, ProviderDaysCard } from './Finance';
+import { RegionPicker } from './Regions';
+import { useInstallVisible } from '../lib/installApp';
+import { useInstall } from './InstallApp';
 import { RateOrderCard } from './Ratings';
 
 /* ------------------------------------------------------------------ */
@@ -63,6 +68,18 @@ function distOf(o: any) {
   const d = km != null ? `${Number(km).toFixed(1)} كم` : 'المسافة —';
   const t = mins != null ? `${Math.round(Number(mins))} دقيقة` : 'الوقت —';
   return `${d} · ${t}`;
+}
+
+/** Distance and time as separate chips. The preview demo build has no live tracking, so it shows steady demo numbers. */
+const OPS_DEMO = process.env.EXPO_PUBLIC_OPS_DEMO === '1';
+function kmOf(o: any) {
+  const km = o.distanceKm ?? o.km ?? (OPS_DEMO ? 1.2 + (Number(o.number || 0) % 5) * 0.4 : null);
+  return km != null ? `${Number(km).toFixed(1)} كم` : '';
+}
+function distLine(o: any) { const k = kmOf(o), m = minsOf(o); return k && m ? `${k} · ${m}` : distOf(o); }
+function minsOf(o: any) {
+  const m = o.etaMinutes ?? o.eta ?? (OPS_DEMO ? 5 + (Number(o.number || 0) % 4) * 2 : null);
+  return m != null ? `${Math.round(Number(m))} دقيقة` : '';
 }
 
 /** Seven steps with the time each one happened — the same tracker the customer sees. */
@@ -127,18 +144,13 @@ function trackerHead(o: any, role: 'courier' | 'provider') {
 
 /** The header of the ops screens, in the mockup shape: on the home it is the role pill with the logo, then the
  *  greeting with the avatar; on every other screen it is the title with a «رجوع» pill on the other side. */
-function OpsTop({ role, title, subtitle, onBack, pill, home }: { role: 'courier' | 'provider'; title: string; subtitle?: string; onBack?: () => void; pill?: string; home?: boolean }) {
+function OpsTop({ role, title, subtitle, onBack, pill, home, state, onAccount }: { role: 'courier' | 'provider'; title: string; subtitle?: string; onBack?: () => void; pill?: string; home?: boolean; state?: boolean; onAccount?: () => void }) {
   const me = useMe()!;
   const insets = useSafeAreaInsets();
   const box: any = { backgroundColor: C.dark, paddingTop: insets.top + 10, paddingHorizontal: 16, paddingBottom: 16, borderBottomLeftRadius: 26, borderBottomRightRadius: 26 };
   // the gold arc under the dark header, like the approved mockup
   const arc = <View style={{ height: 14, marginTop: -10, backgroundColor: C.gold, borderTopLeftRadius: 260, borderTopRightRadius: 260 }} />;
   const chip: any = { flexDirection: 'row', alignItems: 'center', gap: 5, borderWidth: 1, borderColor: 'rgba(242,181,29,0.45)', backgroundColor: 'rgba(242,181,29,0.14)', borderRadius: 999, paddingHorizontal: 11, paddingVertical: 6 };
-  const avatar = (
-    <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: C.gold, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: 'rgba(255,255,255,0.35)' }}>
-      <T w="black" size={16} color={C.dark}>{(me?.name || '؟').slice(0, 1)}</T>
-    </View>
-  );
   if (!home) {
     return (
       <View>
@@ -157,30 +169,27 @@ function OpsTop({ role, title, subtitle, onBack, pill, home }: { role: 'courier'
       </View>
     );
   }
+  // v4: one thin 64px bar — small logo, the name, the state as a small dot line, the account circle on the left
   return (
-    <View>
-    <View style={box}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-        <View style={chip}>
-          <Icon name="swap-horizontal" size={12} color={C.gold} />
-          <T w="black" size={11} color={C.gold}>{pill || (role === 'courier' ? 'مندوب' : 'مقدم خدمة')}</T>
+    <View style={{ backgroundColor: C.dark, paddingTop: insets.top }}>
+      <View style={{ height: 64, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 14, gap: 10 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9, flex: 1 }}>
+          <Logo width={60} />
+          <View style={{ flex: 1 }}>
+            <T w="black" size={13} color="#fff" numberOfLines={1}>{title}</T>
+            {!!subtitle && (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 1 }}>
+                <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: state === false ? '#C98F0A' : '#35C77B' }} />
+                <T size={10} color="#B9CFC3" numberOfLines={1} style={{ flex: 1 }}>{subtitle}</T>
+              </View>
+            )}
+          </View>
         </View>
-        <Logo width={100} />
+        <Pressable onPress={onAccount} style={{ width: 30, height: 30, borderRadius: 15, borderWidth: 1, borderColor: '#2E5B49', alignItems: 'center', justifyContent: 'center' }}>
+          <Icon name="person-outline" size={14} color="#E7C86A" />
+        </Pressable>
       </View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginTop: 10 }}>
-        <View style={{ flex: 1, gap: 2 }}>
-          <T w="black" size={15} color="#fff" numberOfLines={1}>{title}</T>
-          {!!subtitle && (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-              <Icon name="location" size={11} color="rgba(255,255,255,0.72)" />
-              <T size={11} color="rgba(255,255,255,0.72)" numberOfLines={1}>{subtitle}</T>
-            </View>
-          )}
-        </View>
-        {avatar}
-      </View>
-    </View>
-    {arc}
+      <View style={{ height: 3, backgroundColor: C.gold }} />
     </View>
   );
 }
@@ -210,7 +219,7 @@ function OpsProfileCard({ role, mineCount, name }: { role: 'courier' | 'provider
           )}
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 2 }}>
-          <T size={11} color={C.sub}>{orders} طلب</T>
+          <T size={11} color={C.sub}>{orders} طلب{today.length ? ` · ${today.length} النهاردة` : ''}</T>
           <T size={11} color={C.sub}>{role === 'courier' ? 'أرباح النهاردة' : 'مبيعات النهاردة'} <T w="black" size={11} color={C.green}>{money(todaySum)}</T></T>
         </View>
       </View>
@@ -254,7 +263,7 @@ function OpsMapCard({ o, role, tall }: { o: any; role: 'courier' | 'provider'; t
   return (
     <View style={[{ borderRadius: 18, overflow: 'hidden', backgroundColor: '#EEEDE6', height: tall ? 190 : 168, borderWidth: 1, borderColor: C.line }, shadow]}>
       {on && o ? (
-        <OrderMapCard orderId={o.id} active={!!o.courierId && !['delivered', 'cancelled', 'rejected', 'unavailable'].includes(o.status)} role={role === 'courier' ? 'courier' : 'provider'} courierName={courier?.name || o.courierName} courierPhone={courier?.phone || o.courierPhone} />
+        <OrderMapCard compact orderId={o.id} active={!!o.courierId && !['delivered', 'cancelled', 'rejected', 'unavailable'].includes(o.status)} role={role === 'courier' ? 'courier' : 'provider'} courierName={courier?.name || o.courierName} courierPhone={courier?.phone || o.courierPhone} />
       ) : (
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 5, paddingHorizontal: 24 }}>
           <Icon name="location-outline" size={26} color="#B4741A" />
@@ -273,7 +282,7 @@ function OpsMapCard({ o, role, tall }: { o: any; role: 'courier' | 'provider'; t
       {!!o && on && (
         <View style={{ position: 'absolute', bottom: 10, left: 10, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(255,255,255,0.96)', borderRadius: 999, paddingHorizontal: 11, paddingVertical: 6 }}>
           <Icon name="navigate" size={12} color={C.green} />
-          <T w="black" size={11} color={C.dark3}>{distOf(o)}</T>
+          <T w="black" size={11} color={C.dark3}>{[kmOf(o), minsOf(o)].filter(Boolean).join(' · ') || distOf(o)}</T>
         </View>
       )}
     </View>
@@ -299,15 +308,18 @@ function OpsAvailBar({ role = 'courier' }: { role?: 'courier' | 'provider' }) {
       toast(!on ? 'المحل فتح لاستقبال الطلبات' : 'المحل اتقفل');
     }
   };
+  const title = role === 'courier' ? (on ? 'متاح للطلبات' : 'مش متاح') : (on ? 'المحل مفتوح' : 'المحل مقفول');
   const note = role === 'courier'
     ? (on ? 'جاهز تستلم طلبات جديدة' : 'مش هيجيلك طلبات جديدة لحد ما تفتح')
-    : (on ? 'المحل بيستقبل طلبات جديدة' : 'المحل مقفول، مش هيجيله طلبات جديدة');
+    : (on ? 'بيستقبل طلبات جديدة دلوقتي' : 'مش هيجيله طلبات جديدة لحد ما تفتح');
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#fff', borderRadius: 16, borderWidth: 1, borderColor: C.line, paddingHorizontal: 14, paddingVertical: 10 }}>
-      <T w="semi" size={12.5} color={C.dark3} style={{ flex: 1 }}>{note}</T>
-      <Pressable onPress={toggle} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: on ? C.green : '#E7EBE6', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 7 }}>
-        <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: on ? '#fff' : '#9BAEA4' }} />
-        <T w="black" size={12} color={on ? '#fff' : C.sub}>{on ? (role === 'courier' ? 'متاح' : 'مفتوح') : (role === 'courier' ? 'مش متاح' : 'مقفول')}</T>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: on ? '#EAF4EE' : '#F1F3F0', borderRadius: 18, borderWidth: 1, borderColor: on ? '#CFE6DA' : '#E0E5DF', paddingHorizontal: 14, paddingVertical: 13 }}>
+      <View style={{ flex: 1 }}>
+        <T w="black" size={16} color={on ? C.green : C.sub}>{title}</T>
+        <T size={11.5} color={on ? '#4B6B5C' : C.sub} style={{ marginTop: 3 }}>{note}</T>
+      </View>
+      <Pressable onPress={toggle} style={{ width: 62, height: 34, borderRadius: 17, backgroundColor: on ? C.green : '#C9D4CE', justifyContent: 'center', alignItems: on ? 'flex-end' : 'flex-start', paddingHorizontal: 3 }}>
+        <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: '#fff' }} />
       </Pressable>
     </View>
   );
@@ -342,27 +354,63 @@ function OpsSec({ title, action, onAction, hint }: { title: string; action?: str
   );
 }
 
-/** The order card of the mockup: name + chip, one meta line, address and price. */
+/** The order card: number + status, name, address, chips and the action button inside the card. */
+const ACTION_ICON: Record<string, string> = { accept: 'checkmark-circle', pickup: 'bag-handle', go: 'bicycle', arrive: 'navigate', deliver: 'bag-check', ready: 'bag-check', courier_accept: 'checkmark-circle' };
+
+function CardChip({ icon, text, green }: { icon: string; text: string; green?: boolean }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: green ? '#EAF4EE' : '#F4F6F3', borderWidth: 1, borderColor: green ? '#CFE6DA' : C.line, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 4 }}>
+      <Icon name={icon} size={12} color={C.green} />
+      <T w="bold" size={11} color={green ? C.green : C.dark3}>{text}</T>
+    </View>
+  );
+}
+
 export function OpsOrderCard({ o, onPress, perspective, children }: { o: any; onPress: () => void; perspective: 'courier' | 'provider'; children?: React.ReactNode }) {
   const chip = chipFor(o, perspective);
   const name = perspective === 'courier' ? (o.providerName || 'المحل') : (o.customerName || 'العميل');
   const items = (o.items || []).length;
+  const primary = primaryAction(o, perspective);
+  const me = useMe();
+  const km = kmOf(o);
+  const mins = minsOf(o);
+  const run = () => {
+    if (!primary || !me) return;
+    const doIt = () => {
+      const r = orderAction(o.id, primary.action as any, me);
+      if (!r.ok) toast(r.error, 'err');
+    };
+    if (primary.confirm) confirmDialog({ title: 'تأكيد التسليم', message: primary.confirm, confirmText: 'تم التسليم', onConfirm: doIt });
+    else doIt();
+  };
   return (
-    <Card onPress={onPress} style={{ gap: 4, paddingVertical: 9, paddingHorizontal: 11, borderRadius: 15 }}>
+    <Card onPress={onPress} style={{ gap: 0, paddingVertical: 12, paddingHorizontal: 12, borderRadius: 16 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <T w="black" size={12.5} numberOfLines={1} style={{ flex: 1 }}>{name}</T>
-        <View style={{ backgroundColor: chip.soft, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 }}>
-          <T w="black" size={9.5} color={chip.color}>{chip.label}</T>
-        </View>
-      </View>
-      <T size={10} color={C.sub}>{`#${o.number} · ${distOf(o)} · ${items} ${items === 1 ? 'صنف' : 'أصناف'}`}</T>
-      <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
         <View style={{ flex: 1 }}>
-          {perspective === 'courier' && <T size={9.5} color={C.sub}>توصيل لـ {o.customerName || 'العميل'}</T>}
-          <T size={10.5} color={C.dark3} numberOfLines={2}>{o.address || o.regionName || ''}</T>
+          <T w="black" size={13} style={{ backgroundColor: '#F1F3EF', borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3, alignSelf: 'flex-start', overflow: 'hidden' }}>{`#${o.number}`}</T>
         </View>
-        <T w="black" size={12.5} color={C.green}>{money(o.total)}</T>
+        <View style={{ backgroundColor: chip.soft, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3 }}>
+          <T w="black" size={10} color={chip.color}>{chip.label}</T>
+        </View>
       </View>
+      <T w="black" size={15} numberOfLines={1} style={{ marginTop: 8 }}>{name}</T>
+      {perspective === 'courier' && <T size={11.5} color={C.sub} style={{ marginTop: 2 }}>{`توصيل لـ ${o.customerName || 'العميل'}`}</T>}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 6 }}>
+        <Icon name="location-outline" size={13} color={C.green} />
+        <T size={12.5} color={C.dark3} numberOfLines={1} style={{ flex: 1 }}>{o.address || o.regionName || '—'}</T>
+      </View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 9 }}>
+        <CardChip icon="receipt-outline" text={`${items} ${items === 1 ? 'صنف' : 'أصناف'}`} />
+        {!!km && <CardChip icon="navigate" text={km} />}
+        {!!mins && <CardChip icon="time-outline" text={mins} />}
+        <CardChip icon="cash" text={`كاش ${money(o.total)}`} green />
+      </View>
+      {!!primary && (
+        <Pressable onPress={run} style={{ marginTop: 11, backgroundColor: C.gold, borderRadius: 14, paddingVertical: 11, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 }}>
+          <Icon name={ACTION_ICON[primary.action] || 'checkmark'} size={16} color={C.dark} />
+          <T w="black" size={14} color={C.dark}>{primary.title}</T>
+        </Pressable>
+      )}
       {children}
     </Card>
   );
@@ -463,6 +511,7 @@ function RouteCard({ o, role }: { o: any; role: 'courier' | 'provider' }) {
 /** The gold button that stays at the bottom of the order screen. */
 function primaryAction(o: any, role: 'courier' | 'provider') {
   if (role !== 'courier') {
+    if (o.status === 'pending' && !o.request) return { title: 'قبول الطلب', action: 'accept' as const, confirm: null };
     if (o.status === 'accepted' && !o.request) return { title: 'الطلب جاهز للاستلام', action: 'ready' as const, confirm: null };
     return null;
   }
@@ -487,17 +536,12 @@ export function OpsCourierHome({ go }: any) {
   const on = !!me.available;
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
-      <OpsTop role="courier" home title={`أهلاً، ${me.name}`} subtitle={`${on ? 'متاح' : 'مش متاح'} · ${(me as any).area || 'أبيس'}`} pill="مندوب" />
+      <OpsTop role="courier" home title={me.name} subtitle={`${on ? 'متاح' : 'مش متاح'} · ${(me as any).area || 'أبيس'}`} state={on} onAccount={() => go?.('profile')} />
       <ScrollView contentContainerStyle={{ paddingBottom: 28 }}>
-        <OpsProfileCard role="courier" mineCount={mine.length} />
-        <View style={{ paddingHorizontal: 12, marginTop: 12 }}>
-          <OpsMapCard o={mine[0] || null} role="courier" />
-        </View>
         <View style={{ paddingHorizontal: 12, marginTop: 10, gap: 10 }}>
           <OpsAvailBar />
-          <OpsStats rows={[{ v: String(mine.length), l: 'طلبات شغالة' }, { v: String(doneToday.length), l: 'طلب النهاردة' }, { v: money(earn), l: 'أرباح النهاردة' }]} />
-          <OpsSec title="الطلبات الشغالة" action="كل الطلبات ›" onAction={() => go?.('orders')} />
-          {mine.slice(0, 2).map((o) => (
+          <OpsSec title={`الطلبات الشغالة · ${mine.length}`} action="كل الطلبات ›" onAction={() => go?.('orders')} />
+          {mine.slice(0, 3).map((o) => (
             <OpsOrderCard key={o.id} o={o} perspective="courier" onPress={() => nav.navigate('OrderDetail', { id: o.id })} />
           ))}
           {mine.length === 0 && (
@@ -625,7 +669,7 @@ export function OpsOrderDetail({ navigation, route }: any) {
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#fff', borderWidth: 1, borderColor: C.line, borderRadius: 15, paddingHorizontal: 11, paddingVertical: 9 }}>
           <View style={{ flex: 1 }}>
             <T w="black" size={12.5} color={C.dark3}>{`#${o.number} · ${new Date(o.createdAt).toLocaleTimeString('ar-EG', { hour: 'numeric', minute: '2-digit' })}`}</T>
-            <T size={10} color={C.sub} style={{ marginTop: 1 }}>{`${distOf(o)} · ${items} ${items === 1 ? 'صنف' : 'أصناف'}`}</T>
+            <T size={10} color={C.sub} style={{ marginTop: 1 }}>{`${distLine(o)} · ${items} ${items === 1 ? 'صنف' : 'أصناف'}`}</T>
           </View>
           <View style={{ backgroundColor: chip.soft, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 4 }}>
             <T w="black" size={9.5} color={chip.color}>{chip.label}</T>
@@ -674,6 +718,19 @@ export function OpsOrderDetail({ navigation, route }: any) {
         )}
 
         <ItemsCard o={o} />
+
+        {role === 'courier' && (
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <View style={{ flex: 1, backgroundColor: '#EAF4EE', borderWidth: 1, borderColor: '#CFE6DA', borderRadius: 14, paddingVertical: 10, alignItems: 'center' }}>
+              <T w="black" size={15} color={C.green}>{money(o.total)}</T>
+              <T size={10} color="#4B6B5C">الكاش المطلوب تحصيله</T>
+            </View>
+            <View style={{ flex: 1, backgroundColor: '#EAF4EE', borderWidth: 1, borderColor: '#CFE6DA', borderRadius: 14, paddingVertical: 10, alignItems: 'center' }}>
+              <T w="black" size={15} color={C.green}>{money(o.courierFee ?? o.deliveryFee ?? 0)}</T>
+              <T size={10} color="#4B6B5C">أجرتك عن الطلب</T>
+            </View>
+          </View>
+        )}
 
         {!!o.notes && (
           <View style={{ backgroundColor: C.goldSoft, borderRadius: 12, padding: 10, gap: 3 }}>
@@ -753,6 +810,10 @@ export function OpsAccount({ navigation, go }: any) {
   const [sup, setSup] = useState(false);
   const [name, setName] = useState(me.name);
   const [address, setAddress] = useState(me.address || '');
+  const [regionId, setRegionId] = useState(me.regionId || '');
+  const [phone2, setPhone2] = useState((me as any).phone2 || '');
+  const canInstall = useInstallVisible();
+  const install = useInstall();
   const [o, setO] = useState('');
   const [n, setN] = useState('');
   const [push, setPush] = useState('');
@@ -793,7 +854,17 @@ export function OpsAccount({ navigation, go }: any) {
           { v: String(done.length), l: 'إجمالي الطلبات' },
           { v: money(earn), l: 'أرباح النهاردة' },
         ]} />
-        <Card style={{ paddingVertical: 2 }}><Row label="بياناتي" sub={me.address || 'الاسم والإقامة'} onPress={() => { setName(me.name); setAddress(me.address || ''); setEdit(true); }} /></Card>
+        <CourierPhotoCard />
+        <Card style={{ paddingVertical: 2 }}><Row label="بياناتي" sub={me.address || 'الاسم والإقامة'} onPress={() => { setName(me.name); setAddress(me.address || ''); setRegionId(me.regionId || ''); setPhone2((me as any).phone2 || ''); setEdit(true); }} /></Card>
+        <Card style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
+          <Icon name="bicycle" size={24} color={C.goldDeep} />
+          <View style={{ flex: 1, gap: 2 }}>
+            <T w="bold" size={13.5}>وسيلة التوصيل: {me.vehicle || '—'}</T>
+            <T size={11.5} color={C.sub}>الحالة: {me.available ? 'متاح للعمل' : 'غير متاح'}</T>
+          </View>
+        </Card>
+        {canInstall && <Card style={{ paddingVertical: 2 }}><Row label="تثبيت على الشاشة الرئيسية" sub="يفتح زي التطبيق وخفيف (للويب فقط)" onPress={install.press} /></Card>}
+        {install.sheet}
         <Card style={{ paddingVertical: 2 }}><Row label="الحساب البنكي" sub="كاش" onPress={() => toast('التحويل البنكي مش متاح للمندوبين حاليًا — الحساب بيتم كاش')} /></Card>
         <Card style={{ paddingVertical: 2 }}><Row label="الإشعارات" sub={notifySub} onPress={() => openPushSettings()} /></Card>
         <Card style={{ paddingVertical: 2 }}><Row label="اللغة" sub="العربية" onPress={() => toast('التطبيق عربي حاليًا')} /></Card>
@@ -804,10 +875,12 @@ export function OpsAccount({ navigation, go }: any) {
       </ScrollView>
       <Sheet visible={edit} onClose={() => setEdit(false)} title="تعديل البيانات">
         <Field label="الاسم" icon="person" value={name} onChangeText={setName} />
+        <RegionPicker value={regionId} onChange={setRegionId} label="اسم المنطقة" />
         <Field label="العنوان التفصيلي" icon="location" value={address} onChangeText={setAddress} multiline />
+        <Field label="رقم هاتف آخر (اختياري)" icon="call" value={phone2} onChangeText={setPhone2} keyboardType="phone-pad" placeholder="رقم احتياطي لو الأول مردش" />
         <Btn title="حفظ" icon="checkmark" onPress={async () => {
           if (name.trim().length < 3) return toast('اكتب الاسم بالكامل', 'err');
-          const r = await updateProfile({ name: name.trim(), address: address.trim() });
+          const r = await updateProfile({ name: name.trim(), address: address.trim(), regionId: regionId || null, phone2: phone2.trim() || null });
           if (!r.ok) return toast(r.error, 'err');
           setEdit(false);
           toast('تم حفظ البيانات');
@@ -848,28 +921,28 @@ export function OpsProviderHome({ navigation, go }: any) {
   const on = !!prov?.open;
   // one card for the menu/products, named after the shop's own activity, plus the invoices
   const quick = [
-    { t: prov?.type === 'restaurant' ? 'المنيو والأسعار' : 'المنتجات والأسعار', s: 'أضف وعدّل الأصناف', icon: 'pricetags', go: 'catalog' },
-    { t: 'الفواتير', s: 'فواتير المحل', icon: 'document-text', go: 'invoices' },
+    { t: prov?.type === 'restaurant' ? 'المنيو' : 'المنتجات', s: '', icon: 'pricetags', go: 'catalog' },
+    { t: 'الفواتير', s: '', icon: 'document-text', go: 'invoices' },
+    { t: 'بيانات المحل', s: '', icon: 'storefront', go: 'settings' },
   ];
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
-      <OpsTop role="provider" home title={`أهلاً، ${prov?.name || me.name}`} subtitle={`${on ? 'مفتوح' : 'مقفول'} · ${prov?.regionName || prov?.address || 'أبيس'}`} pill="مقدم خدمة" />
+      <OpsTop role="provider" home title={prov?.name || me.name} subtitle={`${on ? 'مفتوح' : 'مقفول'} · ${prov?.regionName || prov?.address || 'أبيس'}`} state={on} onAccount={() => go?.('profile')} />
       <ScrollView contentContainerStyle={{ paddingBottom: 28 }}>
-        <OpsProfileCard role="provider" mineCount={live.length} name={prov?.name} />
-        <View style={{ paddingHorizontal: 12, marginTop: 12, flexDirection: 'row', gap: 8 }}>
+        <View style={{ paddingHorizontal: 12, marginTop: 10 }}>
+          <OpsAvailBar role="provider" />
+        </View>
+        <View style={{ paddingHorizontal: 12, marginTop: 10, flexDirection: 'row', gap: 8 }}>
           {quick.map((q) => (
-            <Pressable key={q.t} onPress={() => go?.(q.go)} style={{ flex: 1, backgroundColor: '#fff', borderRadius: 16, borderWidth: 1, borderColor: C.line, paddingVertical: 12, paddingHorizontal: 8, alignItems: 'center', gap: 4 }}>
-              <Icon name={q.icon} size={20} color={C.green} />
-              <T w="black" size={11.5} align="center">{q.t}</T>
-              <T size={9.5} color={C.sub} align="center" numberOfLines={1}>{q.s}</T>
+            <Pressable key={q.t} onPress={() => go?.(q.go)} style={{ flex: 1, backgroundColor: '#fff', borderRadius: 14, borderWidth: 1, borderColor: C.line, paddingVertical: 9, paddingHorizontal: 6, alignItems: 'center', flexDirection: 'row', justifyContent: 'center', gap: 5 }}>
+              <Icon name={q.icon} size={15} color={C.green} />
+              <T w="black" size={11} align="center" numberOfLines={1}>{q.t}</T>
             </Pressable>
           ))}
         </View>
         <View style={{ paddingHorizontal: 12, marginTop: 10, gap: 10 }}>
-          <OpsAvailBar role="provider" />
-          <OpsStats rows={[{ v: String(fresh.length), l: fresh.length === 1 ? 'طلب جديد' : 'طلبات جديدة' }, { v: money(sales), l: 'مبيعات النهاردة' }, { v: prov?.rating ? `${prov.rating} ★` : '—', l: 'تقييم المحل' }]} />
-          <OpsSec title="الطلبات الحالية" action="كل الطلبات ›" onAction={() => go?.('orders')} />
-          {live.slice(0, 2).map((o) => (
+          <OpsSec title={fresh.length ? `الطلبات الحالية · ${fresh.length} جديد` : 'الطلبات الحالية'} action="كل الطلبات ›" onAction={() => go?.('orders')} />
+          {live.slice(0, 3).map((o) => (
             <OpsOrderCard key={o.id} o={o} perspective="provider" onPress={() => navigation.navigate('OrderDetail', { id: o.id })} />
           ))}
           {live.length === 0 && (
@@ -933,6 +1006,13 @@ export function OpsProviderAccount({ navigation, go }: any) {
   const prov = db.providers.find((p) => p.ownerId === me.id);
   const [pw, setPw] = useState(false);
   const [sup, setSup] = useState(false);
+  const [pEdit, setPEdit] = useState(false);
+  const [pName, setPName] = useState(me.name);
+  const [pAddress, setPAddress] = useState(me.address || '');
+  const [pRegion, setPRegion] = useState(me.regionId || '');
+  const [pPhone2, setPPhone2] = useState((me as any).phone2 || '');
+  const canInstall = useInstallVisible();
+  const install = useInstall();
   const [o, setO] = useState('');
   const [n, setN] = useState('');
   const [push, setPush] = useState('');
@@ -972,7 +1052,19 @@ export function OpsProviderAccount({ navigation, go }: any) {
           { v: String(all.filter((x) => x.status === 'delivered').length), l: 'إجمالي الطلبات' },
           { v: money(sales), l: 'مبيعات النهاردة' },
         ]} />
+        <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <View style={{ flex: 1, gap: 2 }}>
+            <T w="bold" size={14}>{prov?.open ? 'المحل مفتوح لاستقبال الطلبات' : 'المحل مقفول حالياً'}</T>
+            <T size={11.5} color={C.sub}>يظهر للعملاء حسب هذه الحالة</T>
+          </View>
+          <Toggle value={!!prov?.open} onValueChange={(v) => prov && updateProvider(prov.id, { open: v })} />
+        </Card>
+        {!!prov && <ProviderFinanceCard providerId={prov.id} />}
+        {!!prov && <ProviderDaysCard providerId={prov.id} />}
         <Card style={{ paddingVertical: 2 }}><Row label="بيانات المحل" sub={prov?.address || 'الاسم والعنوان'} onPress={() => go?.('settings')} /></Card>
+        <Card style={{ paddingVertical: 2 }}><Row label="بياناتي الشخصية" sub={me.address || 'الاسم والعنوان ورقم إضافي'} onPress={() => { setPName(me.name); setPAddress(me.address || ''); setPRegion(me.regionId || ''); setPPhone2((me as any).phone2 || ''); setPEdit(true); }} /></Card>
+        {canInstall && <Card style={{ paddingVertical: 2 }}><Row label="تثبيت على الشاشة الرئيسية" sub="يفتح زي التطبيق وخفيف (للويب فقط)" onPress={install.press} /></Card>}
+        {install.sheet}
         <Card style={{ paddingVertical: 2 }}><Row label="المنيو والأسعار" sub="أضف أصناف وعدّل الأسعار" onPress={() => go?.('catalog')} /></Card>
         <Card style={{ paddingVertical: 2 }}><Row label="الفواتير" sub="فواتير المحل" onPress={() => go?.('invoices')} /></Card>
         <Card style={{ paddingVertical: 2 }}><Row label="الحساب البنكي" sub="كاش" onPress={() => toast('التحويل البنكي مش متاح حاليًا — الحساب بيتم كاش')} /></Card>
@@ -982,6 +1074,19 @@ export function OpsProviderAccount({ navigation, go }: any) {
         <Card style={{ paddingVertical: 2 }}><Row label="اتحول لعميل" sub="اطلب من أي متجر بنفس حسابك" onPress={async () => { const r = await switchMode('customer'); if (!r.ok) toast(r.error, 'err'); }} /></Card>
         <Card style={{ paddingVertical: 2 }}><Row label="تسجيل الخروج" danger onPress={() => confirmDialog({ title: 'تسجيل الخروج', message: 'هل تريد تسجيل الخروج من حسابك؟', confirmText: 'خروج', danger: true, onConfirm: logout })} /></Card>
       </ScrollView>
+      <Sheet visible={pEdit} onClose={() => setPEdit(false)} title="بياناتي الشخصية">
+        <Field label="الاسم" icon="person" value={pName} onChangeText={setPName} />
+        <RegionPicker value={pRegion} onChange={setPRegion} label="اسم المنطقة" />
+        <Field label="العنوان التفصيلي" icon="location" value={pAddress} onChangeText={setPAddress} multiline />
+        <Field label="رقم هاتف آخر (اختياري)" icon="call" value={pPhone2} onChangeText={setPPhone2} keyboardType="phone-pad" placeholder="رقم احتياطي لو الأول مردش" />
+        <Btn title="حفظ" icon="checkmark" onPress={async () => {
+          if (pName.trim().length < 3) return toast('اكتب الاسم بالكامل', 'err');
+          const r = await updateProfile({ name: pName.trim(), address: pAddress.trim(), regionId: pRegion || null, phone2: pPhone2.trim() || null });
+          if (!r.ok) return toast(r.error, 'err');
+          setPEdit(false);
+          toast('تم حفظ البيانات');
+        }} />
+      </Sheet>
       <Sheet visible={pw} onClose={() => setPw(false)} title="تغيير كلمة المرور">
         <Field label="كلمة المرور الحالية" icon="lock-closed" value={o} onChangeText={setO} secureTextEntry />
         <Field label="كلمة المرور الجديدة" icon="key" value={n} onChangeText={setN} secureTextEntry />

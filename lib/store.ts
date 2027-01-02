@@ -1,4 +1,5 @@
 import { storage } from './storage';
+import { setScreenShape } from './screenShape';
 import { quiet } from './report';
 import { openLive } from './api';
 import { alertNewOrder, setAlarm } from './alerts';
@@ -203,6 +204,7 @@ const settingsKey = (x: Partial<Settings>) =>
 let clockSkewMs = 0; // server clock minus this phone's clock, so a wrong phone clock cannot open or close the app by itself
 function applySettings(c: CentralSettings | null | undefined) {
   if (!c || typeof c !== 'object') return; // an empty answer never resets the settings on the phone
+  setScreenShape((c as any).screens); // the owner's screen shape: header style + icon shape
   if (typeof c.serverNow === 'number') clockSkewMs = c.serverNow - Date.now();
   const next: Settings = {
     appEnabled: c.appEnabled,
@@ -221,6 +223,9 @@ function applySettings(c: CentralSettings | null | undefined) {
     homeCoverV: c.homeCoverV || 0,
     homeBlocks: Array.isArray(c.homeBlocks) ? c.homeBlocks : [],
     homeLayout: c.homeLayout && typeof c.homeLayout === 'object' ? c.homeLayout : {},
+    occasion: c.occasion && typeof c.occasion === 'object' ? c.occasion : null, // a seasonal look the owner turned on (or scheduled)
+    panels: c.panels && typeof c.panels === 'object' ? c.panels : null, // the shape of the courier's and the shop's order lists
+    screens: c.screens && typeof c.screens === 'object' ? c.screens : null, // the shape the owner picked for the screens (header + icons)
     mascot: c.mascot && typeof c.mascot === 'object' ? c.mascot : undefined, // the customer's character, set by the owner in the panel
     premium: c.premium || null,
     apkUrl: c.apkUrl || '',
@@ -1909,10 +1914,74 @@ export async function saveHomeBlocks(blocks: HomeBlock[]): Promise<Result> {
 export async function saveHomeLayout(layout: any): Promise<Result> {
   try {
     const r = await apiJson<{ layout: any }>('/api/admin/home-layout', 'PUT', { layout });
-    mutate((db) => { db.settings = { ...db.settings, homeLayout: r.layout || {} }; });
+    mutate((db) => { db.settings = { ...db.settings, homeLayout: r.layout || {}, homeTheme: (r.layout && r.layout.theme) || '' }; });
     return { ok: true };
   } catch (e) { return { ok: false, error: errMsg(e) }; }
 }
+/** Owner: the words the customer reads on the home (filter chips, service lines, badges). */
+export async function saveHomeTexts(texts: any): Promise<Result> {
+  const db = (getState() as any).db || {};
+  const cur = { ...((db.settings && db.settings.homeLayout) || {}) } as any;
+  cur.texts = texts;
+  const r = await saveHomeLayout(cur);
+  if (r.ok) mutate((d) => { d.settings = { ...d.settings, homeTexts: texts as any }; });
+  return r;
+}
+/** Owner: his own banners (text, picture, on/off, screens). Saved with the home layout on the server. */
+export async function saveBanners(banners: any[]): Promise<Result> {
+  const db = (getState() as any).db || {};
+  const cur = { ...((db.settings && db.settings.homeLayout) || {}) } as any;
+  cur.banners = banners;
+  const r = await saveHomeLayout(cur);
+  if (r.ok) mutate((d) => { d.settings = { ...d.settings, banners: banners as any }; });
+  return r;
+}
+/** Owner: upload the picture of one banner. Returns the new version the app caches on. */
+export async function uploadBannerImage(id: string, image: string): Promise<{ ok: boolean; v?: number; error?: string }> {
+  try {
+    const r = await apiJson<{ id: string; v: number }>(`/api/admin/banner-image/${encodeURIComponent(id)}`, 'PUT', { image });
+    return { ok: true, v: r.v };
+  } catch (e) { return { ok: false, error: errMsg(e) }; }
+}
+/** Owner: the customer home design (the five themes he approved). Empty = the home as it is now. */
+export async function saveHomeTheme(theme: string): Promise<Result> {
+  const db = (getState() as any).db || {};
+  const cur = { ...((db.settings && db.settings.homeLayout) || {}) } as any;
+  cur.theme = theme || '';
+  const r = await saveHomeLayout(cur);
+  if (r.ok) mutate((d) => { d.settings = { ...d.settings, homeTheme: theme || '' }; });
+  return r;
+}
+/** Owner: the shape of the courier's and the shop's order lists (compact = one row per order, classic = the full cards). */
+/** Owner: the shape of the screens (header style + icon shape). */
+export async function saveScreens(screens: { header: string; icons: string; per?: Record<string, string>; cards?: string; cardsPer?: Record<string, string> }): Promise<Result> {
+  const db = (getState() as any).db || {};
+  const cur = { ...((db.settings && db.settings.homeLayout) || {}) } as any;
+  cur.screens = screens;
+  const r = await saveHomeLayout(cur);
+  if (r.ok) { mutate((d) => { d.settings = { ...d.settings, screens }; }); setScreenShape(screens); }
+  return r;
+}
+
+export async function savePanels(panels: { courier: string; provider: string }): Promise<Result> {
+  const db = (getState() as any).db || {};
+  const cur = { ...((db.settings && db.settings.homeLayout) || {}) } as any;
+  cur.panels = panels;
+  const r = await saveHomeLayout(cur);
+  if (r.ok) mutate((d) => { d.settings = { ...d.settings, panels }; });
+  return r;
+}
+
+/** Owner: the seasonal look on the home (رأس السنة / رمضان / العيد / عيد أطلب أبيس): on by hand or between two dates. */
+export async function saveOccasion(occasion: { id: string; on: boolean; from: string; to: string; greeting: string; promo: string }): Promise<Result> {
+  const db = (getState() as any).db || {};
+  const cur = { ...((db.settings && db.settings.homeLayout) || {}) } as any;
+  cur.occasion = occasion;
+  const r = await saveHomeLayout(cur);
+  if (r.ok) mutate((d) => { d.settings = { ...d.settings, occasion }; });
+  return r;
+}
+
 /** Owner: the customer's character (on/off, the word before his name, the lines it says, the hint of each screen). */
 export async function saveMascot(mascot: { enabled: boolean; mode?: 'dock' | 'band' | 'float'; place?: 'home' | 'all'; greeting: string; size: number; posX: number; posY: number; speed: 'slow' | 'normal' | 'fast'; lines: string[]; tips: Record<string, string>; moves?: boolean; night?: boolean; snow?: 'off' | 'light' | 'medium' | 'heavy'; placement?: 'header' | 'edge' | 'row' | 'dock'; frame?: 'none' | 'disc' | 'ring' }): Promise<Result> {
   try {

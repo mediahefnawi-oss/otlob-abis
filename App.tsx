@@ -21,6 +21,7 @@ import { OrderAlarmBar } from './components/OrderAlarmBar';
 import { UpdateBanner } from './components/UpdateBanner';
 import { InstallBanner } from './components/InstallBanner';
 import { navigationRef } from './lib/nav';
+import { pathFor, matchPath, currentPath, takePendingLink } from './lib/hashRoutes';
 import { RxAutoOpen } from './components/Rx';
 import { BellRinger } from './components/Bell';
 import { SideNav } from './components/SideNav';
@@ -29,41 +30,95 @@ import { MascotOverlay } from './components/MascotHome';
 import { useWide, useNav } from './lib/wide';
 import { setUiScale, setScaleConfig } from './lib/scale';
 import { TabHost, TabDef } from './components/Tabs';
+import { isHomeTheme, previewTheme } from './components/HomeThemes';
+import { setRouteName } from './lib/screenShape';
+import { FavoritesRow } from './components/Favorites';
 import { WelcomeScreen, LoginScreen, RegisterScreen, PendingScreen, MaintenanceScreen } from './screens/auth';
 import {
   HomeScreen, HomeEditScreen, CategoryScreen, ProviderScreen, CartScreen, CustomOrderScreen, RequestOrderScreen, LabRequestScreen, BookingScreen, CustomerOrdersScreen,
 } from './screens/customer';
 import { OrderDetailScreen, ApptDetailScreen, InvoiceScreen, ChatScreen, SupportScreen, ProfileScreen } from './screens/shared';
-import { ProviderOrdersScreen, ProviderCatalogScreen, ProviderInvoicesScreen, ProviderProfileScreen } from './screens/provider';
-import { ShopStateScreen } from './screens/provider';
-import { CourierWorkScreen, CourierOrdersScreen, CourierProfileScreen } from './screens/courier';
-import { CourierStateScreen } from './screens/courier';
-import { OpsEarnings, OpsAccount, OpsProviderHome, OpsProviderOrders, OpsProviderAccount } from './components/OpsScreens';
+import { CategoriesScreen, AllProvidersScreen } from './screens/browse';
+import { NotificationsScreen } from './screens/notifications';
 import { opsNewOn } from './lib/ops';
-import {
-  AdminDashboardScreen, AdminProvidersScreen, AdminCouriersScreen, AdminOrdersScreen, AdminDetailScreen, AdminSettingsScreen, AdminCustomersScreen, AdminCustomerScreen, AdminSupervisorsScreen, AdminManagersScreen, AdminSupportScreen, SupervisorOrdersScreen,
-} from './screens/admin';
-import { AdminFinanceScreen, CourierAccountsScreen } from './components/Finance';
-import { SupportInbox, useSupportUnread } from './components/SupportChat';
-import { AdminOffersScreen } from './components/Offers';
-import { AdminCouponsScreen } from './components/Coupons';
-import { AdminFeaturesScreen } from './components/Features';
-import { PremiumScreen } from './components/Premium';
-import { AdminLogScreen } from './components/AdminLog';
-import { AdminRatingsScreen } from './components/Ratings';
-import { CouriersMapScreen, useCourierTracking } from './components/Location';
+import { useSupportUnread } from './components/SupportChat';
+import { useCourierTracking } from './components/Location';
 import { inStaffQueue, isBooking, isLab, isRequestOnly } from './lib/format';
 import { ErrorBoundary, rememberCrash } from './components/ErrorBoundary';
 import { reportError } from './lib/report';
-import { AdminErrorsScreen } from './components/AdminErrors';
-import { AdminTripsLimitScreen } from './components/AdminTripsLimit';
-import { AdminCourierVehiclesScreen } from './components/AdminCourierVehicles';
-import { GroupCartScreen, MarketScreen } from './screens/extra';
-import { RideHomeScreen, CaptainScreen } from './screens/rides';
-import { AdminGatesScreen, DispatchScreen } from './screens/adminControl';
-import { BillingHomeScreen, InvoiceFormScreen, InvoiceDetailScreen, InvoiceDesignScreen } from './screens/billing';
-import { TripsScreen, CaptainTripsScreen } from './screens/trips';
-import { AdminMarketScreen, AdminRidesScreen, AdminRideDetailScreen, AdminCaptainScreen, AdminBroadcastScreen, AdminSupportBroadcastScreen } from './screens/adminExtra';
+
+
+// screens that a customer never needs at boot (owner, shop, courier, billing, rides) live in their own
+// file and load only when somebody opens them: the first screen stays light on a slow phone
+const lazyScreen = (loader: () => Promise<any>, name: string) =>
+  wrapLazy(React.lazy(() => loader().then((m: any) => ({ default: m[name] }))));
+function wrapLazy(L: any) {
+  return function LazyScreen(props: any) {
+    return (
+      <React.Suspense fallback={<View style={{ flex: 1, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center' }}><ActivityIndicator color={C.gold} /></View>}>
+        <L {...props} />
+      </React.Suspense>
+    );
+  };
+}
+
+const AdminDashboardScreen = lazyScreen(() => import('./screens/admin'), 'AdminDashboardScreen');
+const AdminProvidersScreen = lazyScreen(() => import('./screens/admin'), 'AdminProvidersScreen');
+const AdminCouriersScreen = lazyScreen(() => import('./screens/admin'), 'AdminCouriersScreen');
+const AdminOrdersScreen = lazyScreen(() => import('./screens/admin'), 'AdminOrdersScreen');
+const AdminDetailScreen = lazyScreen(() => import('./screens/admin'), 'AdminDetailScreen');
+const AdminSettingsScreen = lazyScreen(() => import('./screens/admin'), 'AdminSettingsScreen');
+const AdminCustomersScreen = lazyScreen(() => import('./screens/admin'), 'AdminCustomersScreen');
+const AdminCustomerScreen = lazyScreen(() => import('./screens/admin'), 'AdminCustomerScreen');
+const AdminSupervisorsScreen = lazyScreen(() => import('./screens/admin'), 'AdminSupervisorsScreen');
+const AdminManagersScreen = lazyScreen(() => import('./screens/admin'), 'AdminManagersScreen');
+const AdminSupportScreen = lazyScreen(() => import('./screens/admin'), 'AdminSupportScreen');
+const SupervisorOrdersScreen = lazyScreen(() => import('./screens/admin'), 'SupervisorOrdersScreen');
+const AdminMarketScreen = lazyScreen(() => import('./screens/adminExtra'), 'AdminMarketScreen');
+const AdminRidesScreen = lazyScreen(() => import('./screens/adminExtra'), 'AdminRidesScreen');
+const AdminRideDetailScreen = lazyScreen(() => import('./screens/adminExtra'), 'AdminRideDetailScreen');
+const AdminCaptainScreen = lazyScreen(() => import('./screens/adminExtra'), 'AdminCaptainScreen');
+const AdminBroadcastScreen = lazyScreen(() => import('./screens/adminExtra'), 'AdminBroadcastScreen');
+const AdminSupportBroadcastScreen = lazyScreen(() => import('./screens/adminExtra'), 'AdminSupportBroadcastScreen');
+const AdminGatesScreen = lazyScreen(() => import('./screens/adminControl'), 'AdminGatesScreen');
+const DispatchScreen = lazyScreen(() => import('./screens/adminControl'), 'DispatchScreen');
+const BillingHomeScreen = lazyScreen(() => import('./screens/billing'), 'BillingHomeScreen');
+const InvoiceFormScreen = lazyScreen(() => import('./screens/billing'), 'InvoiceFormScreen');
+const InvoiceDetailScreen = lazyScreen(() => import('./screens/billing'), 'InvoiceDetailScreen');
+const InvoiceDesignScreen = lazyScreen(() => import('./screens/billing'), 'InvoiceDesignScreen');
+const RideHomeScreen = lazyScreen(() => import('./screens/rides'), 'RideHomeScreen');
+const CaptainScreen = lazyScreen(() => import('./screens/rides'), 'CaptainScreen');
+const TripsScreen = lazyScreen(() => import('./screens/trips'), 'TripsScreen');
+const CaptainTripsScreen = lazyScreen(() => import('./screens/trips'), 'CaptainTripsScreen');
+const ProviderOrdersScreen = lazyScreen(() => import('./screens/provider'), 'ProviderOrdersScreen');
+const ShopStateScreen = lazyScreen(() => import('./screens/provider'), 'ShopStateScreen');
+const ProviderCatalogScreen = lazyScreen(() => import('./screens/provider'), 'ProviderCatalogScreen');
+const ProviderInvoicesScreen = lazyScreen(() => import('./screens/provider'), 'ProviderInvoicesScreen');
+const ProviderProfileScreen = lazyScreen(() => import('./screens/provider'), 'ProviderProfileScreen');
+const CourierWorkScreen = lazyScreen(() => import('./screens/courier'), 'CourierWorkScreen');
+const CourierStateScreen = lazyScreen(() => import('./screens/courier'), 'CourierStateScreen');
+const CourierOrdersScreen = lazyScreen(() => import('./screens/courier'), 'CourierOrdersScreen');
+const CourierProfileScreen = lazyScreen(() => import('./screens/courier'), 'CourierProfileScreen');
+const GroupCartScreen = lazyScreen(() => import('./screens/extra'), 'GroupCartScreen');
+const MarketScreen = lazyScreen(() => import('./screens/extra'), 'MarketScreen');
+const OpsEarnings = lazyScreen(() => import('./components/OpsScreens'), 'OpsEarnings');
+const OpsAccount = lazyScreen(() => import('./components/OpsScreens'), 'OpsAccount');
+const OpsProviderHome = lazyScreen(() => import('./components/OpsScreens'), 'OpsProviderHome');
+const OpsProviderOrders = lazyScreen(() => import('./components/OpsScreens'), 'OpsProviderOrders');
+const OpsProviderAccount = lazyScreen(() => import('./components/OpsScreens'), 'OpsProviderAccount');
+const AdminFinanceScreen = lazyScreen(() => import('./components/Finance'), 'AdminFinanceScreen');
+const CourierAccountsScreen = lazyScreen(() => import('./components/Finance'), 'CourierAccountsScreen');
+const AdminOffersScreen = lazyScreen(() => import('./components/Offers'), 'AdminOffersScreen');
+const AdminCouponsScreen = lazyScreen(() => import('./components/Coupons'), 'AdminCouponsScreen');
+const AdminFeaturesScreen = lazyScreen(() => import('./components/Features'), 'AdminFeaturesScreen');
+const PremiumScreen = lazyScreen(() => import('./components/Premium'), 'PremiumScreen');
+const AdminLogScreen = lazyScreen(() => import('./components/AdminLog'), 'AdminLogScreen');
+const AdminRatingsScreen = lazyScreen(() => import('./components/Ratings'), 'AdminRatingsScreen');
+const AdminErrorsScreen = lazyScreen(() => import('./components/AdminErrors'), 'AdminErrorsScreen');
+const AdminTripsLimitScreen = lazyScreen(() => import('./components/AdminTripsLimit'), 'AdminTripsLimitScreen');
+const AdminCourierVehiclesScreen = lazyScreen(() => import('./components/AdminCourierVehicles'), 'AdminCourierVehiclesScreen');
+const CouriersMapScreen = lazyScreen(() => import('./components/Location'), 'CouriersMapScreen');
+const SupportInbox = lazyScreen(() => import('./components/SupportChat'), 'SupportInbox');
 
 // the phone app must not close because of one failing action: show a message instead (a crash in a screen is caught by ErrorBoundary)
 if (Platform.OS !== 'web') {
@@ -79,13 +134,16 @@ if (Platform.OS === 'web' && typeof window !== 'undefined') {
 setStoreErrorHandler((msg) => toast(msg, 'err'));
 setStoreNoticeHandler((msg) => toast(msg, 'ok'));
 
+
+
+
 const Stack = createNativeStackNavigator();
 
 const navTheme = { ...DefaultTheme, colors: { ...DefaultTheme.colors, background: C.bg, primary: C.gold } };
 
 function Main({ navigation }: any) {
   const me = useMe()!;
-  const { db } = useStore();
+  const { db, cart } = useStore();
   useCourierTracking(me.role === 'courier', db.settings.map?.enabled !== false && (!!me.available || db.orders.some((o) => o.courierId === me.id && ['accepted', 'ready', 'picked_up', 'on_the_way', 'arrived'].includes(o.status))));
   // the system gave this courier an order: open it for him right away (opening it confirms it, see ackOrder)
   const gift = me.role === 'courier' ? db.orders.find((o) => o.courierId === me.id && o.autoPending) : undefined;
@@ -123,23 +181,46 @@ function Main({ navigation }: any) {
   let tabs: TabDef[] = [];
   if (me.role === 'customer') {
     const active = db.orders.filter((o) => o.customerId === me.id && ['pending', 'quoted', 'accepted', 'ready', 'picked_up', 'on_the_way', 'arrived'].includes(o.status)).length;
+    // السلة في نص شريط العميل في كل الأشكال (المالك: السلة مش اختيارية في تطبيق توصيل)
+    const cartCount = cart.reduce((s2, l) => s2 + l.qty, 0);
     tabs = isGuestId(me.id) ? [
       { key: 'home', label: 'الرئيسية', icon: 'home', render: () => <HomeScreen navigation={navigation} /> },
       { key: 'orders', label: 'طلباتي', icon: 'receipt', render: () => <GuestAccountScreen navigation={navigation} title="طلباتي" /> },
+      { key: 'cart', label: 'السلة', icon: 'cart', badge: cartCount, render: () => <GuestAccountScreen navigation={navigation} title="السلة" /> },
       { key: 'support', label: 'الدعم', icon: 'headset', render: () => <GuestAccountScreen navigation={navigation} title="الدعم" /> },
       { key: 'profile', label: 'حسابي', icon: 'person', render: () => <GuestAccountScreen navigation={navigation} /> },
     ] : [
       { key: 'home', label: 'الرئيسية', icon: 'home', render: () => <HomeScreen navigation={navigation} /> },
       { key: 'orders', label: 'طلباتي', icon: 'receipt', badge: active, render: () => <CustomerOrdersScreen navigation={navigation} /> },
+      { key: 'cart', label: 'السلة', icon: 'cart', badge: cartCount, render: () => <CartScreen navigation={navigation} /> },
       { key: 'support', label: 'الدعم', icon: 'headset', badge: supUnread, render: () => <SupportScreen navigation={{ canGoBack: () => false }} /> },
       { key: 'profile', label: 'حسابي', icon: 'person', render: () => <ProfileScreen navigation={navigation} /> },
     ];
+    // the owner's home themes carry a five-item bar with the cart in the middle, exactly as he approved the design
+    if (isGuestId(me.id) && isHomeTheme(previewTheme() || (db.settings as any).homeTheme)) {
+      tabs = [
+        { key: 'home', label: 'الرئيسية', icon: 'home', render: () => <HomeScreen navigation={navigation} /> },
+        { key: 'orders', label: 'طلباتي', icon: 'receipt', render: () => <GuestAccountScreen navigation={navigation} title="طلباتي" /> },
+        { key: 'cart', label: 'السلة', icon: 'cart', render: () => <GuestAccountScreen navigation={navigation} title="السلة" /> },
+        { key: 'favorites', label: 'المفضلة', icon: 'heart', render: () => <GuestAccountScreen navigation={navigation} title="المفضلة" /> },
+        { key: 'profile', label: 'حسابي', icon: 'person', render: () => <GuestAccountScreen navigation={navigation} /> },
+      ];
+    }
+    if (isHomeTheme(previewTheme() || (db.settings as any).homeTheme)) {
+      const cc = cart.reduce((s2, l) => s2 + l.qty, 0);
+      tabs = [
+        { key: 'home', label: 'الرئيسية', icon: 'home', render: () => <HomeScreen navigation={navigation} /> },
+        { key: 'orders', label: 'طلباتي', icon: 'receipt', badge: active, render: () => <CustomerOrdersScreen navigation={navigation} /> },
+        { key: 'cart', label: 'السلة', icon: 'cart', badge: cc, render: () => <CartScreen navigation={navigation} /> },
+        { key: 'favorites', label: 'المفضلة', icon: 'heart', render: () => <View style={{ flex: 1 }}><FavoritesRow /></View> },
+        { key: 'profile', label: 'حسابي', icon: 'person', render: () => <ProfileScreen navigation={navigation} /> },
+      ];
+    }
   } else if (me.role === 'provider') {
     // a lab shares its clinic owner: the provider tabs always describe the clinic, not its lab
     const prov = db.providers.find((p) => p.ownerId === me.id && !p.parentId) || db.providers.find((p) => p.ownerId === me.id);
-    if (!prov || prov.status !== 'active') {
-      // a shop that is not active (or not loaded yet) gets a clear screen with its state and its own orders read-only, not a crash
-      tabs = [{ key: 'state', label: 'متجري', icon: 'storefront', render: () => <ShopStateScreen me={me} db={db} prov={prov} /> }];
+    if (!prov) {
+      tabs = [{ key: 'state', label: 'متجري', icon: 'storefront', render: () => <ShopStateScreen me={me} db={db} /> }];
     } else {
     const pending = prov ? (isBooking(prov.type) ? db.appointments.filter((a) => a.providerId === prov.id && (a.lab ? a.lab.stage === 'new' || a.lab.stage === 'confirmed' : a.status === 'pending')).length : db.orders.filter((o) => o.providerId === prov.id && ['pending', 'accepted'].includes(o.status)).length) : 0;
     const clinic = isBooking(prov?.type);
@@ -165,7 +246,6 @@ function Main({ navigation }: any) {
     }
   } else if (me.role === 'courier') {
     if (me.status && me.status !== 'active') {
-      // a courier account that is not active gets a clear screen with its state, not a crash
       tabs = [{ key: 'state', label: 'حسابي', icon: 'person', render: () => <CourierStateScreen me={me} /> }];
     } else {
     const offers = me.available ? db.orders.filter((o) => !o.courierId && ['pending', 'accepted', 'ready'].includes(o.status)).length : 0;
@@ -208,12 +288,69 @@ function Main({ navigation }: any) {
       ...(mp && mp.some((k) => k.indexOf('settings_') === 0) ? [{ key: 'settings', label: 'الإعدادات', icon: 'settings', render: () => <AdminSettingsScreen navigation={navigation} /> }] : []),
     ];
   }
-  return <TabHost tabs={tabs} />;
+  return <TabHost tabs={tabs} center={me.role === 'customer' ? 'cart' : undefined} />;
 }
 
 function Root() {
   const { db, ready } = useStore();
   const me = useMe();
+
+  // Web: every screen gets an address after the hash (#/shop/37). A shared link opens that screen, and the browser's
+  // back button — like the phone's — walks back through the app instead of leaving it.
+  const routeApplied = React.useRef(false);
+  const pendingLink = React.useRef('');
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+    pendingLink.current = takePendingLink();
+    let tries = 0;
+    // the app draws its own first screen (and a guest may be signed in) after the link is read: keep asking until the
+    // screen in the link is the one on top, then stop
+    const tick = () => {
+      tries += 1;
+      if (!navigationRef.isReady()) { if (tries < 60) setTimeout(tick, 250); return; }
+      const pend = pendingLink.current;
+      if (pend) {
+        const m = matchPath(pend);
+        if (!m) pendingLink.current = '';
+        else {
+          const cur = navigationRef.getCurrentRoute();
+          if (cur && cur.name === m.name) pendingLink.current = '';
+          else { try { (navigationRef as any).navigate(m.name, m.params); } catch { /* not yet */ } }
+        }
+      }
+      routeApplied.current = true;
+      if (pendingLink.current && tries < 40) setTimeout(tick, 400);
+    };
+    tick();
+    const onPop = () => {
+      const m = matchPath(currentPath());
+      if (!m) return;
+      const cur = navigationRef.getCurrentRoute();
+      if (cur && cur.name === m.name) return;
+      try { (navigationRef as any).navigate(m.name, m.params); } catch { /* ignore */ }
+    };
+    window.addEventListener('popstate', onPop);
+    window.addEventListener('hashchange', onPop);
+    return () => { window.removeEventListener('popstate', onPop); window.removeEventListener('hashchange', onPop); };
+  }, []);
+  // an address that follows the screens the user opens: going back in the browser returns to the one before
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+    const update = () => {
+      const r0 = navigationRef.getCurrentRoute();
+      if (pendingLink.current) return; // the link is still owed its screen: the boot loop owns that
+      if (!routeApplied.current) return; // the first address comes from the link, not from the first screen
+      const r = navigationRef.getCurrentRoute();
+      if (!r) return;
+      const path = pathFor(r.name, r.params as any);
+      if (path === null) return;
+      const want = '#' + (path ? '/' + path : '/');
+      if (window.location.hash === want) return;
+      try { window.history.pushState(null, '', want); } catch { /* ignore */ }
+    };
+    update();
+    return navigationRef.addListener('state', update);
+  }, []);
   const gate = useAppGate(me?.role ?? null); // manual stop or opening hours; the owner is never blocked
   const isAdmin = me?.role === 'admin';
   // guest browsing (the owner's switch): with no account the app opens as a visitor; switched off while a visitor is inside, he goes back to the welcome page
@@ -259,6 +396,9 @@ function Root() {
         {isGuestId(me.id) && <Stack.Screen name="Login" component={LoginScreen} />}
         {isGuestId(me.id) && <Stack.Screen name="Register" component={RegisterScreen} />}
         <Stack.Screen name="Category" component={CategoryScreen} />
+        <Stack.Screen name="Categories" component={CategoriesScreen} />
+        <Stack.Screen name="AllProviders" component={AllProvidersScreen} />
+        <Stack.Screen name="Notifications" component={NotificationsScreen} />
         <Stack.Screen name="GroupCart" component={isGuestId(me.id) ? GuestBlockScreen : GroupCartScreen} />
         <Stack.Screen name="Market" component={isGuestId(me.id) ? GuestBlockScreen : MarketScreen} />
         <Stack.Screen name="RideHome" component={isGuestId(me.id) ? GuestBlockScreen : RideHomeScreen} />
@@ -311,7 +451,13 @@ function Root() {
   }
 
   return (
-    <NavigationContainer ref={navigationRef} theme={navTheme} direction="rtl">
+    <NavigationContainer
+      ref={navigationRef}
+      theme={navTheme}
+      direction="rtl"
+      onReady={() => setRouteName((navigationRef as any).getCurrentRoute?.()?.name || '')}
+      onStateChange={() => setRouteName((navigationRef as any).getCurrentRoute?.()?.name || '')}
+    >
       <Stack.Navigator key={`${me?.id || 'guest'}-${!gate.blocked}-${me?.status}-${db.settings.theme || 'default'}`} screenOptions={{ headerShown: false, animation: 'slide_from_left', contentStyle: { backgroundColor: C.bg } }}>
         {screens}
       </Stack.Navigator>
@@ -347,6 +493,8 @@ export default function App() {
   const [fontWait, setFontWait] = useState(false);
   useEffect(() => { if (Platform.OS !== 'web') return; const t = setTimeout(() => setFontWait(true), 1000); return () => clearTimeout(t); }, []);
   const { ready, db: appDb } = useStore();
+  const meShell = useMe();
+  const opsStaff = !!appDb && opsNewOn(appDb.settings.features) && !!meShell && (meShell.role === 'courier' || meShell.role === 'provider');
   const wide = useWide();
   setScaleConfig(appDb.settings.ui?.phone, appDb.settings.ui?.desktop); // the owner's size choice
   setUiScale(wide); // text/icons/buttons a little smaller (see lib/scale.ts)
@@ -402,10 +550,10 @@ export default function App() {
           <ErrorBoundary><InstallBanner /></ErrorBoundary>
           <ErrorBoundary><OrderAlarmBar /></ErrorBoundary>
           <View style={{ flex: 1 }}><ErrorBoundary><Root key={wide ? 'wide' : 'narrow'} /></ErrorBoundary></View>
-          {/* the customer's character: one floating layer above the navigator, so it stays with him on every screen */}
-          {!wide && <ErrorBoundary><MascotGuide /></ErrorBoundary>}
-          {/* the draggable character: drawn above the navigator, so she can cross the whole screen including the tab bar */}
-          <ErrorBoundary><MascotOverlay /></ErrorBoundary>
+          {/* the customer's character: one floating layer above the navigator, so it stays with him on every screen.
+              the courier and the shop on the «opsNew» screens get no character at all: she only belongs on the customer home */}
+          {!wide && !opsStaff && <ErrorBoundary><MascotGuide /></ErrorBoundary>}
+          {!opsStaff && <ErrorBoundary><MascotOverlay /></ErrorBoundary>}
           <Overlays />
         </View>
         </View>

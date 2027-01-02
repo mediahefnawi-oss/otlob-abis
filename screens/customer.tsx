@@ -40,6 +40,7 @@ import { AddressPicker } from '../components/AddressBook';
 import { GroupOrderButton, useGroupLink, useSvcMeta, MarketOffersRow, SvcCover } from './extra';
 import { svcImageUrl } from '../lib/api';
 import { HomeNew, AddressSheet } from '../components/HomeNew';
+import { HomeTheme, isHomeTheme, previewTheme } from '../components/HomeThemes';
 import { RatingLine, useRatingStars } from '../components/Stars';
 import { SchedulePicker } from '../components/Schedule';
 import { PoolCard } from '../components/Pool';
@@ -171,6 +172,10 @@ export function ActingForBanner() {
 }
 export function HomeScreen({ navigation }: any) {
   // the owner's design is now the only customer home (the "homeNew" layout was removed)
+  // unless he picked one of the home themes from the control panel: then that design is the home, as he approved it
+  const { db } = useStore();
+  const ht = previewTheme() || (db.settings as any).homeTheme;
+  if (isHomeTheme(ht)) return <HomeTheme navigation={navigation} theme={ht} />;
   return (
     <View style={{ flex: 1 }}>
       <ActingForBanner />
@@ -197,6 +202,7 @@ function HomeOld({ navigation, edit }: any) {
   const [q, setQ] = useState('');
   const [addrOpen, setAddrOpen] = useState(false);
   const [hw, setHw] = useState(400);
+  const [sy, setSy] = useState(0);
   // her lines take turns in the search field while it is empty, and her tap talks there
   const voice = useSearchVoice(!q.trim());
   // the list opens at the top: the character's layer must not inherit how far an earlier visit had scrolled it
@@ -435,6 +441,16 @@ function HomeOld({ navigation, edit }: any) {
   };
   const resetEdit = async () => { setSaving(true); const r = await saveHomeLayout({}); setSaving(false); if (r.ok) { setEo(null); setEh(null); setEv(null); setEs(null); toast('رجع الشكل الأصلي'); } else toast(r.error, 'err'); };
 
+  // the search row keeps its exact place under the logo until the page scrolls it to the top; from there it is pinned
+  // (with the character beside it) and the page slides under it, so she is never left standing on a card
+  const sbh = typeof (globalThis as any).__SBH === 'number' ? (globalThis as any).__SBH : Platform.OS === 'android' ? (StatusBar.currentHeight || 24) : Platform.OS === 'ios' ? insets.top : 0;
+  const stickAt = Math.round(sbh + hw * 330 / 841 + 9);
+  const pinned = Platform.OS === 'web' && sy > stickAt;
+  const searchField = (
+    <MascotBesideSearch onSpot={setMascotSpot}>
+      <SearchBar value={q} onChange={setQ} placeholder={voice || 'ابحث عن مطعم أو متجر أو خدمة ...'} />
+    </MascotBesideSearch>
+  );
   // the header and the search row scroll with the page: they are the first thing inside the scroll, not a fixed bar
   const head = (
     <View>
@@ -464,9 +480,11 @@ function HomeOld({ navigation, edit }: any) {
       </View>
       <MascotOnHeader headerH={Math.round(hw * 330 / 841)} width={hw} onSpot={setMascotSpot} />
       {edit && <View style={{ backgroundColor: C.gold, paddingVertical: 6, paddingHorizontal: 12 }}><T w="black" size={12} color={C.dark} align="center">وضع التعديل — دوس على أي قسم عشان تحرّكه أو تخفيه أو تغيّر شكله</T></View>}
-      {/* the field sits centred in the band between the arc and the banner: the space above it equals the space below */}
-      <View pointerEvents={edit ? 'none' : 'auto'} style={{ paddingHorizontal: 20, marginTop: 9 }}>
-        <MascotBesideSearch onSpot={setMascotSpot}>
+      {/* the field sits centred in the band between the arc and the banner: the space above it equals the space below.
+          on the web it sticks to the top once the page scrolls it there, and the character standing beside it sticks
+          with it, so she is never left parked on a card. Nothing changes until it actually reaches the top. */}
+      <View pointerEvents={edit ? 'none' : 'auto'} style={{ paddingHorizontal: 20, marginTop: 9, paddingBottom: 9, opacity: pinned ? 0 : 1 }}>
+        <MascotBesideSearch onSpot={setMascotSpot} slotId="mascot-slot-row-inline">
           <SearchBar value={q} onChange={setQ} placeholder={voice || 'ابحث عن مطعم أو متجر أو خدمة ...'} />
         </MascotBesideSearch>
       </View>
@@ -486,7 +504,7 @@ function HomeOld({ navigation, edit }: any) {
         showsVerticalScrollIndicator={false}
         // the list tells the character's layer how far it has been scrolled, so she goes with her header on the phone
         // exactly as she does on the web, instead of standing over the cards further down
-        onScroll={(e) => setMascotScroll(e?.nativeEvent?.contentOffset?.y || 0)}
+        onScroll={(e) => { const y = e?.nativeEvent?.contentOffset?.y || 0; setSy(y); setMascotScroll(y); }}
         scrollEventThrottle={16}
         contentContainerStyle={q.trim() ? { gap: 12, paddingBottom: 16 } : { paddingBottom: 40 }}
         ListEmptyComponent={q.trim() ? (
@@ -503,6 +521,12 @@ function HomeOld({ navigation, edit }: any) {
         )}
       />
 
+      {/* pinned after the list, so it paints over the page: an opaque band the width of the screen with a soft edge */}
+      {pinned && (
+        <View style={{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 60, backgroundColor: C.bg, paddingHorizontal: 20, paddingTop: 9, paddingBottom: 10, minHeight: 132, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: C.line, shadowColor: '#00211A', shadowOpacity: 0.12, shadowRadius: 8, shadowOffset: { width: 0, height: 4 }, elevation: 6 }}>
+          {searchField}
+        </View>
+      )}
       {!edit && <PremiumBar navigation={navigation} bottom={cartCount > 0 && !q ? 82 : 12} />}
       {!edit && cartCount > 0 && !q && (
         <Pressable

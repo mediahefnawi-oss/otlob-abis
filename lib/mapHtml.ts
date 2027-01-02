@@ -2,7 +2,7 @@
  * The map is a small Leaflet page over free OpenStreetMap tiles (no key, no cost). It is shown inside a WebView on the phone
  * and an iframe on the web. The page receives new markers and route lines through window.setMarkers([...], refit, lines) so the map never reloads.
  */
-export type MapMarker = { lat: number; lng: number; kind: 'courier' | 'shop' | 'dest' | 'me'; label?: string; emoji?: string; tone?: 'free' | 'busy' | 'stale' };
+export type MapMarker = { lat: number; lng: number; kind: 'courier' | 'shop' | 'dest' | 'me'; label?: string; emoji?: string; tone?: 'free' | 'busy' | 'stale'; id?: string; badge?: string };
 /** base = the whole planned route (faint), done = the part already travelled, todo = what is left. */
 export type MapLine = { kind: 'base' | 'done' | 'todo' | 'trip'; pts: [number, number][] };
 const ICON: Record<MapMarker['kind'], string> = { courier: '🛵', shop: '🏪', dest: '🏠', me: '📍' };
@@ -20,9 +20,10 @@ export function mapHtml(markers: MapMarker[], opts: { pickable?: boolean; lines?
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
 <style>html,body,#m{margin:0;height:100%;width:100%;background:#EEEDE6}
 .pin{font-size:26px;line-height:30px;text-align:center;filter:drop-shadow(0 2px 3px rgba(0,0,0,.35))}
-.pc{width:46px;height:46px;border-radius:50%;background:#00211A;border:2.5px solid #F2B51D;display:flex;align-items:center;justify-content:center;margin:0 auto;box-shadow:0 0 0 7px rgba(14,122,79,.2),0 3px 8px rgba(0,0,0,.35)}
+.pc{width:38px;height:38px;border-radius:50%;background:#00211A;border:2.5px solid #F2B51D;display:flex;align-items:center;justify-content:center;margin:0 auto;box-shadow:0 0 0 5px rgba(14,122,79,.2),0 3px 8px rgba(0,0,0,.35)}
 .pc.busy{border-color:#E8761E;box-shadow:0 0 0 7px rgba(232,118,30,.22),0 3px 8px rgba(0,0,0,.35)}.pc.stale{border-color:#999;opacity:.6;box-shadow:0 3px 8px rgba(0,0,0,.25)}.pc.em{font-size:23px;line-height:1}
 .ps{width:32px;height:32px;border-radius:50%;background:#fff;border:2.5px solid #0E7A4F;display:flex;align-items:center;justify-content:center;margin:4px auto 0;box-shadow:0 2px 6px rgba(0,0,0,.3)}
+.ps.num{width:38px;height:38px;margin:0 auto;border-width:3px;font:700 12.5px system-ui,sans-serif;color:#0E7A4F;letter-spacing:.2px}
 .pd{width:44px;height:44px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#F2B51D;border:3px solid #fff;margin:0 auto;animation:pl 1.8s ease-out infinite;box-shadow:0 3px 8px rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center}
 .pd>div{transform:rotate(45deg);display:flex}
 .lbl{font:700 11px sans-serif;background:#00211A;color:#fff;border-radius:10px;padding:2px 8px;white-space:nowrap;text-align:center;margin:3px auto 0;width:max-content}
@@ -43,11 +44,16 @@ function esc(s){return String(s).replace(/[<>&"]/g,'')}
 function pinHtml(m){
   var lbl=m.label?'<div class="lbl">'+esc(m.label)+'</div>':'';
   if(m.kind==='courier')return '<div class="pc'+(m.tone==='busy'?' busy':m.tone==='stale'?' stale':'')+(m.emoji?' em':'')+'">'+(m.emoji?esc(m.emoji):SV.courier)+'</div>'+lbl;
-  if(m.kind==='shop')return '<div class="ps">'+SV.shop+'</div>'+lbl;
+  if(m.kind==='shop')return m.badge?'<div class="ps num">'+esc(m.badge)+'</div>':'<div class="ps">'+SV.shop+'</div>'+lbl;
   if(m.kind==='dest')return '<div class="pd"><div>'+SV.dest+'</div></div>'+lbl;
   return '<div class="pin">'+ICON[m.kind]+'</div>'+lbl;
 }
-function mk(m){return L.marker([m.lat,m.lng],{icon:L.divIcon({className:'',html:pinHtml(m),iconSize:[64,70],iconAnchor:[32,m.kind==='dest'?44:28]})})}
+function post(o){var s=JSON.stringify(o);if(window.ReactNativeWebView)window.ReactNativeWebView.postMessage(s);else parent.postMessage(s,'*');}
+function mk(m){
+  var k=L.marker([m.lat,m.lng],{icon:L.divIcon({className:'',html:pinHtml(m),iconSize:[64,70],iconAnchor:[32,m.kind==='dest'?44:28]})});
+  if(m.id)k.on('click',function(){post({tapped:m.id})});
+  return k;
+}
 function glide(marker,to){
   if(anim)cancelAnimationFrame(anim);
   var a=marker.getLatLng(),t0=Date.now(),D=7500;
@@ -76,7 +82,7 @@ function setMarkers(list,refit,lines){
   });
   if(!couriers.length)cm=null;
   if(lines)lines.forEach(function(l){if(l.kind==='base'||l.kind==='todo'||l.kind==='trip')l.pts.forEach(function(p){pts.push(p)})});
-  if(pts.length&&(!fitted||refit)){fitted=true;if(pts.length==1)map.setView(pts[0],16);else map.fitBounds(pts,{padding:[44,44],maxZoom:17});}
+  if(pts.length&&(!fitted||refit)){fitted=true;if(pts.length==1)map.setView(pts[0],14);else map.fitBounds(pts,{padding:[60,60],maxZoom:14});}
 }
 window.setMarkers=setMarkers;
 function onData(d){if(d&&d.markers){setMarkers(d.markers,d.refit&&!d.focus,d.lines);if(d.focus)doFocus(d.focus)}}

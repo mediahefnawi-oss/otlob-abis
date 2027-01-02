@@ -7,17 +7,22 @@ import Animated, { FadeInDown } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import { C, shadow } from '../lib/theme';
 import { CourierFinanceCard } from '../components/Finance';
-import { T, Icon, Card, Btn, Header, Empty, Segmented, Appear, Stat, confirmDialog, toast, SectionTitle } from '../components/ui';
+import { T, Icon, Card, Btn, Header, Empty, Segmented, Appear, Stat, confirmDialog, toast, SectionTitle, openWhats } from '../components/ui';
 import { OrderCard } from '../components/Cards';
+import { OrderRow } from '../components/OrderRow';
+import MapView from '../components/MapView';
+import type { MapMarker } from '../lib/mapHtml';
+import { getPosition } from '../lib/location';
+import { apiMyLocation } from '../lib/api';
 import { OpsCourierHome, OpsCourierOrders } from '../components/OpsScreens';
 import { opsNewOn } from '../lib/ops';
 import { ErrandQuoteButton } from '../components/Quote';
 import { useRC } from './customer';
 import { ProfileScreen } from './shared';
-import { useStore, useMe, setAvailable, orderAction, updateProfile } from '../lib/store';
+import { useStore, useMe, setAvailable, orderAction, updateProfile, refresh } from '../lib/store';
 import { Order } from '../lib/types';
 import { RegionPicker } from '../components/Regions';
-import { money, isToday, fmtTime, fmtDateTime, ORDER_STATUS } from '../lib/format';
+import { money, isToday, fmtTime } from '../lib/format';
 import { vehicleEmoji } from '../components/Location';
 
 /** Lets the home screen open the orders page on a chosen list (offers / mine / done). */
@@ -38,38 +43,24 @@ function useCourierLists() {
   return { me, offers, mine, done };
 }
 
-/** a clear screen for a courier account that is not active: its state, plus its own orders read-only */
-export function CourierStateScreen({ me }: { me?: any }) {
+/** a clear screen for a courier account that is not active (or not loaded yet) instead of a crash */
+export function CourierStateScreen({ me }: { me: any }) {
   const { db } = useStore();
-  const [show, setShow] = React.useState(false);
-  const off = !!(me && me.status && me.status !== 'active');
-  const mine = ((db && db.orders) || []).filter((o: any) => me && o.courierId === me.id).sort((a: any, b: any) => b.createdAt - a.createdAt).slice(0, 30);
+  const suspended = me && me.status && me.status !== 'active';
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       <Header title="حسابي كمندوب" />
-      <ScrollView contentContainerStyle={{ padding: 20, gap: 12, alignItems: 'center' }}>
-        <View style={{ width: 74, height: 74, borderRadius: 24, backgroundColor: C.goldSoft, alignItems: 'center', justifyContent: 'center' }}>
-          <Icon name={off ? 'pause-circle' : 'sync'} size={34} color={C.goldDeep} />
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 12 }}>
+        <View style={{ width: 74, height: 74, borderRadius: 24, backgroundColor: (suspended ? C.red : C.green) + '1A', alignItems: 'center', justifyContent: 'center' }}>
+          <Icon name={suspended ? 'pause-circle' : 'sync'} size={34} color={suspended ? C.red : C.green} />
         </View>
-        <T w="black" size={17} align="center">{off ? 'حسابك موقوف' : 'بنجهّز بيانات حسابك…'}</T>
-        <T size={12.5} color={C.sub} align="center">{off ? 'حساب المندوب موقوف دلوقتي ومش بيستقبل طلبات جديدة. كلّم الدعم عشان نرجّعه.' : 'لحظات ويظهر حسابك. لو الشاشة دي فضلت، اقفل التطبيق وافتحه تاني.'}</T>
-        {!!mine.length && <Btn variant="soft" icon={show ? 'chevron-up' : 'receipt'} title={show ? 'إخفاء طلباتي' : `شوف طلباتي (${mine.length})`} onPress={() => setShow((v) => !v)} />}
-        {show && (
-          <View style={{ alignSelf: 'stretch', gap: 8, marginTop: 4 }}>
-            <T size={11} color={C.sub} align="center">قراءة فقط — مش متاح استلام طلبات جديدة</T>
-            {mine.map((o: any) => (
-              <View key={o.id} style={{ backgroundColor: '#fff', borderRadius: 14, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 10, ...shadow }}>
-                <Icon name="receipt" size={18} color={C.goldDeep} />
-                <View style={{ flex: 1 }}>
-                  <T size={12} w="bold">طلب #{o.number} • {o.providerName || ''}</T>
-                  <T size={10} color={C.sub}>{money(o.total)} • {fmtDateTime(o.createdAt)}</T>
-                </View>
-                <T size={10.5} w="semi" color={C.sub}>{(ORDER_STATUS as any)[o.status]?.label || o.status}</T>
-              </View>
-            ))}
-          </View>
-        )}
-      </ScrollView>
+        <T w="black" size={17} align="center" color={C.text}>{suspended ? 'حسابك موقوف' : 'بنجهّز بيانات حسابك…'}</T>
+        <T size={12.5} color={C.sub} align="center">{suspended ? 'حساب المندوب موقوف دلوقتي ومش بيستقبل طلبات. تواصل مع الدعم عشان نرجّعه.' : 'لحظات ويظهر حسابك. لو الشاشة دي فضلت، اضغط تحديث.'}</T>
+        <View style={{ flexDirection: 'row', gap: 10, marginTop: 6 }}>
+          <Btn variant="green" icon="refresh" title="تحديث" onPress={() => { refresh(); }} />
+          <Btn variant="soft" icon="headset" title="الدعم" onPress={() => openWhats(db.settings.supportPhone || '01004379508', 'مرحباً، بخصوص حساب المندوب')} />
+        </View>
+      </View>
     </View>
   );
 }
@@ -183,6 +174,46 @@ export function CourierOrdersScreen({ navigation, go }: any) {
 
   const list = seg === 'offers' ? (on ? offers : []) : seg === 'mine' ? mine : done;
   const shown = list.slice(0, limit);
+  // شكل شاشة الطلبات: «مختصر» (سطر لكل طلب، ٨ في الشاشة) أو «كروت كاملة» — المالك بيختاره من اللوحة
+  // شكل الشاشة: «مختصر» / «كروت كاملة» / «خريطة» — المالك بيختاره من اللوحة
+  const shape = (((db.settings as any).panels || {}).courier || 'compact') as string;
+  const mapShape = shape === 'map';
+  const compact = shape !== 'classic';
+  const [myPos, setMyPos] = useState<{ lat: number; lng: number } | null>(null);
+  useEffect(() => {
+    if (!mapShape) return;
+    let dead = false;
+    // آخر موقع محفوظ للمندوب على السيرفر، وإلا موقع الجهاز دلوقتي — لو الاتنين مش متاحين الخريطة بتظهر من غير نقطتي
+    apiMyLocation().then((r) => { if (!dead && r.location) setMyPos({ lat: r.location.lat, lng: r.location.lng }); }).catch(() => { /* مش مشكلة */ });
+    getPosition().then((f) => { if (!dead) setMyPos({ lat: f.lat, lng: f.lng }); }).catch(() => { /* مش مشكلة */ });
+    return () => { dead = true; };
+  }, [mapShape]);
+  // دبوس لكل محل في القايمة + نقطة المندوب
+  const mapMarkers: MapMarker[] = React.useMemo(() => {
+    const out: MapMarker[] = [];
+    if (myPos) out.push({ lat: myPos.lat, lng: myPos.lng, kind: 'courier', tone: 'free' });
+    const seen: Record<string, number> = {};
+    shown.forEach((o) => {
+      const pr = db.providers.find((x) => x.id === o.providerId);
+      if (!pr || !Number(pr.lat) || !Number(pr.lng)) return;
+      const lat = Number(pr.lat); const lng = Number(pr.lng);
+      // طلبين من نفس المحل: بنفرّق الدبابيس شوية عشان كل طلب يبان وله رقمه
+      const key = lat.toFixed(4) + ',' + lng.toFixed(4);
+      const n = seen[key] || 0; seen[key] = n + 1;
+      let dLat = 0; let dLng = 0;
+      if (n > 0) {
+        const ang = (n * 2 * Math.PI) / 5;
+        dLat = Math.cos(ang) * 0.0009; dLng = Math.sin(ang) * 0.0009;
+      }
+      // محل جنب مكان المندوب نفسه: بنزق دبوسه بعيد عنه شوية عشان مايتغطاش بنقطة المندوب
+      if (myPos && Math.abs(lat - myPos.lat) < 0.0025 && Math.abs(lng - myPos.lng) < 0.0025) {
+        const away = Math.atan2(lat - myPos.lat, lng - myPos.lng) || 0.6;
+        dLat += Math.cos(away) * 0.0032; dLng += Math.sin(away) * 0.0032;
+      }
+      out.push({ lat: lat + dLat, lng: lng + dLng, kind: 'shop', badge: '#' + o.number, id: o.id });
+    });
+    return out;
+  }, [myPos, JSON.stringify(shown.map((o) => o.id + ':' + o.number)), db.providers]);
 
   const take = (id: string) => {
     const r = orderAction(id, 'courier_accept', me);
@@ -217,15 +248,27 @@ export function CourierOrdersScreen({ navigation, go }: any) {
         data={shown}
         keyExtractor={(o) => o.id}
         refreshControl={rc}
-        contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 40 }}
+        contentContainerStyle={{ padding: compact ? 12 : 16, gap: compact ? 7 : 12, paddingBottom: 40 }}
         onEndReachedThreshold={0.4}
         onEndReached={() => { if (list.length > limit) setLimit((l) => l + PAGE); }}
-        ListHeaderComponent={seg === 'done' && done.length > 0 ? (
-          <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <Icon name="cash" size={24} color={C.goldDeep} />
-            <View style={{ flex: 1 }}><T size={12} color={C.sub}>إجمالي أرباحك من الطلبات المكتملة</T></View>
-            <T w="black" size={20} color={C.goldDeep}>{money(total)}</T>
-          </Card>
+        ListHeaderComponent={(mapShape || (seg === 'done' && done.length > 0)) ? (
+          <View style={{ gap: 10 }}>
+            {mapShape && (
+              <MapView
+                markers={mapMarkers}
+                height={200}
+                fitKey={mapMarkers.map((m) => `${m.lat},${m.lng}`).join('|')}
+                onTap={(id) => navigation.navigate('OrderDetail', { id })}
+              />
+            )}
+            {seg === 'done' && done.length > 0 && (
+              <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                <Icon name="cash" size={24} color={C.goldDeep} />
+                <View style={{ flex: 1 }}><T size={12} color={C.sub}>إجمالي أرباحك من الطلبات المكتملة</T></View>
+                <T w="black" size={20} color={C.goldDeep}>{money(total)}</T>
+              </Card>
+            )}
+          </View>
         ) : null}
         ListEmptyComponent={
           seg === 'offers'
@@ -237,6 +280,20 @@ export function CourierOrdersScreen({ navigation, go }: any) {
         ListFooterComponent={list.length > limit ? <Btn variant="soft" title={`عرض المزيد (${list.length - limit})`} onPress={() => setLimit((l) => l + PAGE)} /> : null}
         renderItem={({ item, index }) => {
           const isCustom = item.providerType === 'custom';
+          if (compact) {
+            return (
+              <Appear i={Math.min(index, 8)}>
+                <OrderRow
+                  o={item}
+                  perspective="courier"
+                  onPress={() => navigation.navigate('OrderDetail', { id: item.id })}
+                  right={seg === 'offers' && item.status !== 'pending'
+                    ? <Btn size="sm" variant="gold" title="قبول" onPress={() => take(item.id)} />
+                    : <Btn size="sm" variant="soft" title="تفاصيل" onPress={() => navigation.navigate('OrderDetail', { id: item.id })} />}
+                />
+              </Appear>
+            );
+          }
           return (
             <Appear i={Math.min(index, 6)}>
               <OrderCard o={item} perspective="courier" onPress={() => navigation.navigate('OrderDetail', { id: item.id })}>
@@ -244,13 +301,13 @@ export function CourierOrdersScreen({ navigation, go }: any) {
                   ? <Btn variant="soft" icon="hourglass" title="بانتظار قبول المتجر" disabled />
                   : <Btn icon="bicycle" title="قبول الطلب" onPress={() => take(item.id)} />)}
                 {seg === 'mine' && (
-                  <View style={{ flexDirection: 'row', gap: 8 }}>
-                    <Btn small variant="dark" icon="chatbubbles" title="شات العميل" style={{ flex: 1 }} onPress={() => navigation.navigate('Chat', { orderId: item.id })} />
-                    {isCustom && ['accepted', 'quoted'].includes(item.status) && item.errandQuote !== 'approved' && <ErrandQuoteButton o={item} small />}
-                    {['accepted', 'ready'].includes(item.status) && (!isCustom || item.errandQuote === 'approved') && <Btn small icon="bag-handle" title={isCustom ? 'تم الشراء' : 'استلمت الطلب'} style={{ flex: 1.3 }} onPress={() => { orderAction(item.id, 'pickup', me); toast('تم تسجيل الاستلام ✅'); }} />}
-                    {item.status === 'picked_up' && <Btn small icon="bicycle" title="أنا في الطريق" style={{ flex: 1.3 }} onPress={() => { orderAction(item.id, 'go', me); toast('العميل عرف إنك في الطريق 🚀'); }} />}
-                    {item.status === 'on_the_way' && <Btn small variant="dark" icon="location" title="وصلت المكان" style={{ flex: 1.3 }} onPress={() => { orderAction(item.id, 'arrive', me); toast('تم إبلاغ العميل بوصولك 📍'); }} />}
-                    {item.status === 'arrived' && <Btn small variant="green" icon="checkmark-done" title="تم التسليم" style={{ flex: 1.3 }} onPress={() => deliver(item)} />}
+                  <View style={{ gap: 8 }}>
+                    {isCustom && ['accepted', 'quoted'].includes(item.status) && item.errandQuote !== 'approved' && <ErrandQuoteButton o={item} />}
+                    {['accepted', 'ready'].includes(item.status) && (!isCustom || item.errandQuote === 'approved') && <Btn size="lg" variant="green" icon="bag-handle" title={isCustom ? 'تم الشراء' : 'استلمت الطلب'} onPress={() => { orderAction(item.id, 'pickup', me); toast('تم تسجيل الاستلام ✅'); }} />}
+                    {item.status === 'picked_up' && <Btn size="lg" icon="bicycle" title="أنا في الطريق" onPress={() => { orderAction(item.id, 'go', me); toast('العميل عرف إنك في الطريق 🚀'); }} />}
+                    {item.status === 'on_the_way' && <Btn size="lg" variant="dark" icon="location" title="وصلت المكان" onPress={() => { orderAction(item.id, 'arrive', me); toast('تم إبلاغ العميل بوصولك 📍'); }} />}
+                    {item.status === 'arrived' && <Btn size="lg" variant="green" icon="checkmark-done" title="تم التسليم" onPress={() => deliver(item)} />}
+                    <Btn size="sm" variant="soft" icon="chatbubbles" title="شات العميل" onPress={() => navigation.navigate('Chat', { orderId: item.id })} />
                   </View>
                 )}
               </OrderCard>
