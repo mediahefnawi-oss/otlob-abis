@@ -35,7 +35,9 @@ import {
 } from './screens/customer';
 import { OrderDetailScreen, ApptDetailScreen, InvoiceScreen, ChatScreen, SupportScreen, ProfileScreen } from './screens/shared';
 import { ProviderOrdersScreen, ProviderCatalogScreen, ProviderInvoicesScreen, ProviderProfileScreen } from './screens/provider';
+import { ShopStateScreen } from './screens/provider';
 import { CourierWorkScreen, CourierOrdersScreen, CourierProfileScreen } from './screens/courier';
+import { CourierStateScreen } from './screens/courier';
 import { OpsEarnings, OpsAccount, OpsProviderHome, OpsProviderOrders, OpsProviderAccount } from './components/OpsScreens';
 import { opsNewOn } from './lib/ops';
 import {
@@ -135,6 +137,10 @@ function Main({ navigation }: any) {
   } else if (me.role === 'provider') {
     // a lab shares its clinic owner: the provider tabs always describe the clinic, not its lab
     const prov = db.providers.find((p) => p.ownerId === me.id && !p.parentId) || db.providers.find((p) => p.ownerId === me.id);
+    if (!prov) {
+      // a shop that is not active (or not loaded yet) gets a clear screen with its state, not a crash
+      tabs = [{ key: 'state', label: 'متجري', icon: 'storefront', render: () => <ShopStateScreen me={me} db={db} /> }];
+    } else {
     const pending = prov ? (isBooking(prov.type) ? db.appointments.filter((a) => a.providerId === prov.id && (a.lab ? a.lab.stage === 'new' || a.lab.stage === 'confirmed' : a.status === 'pending')).length : db.orders.filter((o) => o.providerId === prov.id && ['pending', 'accepted'].includes(o.status)).length) : 0;
     const clinic = isBooking(prov?.type);
     const noCatalog = (isRequestOnly(prov?.type) && prov?.orderMode !== 'cart') || isLab(prov?.type); // these have no menu: written requests only / a medical lab
@@ -156,7 +162,12 @@ function Main({ navigation }: any) {
       { key: 'support', label: 'الدعم', icon: 'headset', badge: supUnread, render: () => <SupportScreen navigation={{ canGoBack: () => false }} /> },
       { key: 'profile', label: 'حسابي', icon: 'person', render: () => <ProviderProfileScreen navigation={navigation} /> },
     ];
+    }
   } else if (me.role === 'courier') {
+    if (me.status && me.status !== 'active') {
+      // a courier account that is not active gets a clear screen with its state, not a crash
+      tabs = [{ key: 'state', label: 'حسابي', icon: 'person', render: () => <CourierStateScreen me={me} /> }];
+    } else {
     const offers = me.available ? db.orders.filter((o) => !o.courierId && ['pending', 'accepted', 'ready'].includes(o.status)).length : 0;
     // the owner's «opsNew» switch changes the courier bar to the approved mockup: الرئيسية / الطلبات / الأرباح / الحساب
     tabs = opsNewOn(db.settings.features) ? [
@@ -170,6 +181,7 @@ function Main({ navigation }: any) {
       { key: 'support', label: 'الدعم', icon: 'headset', badge: supUnread, render: () => <SupportScreen navigation={{ canGoBack: () => false }} /> },
       { key: 'profile', label: 'حسابي', icon: 'person', render: () => <CourierProfileScreen navigation={navigation} /> },
     ];
+    }
   } else if (me.role === 'supervisor') {
     const fresh = db.orders.filter((o) => inStaffQueue(o)).length;
     tabs = [

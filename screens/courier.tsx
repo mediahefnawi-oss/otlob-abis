@@ -38,6 +38,23 @@ function useCourierLists() {
   return { me, offers, mine, done };
 }
 
+/** a clear screen for a courier account that is not active: never a crash */
+export function CourierStateScreen({ me }: { me?: any }) {
+  const off = !!(me && me.status && me.status !== 'active');
+  return (
+    <View style={{ flex: 1, backgroundColor: C.bg }}>
+      <Header title="حسابي كمندوب" />
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 12 }}>
+        <View style={{ width: 74, height: 74, borderRadius: 24, backgroundColor: C.goldSoft, alignItems: 'center', justifyContent: 'center' }}>
+          <Icon name={off ? 'pause-circle' : 'sync'} size={34} color={C.goldDeep} />
+        </View>
+        <T w="black" size={17} align="center">{off ? 'حسابك موقوف' : 'بنجهّز بيانات حسابك…'}</T>
+        <T size={12.5} color={C.sub} align="center">{off ? 'حساب المندوب موقوف دلوقتي ومش بيستقبل طلبات. كلّم الدعم عشان نرجّعه.' : 'لحظات ويظهر حسابك. لو الشاشة دي فضلت، اقفل التطبيق وافتحه تاني.'}</T>
+      </View>
+    </View>
+  );
+}
+
 /** Home: availability, today's numbers, current area, and shortcuts to the orders page. */
 export function CourierWorkScreen({ go }: any) {
   const nav: any = useNavigation();

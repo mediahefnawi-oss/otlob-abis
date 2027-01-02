@@ -27,6 +27,31 @@ const useMyProvider = () => {
   return { me, db, prov: (mine.find((p) => !p.parentId) || mine[0])! };
 };
 
+/** a clear screen for a shop that is not loaded yet (or has no shop): never a crash */
+export function ShopStateScreen({ me, db, prov }: { me?: any; db?: any; prov?: any }) {
+  const state = prov && prov.status && prov.status !== 'active' ? prov.status : '';
+  const title = state === 'pending' ? 'متجرك قيد المراجعة' : state === 'suspended' ? 'متجرك موقوف' : state === 'rejected' ? 'طلب المتجر مرفوض' : 'بنجهّز بيانات متجرك…';
+  const body = state === 'pending'
+    ? 'طلبك وصلنا وهو تحت المراجعة. أول ما يتم التفعيل، متجرك يظهر للعملاء وتوصلك الطلبات هنا.'
+    : state === 'suspended'
+      ? 'المتجر موقوف دلوقتي ومش ظاهر للعملاء. كلّم الدعم عشان تعرف السبب ونرجّعه.'
+      : state === 'rejected'
+        ? 'مش قادرين نفعّل المتجر بالبيانات الحالية. كلّم الدعم عشان نراجع البيانات ونكمّل.'
+        : 'لحظات ويظهر متجرك هنا. لو الشاشة دي فضلت، اقفل التطبيق وافتحه تاني.';
+  return (
+    <View style={{ flex: 1, backgroundColor: C.bg }}>
+      <Header title="متجري" />
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 12 }}>
+        <View style={{ width: 74, height: 74, borderRadius: 24, backgroundColor: C.goldSoft, alignItems: 'center', justifyContent: 'center' }}>
+          <Icon name={state ? 'storefront' : 'sync'} size={34} color={C.goldDeep} />
+        </View>
+        <T w="black" size={17} align="center">{title}</T>
+        <T size={12.5} color={C.sub} align="center">{body}</T>
+      </View>
+    </View>
+  );
+}
+
 /* ---------------- Orders / appointments ---------------- */
 export function ProviderOrdersScreen({ navigation }: any) {
   const rc = useRC();
