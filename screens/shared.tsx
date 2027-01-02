@@ -1,6 +1,7 @@
 import { useInstallVisible } from '../lib/installApp';
 import { useInstall } from '../components/InstallApp';
 import { useWide } from '../lib/wide';
+import { OrderChatCard } from '../components/OrderActions';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, FlatList, Pressable, Share, KeyboardAvoidingView, Platform, TextInput } from 'react-native';
 import { ScrollView } from '../components/KScroll';
