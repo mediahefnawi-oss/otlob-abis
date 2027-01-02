@@ -17,7 +17,7 @@ import { ProfileScreen } from './shared';
 import { useStore, useMe, setAvailable, orderAction, updateProfile } from '../lib/store';
 import { Order } from '../lib/types';
 import { RegionPicker } from '../components/Regions';
-import { money, isToday, fmtTime } from '../lib/format';
+import { money, isToday, fmtTime, fmtDateTime, ORDER_STATUS } from '../lib/format';
 import { vehicleEmoji } from '../components/Location';
 
 /** Lets the home screen open the orders page on a chosen list (offers / mine / done). */
@@ -38,19 +38,38 @@ function useCourierLists() {
   return { me, offers, mine, done };
 }
 
-/** a clear screen for a courier account that is not active: never a crash */
+/** a clear screen for a courier account that is not active: its state, plus its own orders read-only */
 export function CourierStateScreen({ me }: { me?: any }) {
+  const { db } = useStore();
+  const [show, setShow] = React.useState(false);
   const off = !!(me && me.status && me.status !== 'active');
+  const mine = ((db && db.orders) || []).filter((o: any) => me && o.courierId === me.id).sort((a: any, b: any) => b.createdAt - a.createdAt).slice(0, 30);
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       <Header title="حسابي كمندوب" />
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 12 }}>
+      <ScrollView contentContainerStyle={{ padding: 20, gap: 12, alignItems: 'center' }}>
         <View style={{ width: 74, height: 74, borderRadius: 24, backgroundColor: C.goldSoft, alignItems: 'center', justifyContent: 'center' }}>
           <Icon name={off ? 'pause-circle' : 'sync'} size={34} color={C.goldDeep} />
         </View>
         <T w="black" size={17} align="center">{off ? 'حسابك موقوف' : 'بنجهّز بيانات حسابك…'}</T>
-        <T size={12.5} color={C.sub} align="center">{off ? 'حساب المندوب موقوف دلوقتي ومش بيستقبل طلبات. كلّم الدعم عشان نرجّعه.' : 'لحظات ويظهر حسابك. لو الشاشة دي فضلت، اقفل التطبيق وافتحه تاني.'}</T>
-      </View>
+        <T size={12.5} color={C.sub} align="center">{off ? 'حساب المندوب موقوف دلوقتي ومش بيستقبل طلبات جديدة. كلّم الدعم عشان نرجّعه.' : 'لحظات ويظهر حسابك. لو الشاشة دي فضلت، اقفل التطبيق وافتحه تاني.'}</T>
+        {!!mine.length && <Btn variant="soft" icon={show ? 'chevron-up' : 'receipt'} title={show ? 'إخفاء طلباتي' : `شوف طلباتي (${mine.length})`} onPress={() => setShow((v) => !v)} />}
+        {show && (
+          <View style={{ alignSelf: 'stretch', gap: 8, marginTop: 4 }}>
+            <T size={11} color={C.sub} align="center">قراءة فقط — مش متاح استلام طلبات جديدة</T>
+            {mine.map((o: any) => (
+              <View key={o.id} style={{ backgroundColor: '#fff', borderRadius: 14, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 10, ...shadow }}>
+                <Icon name="receipt" size={18} color={C.goldDeep} />
+                <View style={{ flex: 1 }}>
+                  <T size={12} w="bold">طلب #{o.number} • {o.providerName || ''}</T>
+                  <T size={10} color={C.sub}>{money(o.total)} • {fmtDateTime(o.createdAt)}</T>
+                </View>
+                <T size={10.5} w="semi" color={C.sub}>{(ORDER_STATUS as any)[o.status]?.label || o.status}</T>
+              </View>
+            ))}
+          </View>
+        )}
+      </ScrollView>
     </View>
   );
 }

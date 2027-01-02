@@ -16,7 +16,7 @@ import { ProviderFinanceCard, ProviderDaysCard } from '../components/Finance';
 import { useRC } from './customer';
 import { ProfileScreen } from './shared';
 import { useStore, useMe, orderAction, apptAction, saveProduct, deleteProduct, updateProvider, availableCouriers } from '../lib/store';
-import { TYPES, money, fmtDateTime, isToday, isoDay, SPECIALTIES, ALL_SLOTS, SPEC_EMOJI, isBooking, isMakerTpl, etaParts } from '../lib/format';
+import { TYPES, ORDER_STATUS, money, fmtDateTime, isToday, isoDay, SPECIALTIES, ALL_SLOTS, SPEC_EMOJI, isBooking, isMakerTpl, etaParts } from '../lib/format';
 import { Product, Provider } from '../lib/types';
 
 const useMyProvider = () => {
@@ -27,27 +27,45 @@ const useMyProvider = () => {
   return { me, db, prov: (mine.find((p) => !p.parentId) || mine[0])! };
 };
 
-/** a clear screen for a shop that is not loaded yet (or has no shop): never a crash */
+/** a clear screen for a shop that is not active (or not loaded yet): its state, plus its own orders read-only */
 export function ShopStateScreen({ me, db, prov }: { me?: any; db?: any; prov?: any }) {
+  const [show, setShow] = React.useState(false);
   const state = prov && prov.status && prov.status !== 'active' ? prov.status : '';
   const title = state === 'pending' ? 'متجرك قيد المراجعة' : state === 'suspended' ? 'متجرك موقوف' : state === 'rejected' ? 'طلب المتجر مرفوض' : 'بنجهّز بيانات متجرك…';
   const body = state === 'pending'
     ? 'طلبك وصلنا وهو تحت المراجعة. أول ما يتم التفعيل، متجرك يظهر للعملاء وتوصلك الطلبات هنا.'
     : state === 'suspended'
-      ? 'المتجر موقوف دلوقتي ومش ظاهر للعملاء. كلّم الدعم عشان تعرف السبب ونرجّعه.'
+      ? 'المتجر موقوف دلوقتي ومش ظاهر للعملاء، ومش بيقدر يستقبل طلبات جديدة. كلّم الدعم عشان تعرف السبب ونرجّعه.'
       : state === 'rejected'
         ? 'مش قادرين نفعّل المتجر بالبيانات الحالية. كلّم الدعم عشان نراجع البيانات ونكمّل.'
         : 'لحظات ويظهر متجرك هنا. لو الشاشة دي فضلت، اقفل التطبيق وافتحه تاني.';
+  const orders = ((db && db.orders) || []).filter((o: any) => prov && o.providerId === prov.id).sort((a: any, b: any) => b.createdAt - a.createdAt).slice(0, 30);
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       <Header title="متجري" />
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 12 }}>
+      <ScrollView contentContainerStyle={{ padding: 20, gap: 12, alignItems: 'center' }}>
         <View style={{ width: 74, height: 74, borderRadius: 24, backgroundColor: C.goldSoft, alignItems: 'center', justifyContent: 'center' }}>
           <Icon name={state ? 'storefront' : 'sync'} size={34} color={C.goldDeep} />
         </View>
         <T w="black" size={17} align="center">{title}</T>
         <T size={12.5} color={C.sub} align="center">{body}</T>
-      </View>
+        {!!orders.length && <Btn variant="soft" icon={show ? 'chevron-up' : 'receipt'} title={show ? 'إخفاء طلباتي' : `شوف طلباتي (${orders.length})`} onPress={() => setShow((v) => !v)} />}
+        {show && (
+          <View style={{ alignSelf: 'stretch', gap: 8, marginTop: 4 }}>
+            <T size={11} color={C.sub} align="center">قراءة فقط — مش متاح أي إجراء والمتجر مش نشط</T>
+            {orders.map((o: any) => (
+              <View key={o.id} style={{ backgroundColor: '#fff', borderRadius: 14, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 10, ...shadow }}>
+                <Icon name="receipt" size={18} color={C.goldDeep} />
+                <View style={{ flex: 1 }}>
+                  <T size={12} w="bold">طلب #{o.number} • {o.customerName || ''}</T>
+                  <T size={10} color={C.sub}>{money(o.total)} • {fmtDateTime(o.createdAt)}</T>
+                </View>
+                <T size={10.5} w="semi" color={C.sub}>{(ORDER_STATUS as any)[o.status]?.label || o.status}</T>
+              </View>
+            ))}
+          </View>
+        )}
+      </ScrollView>
     </View>
   );
 }
